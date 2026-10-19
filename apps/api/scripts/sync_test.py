@@ -273,6 +273,16 @@ async def main(minutes: float) -> None:
                 diffs.setdefault(key, []).append((k, d))
                 line.append(f"{key}: {d:+.0f}")
         log(f"  k={k:3d}  " + "   ".join(line))
+    log("\nОтносительно расписания сигналов (часы этой машины = часы сервера), мс:")
+    truth: dict[str, list[tuple[int, float]]] = {}
+    for k in sorted(rows):
+        for key, val in rows[k].items():
+            truth.setdefault(key, []).append((k, val - (signals.wall0 * 1000 + k * PERIOD * 1000)))
+    for key, vals in truth.items():
+        xs = np.array([k * PERIOD for k, _ in vals])
+        ys = np.array([v for _, v in vals])
+        slope = float(np.polyfit(xs, ys, 1)[0]) * 60 if len(vals) > 2 else 0.0
+        log(f"  {key}: первое {ys[0]:+.0f}, последнее {ys[-1]:+.0f}, наклон {slope:+.1f} мс/мин")
     log("\nИтог (мс, относительно микрофона):")
     summary = {}
     for key, vals in diffs.items():
