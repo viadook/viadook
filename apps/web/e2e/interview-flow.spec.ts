@@ -3,8 +3,8 @@ import { type APIRequestContext, type Browser, expect, type Page, test } from "@
 // Нужны запущенные API (с настоящим LiveKit) и веб-приложение (E2E_BASE_URL) и пользователь из сида.
 // Chrome с фейковыми устройствами задан в playwright.config.ts (PW_CHANNEL=chrome, если браузеры Playwright не скачаны).
 // Разрешение на камеру/микрофон и «выбор экрана» подтверждает флаг --use-fake-ui-for-media-stream.
-const email = process.env.E2E_EMAIL;
-const password = process.env.E2E_PASSWORD;
+const email = process.env.E2E_EMAIL ?? "researcher@demo.local";
+const password = process.env.E2E_PASSWORD ?? "demo-password-1";
 
 declare global {
   interface Window {

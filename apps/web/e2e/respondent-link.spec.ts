@@ -2,8 +2,8 @@ import { type APIRequestContext, expect, test } from "@playwright/test";
 
 // Страница респондента без запуска комнаты: ошибки ссылки, мобильный браузер, ожидание, замена сессии.
 // Нужны запущенные API и веб-приложение (E2E_BASE_URL) и пользователь из сида.
-const email = process.env.E2E_EMAIL;
-const password = process.env.E2E_PASSWORD;
+const email = process.env.E2E_EMAIL ?? "researcher@demo.local";
+const password = process.env.E2E_PASSWORD ?? "demo-password-1";
 
 async function issueLink(request: APIRequestContext, origin: string) {
   const headers = { Origin: origin };
