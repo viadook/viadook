@@ -104,7 +104,8 @@ async def main() -> None:
         if not projects:
             raise SystemExit("Нет проектов: запустите `uv run python -m app.seed`")
         created = await researcher.post(
-            "/interviews", json={"project_id": projects[0]["id"], "title": "Проверка LiveKit", "device_profile_key": "computer"}
+            "/interviews",
+            json={"project_id": projects[0]["id"], "title": "Проверка LiveKit", "device_profile_key": "computer"},
         )
         created.raise_for_status()
         iid = created.json()["id"]

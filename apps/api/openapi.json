@@ -11,7 +11,7 @@
      "auth"
     ],
     "summary": "Login",
-    "operationId": "login_api_v1_auth_login_post",
+    "operationId": "auth_login",
     "requestBody": {
      "content": {
       "application/json": {
@@ -55,7 +55,7 @@
      "auth"
     ],
     "summary": "Logout",
-    "operationId": "logout_api_v1_auth_logout_post",
+    "operationId": "auth_logout",
     "responses": {
      "204": {
       "description": "Successful Response"
@@ -69,7 +69,7 @@
      "auth"
     ],
     "summary": "Me",
-    "operationId": "me_api_v1_auth_me_get",
+    "operationId": "auth_me",
     "responses": {
      "200": {
       "description": "Successful Response",
@@ -90,7 +90,7 @@
      "auth"
     ],
     "summary": "Invite Info",
-    "operationId": "invite_info_api_v1_auth_invites__token__get",
+    "operationId": "auth_invite_info",
     "parameters": [
      {
       "name": "token",
@@ -132,7 +132,7 @@
      "auth"
     ],
     "summary": "Accept Invite",
-    "operationId": "accept_invite_api_v1_auth_accept_invite_post",
+    "operationId": "auth_accept_invite",
     "requestBody": {
      "content": {
       "application/json": {
@@ -173,7 +173,7 @@
      "workspace"
     ],
     "summary": "List Members",
-    "operationId": "list_members_api_v1_workspace_members_get",
+    "operationId": "workspace_list_members",
     "responses": {
      "200": {
       "description": "Successful Response",
@@ -184,7 +184,7 @@
           "$ref": "#/components/schemas/MemberOut"
          },
          "type": "array",
-         "title": "Response List Members Api V1 Workspace Members Get"
+         "title": "Response Workspace List Members"
         }
        }
       }
@@ -198,7 +198,7 @@
      "workspace"
     ],
     "summary": "Change Role",
-    "operationId": "change_role_api_v1_workspace_members__user_id__patch",
+    "operationId": "workspace_change_role",
     "parameters": [
      {
       "name": "user_id",
@@ -249,7 +249,7 @@
      "workspace"
     ],
     "summary": "Remove Member",
-    "operationId": "remove_member_api_v1_workspace_members__user_id__delete",
+    "operationId": "workspace_remove_member",
     "parameters": [
      {
       "name": "user_id",
@@ -285,7 +285,7 @@
      "workspace"
     ],
     "summary": "List Invites",
-    "operationId": "list_invites_api_v1_workspace_invites_get",
+    "operationId": "workspace_list_invites",
     "responses": {
      "200": {
       "description": "Successful Response",
@@ -296,7 +296,7 @@
           "$ref": "#/components/schemas/InviteOut"
          },
          "type": "array",
-         "title": "Response List Invites Api V1 Workspace Invites Get"
+         "title": "Response Workspace List Invites"
         }
        }
       }
@@ -308,7 +308,7 @@
      "workspace"
     ],
     "summary": "Create Invite",
-    "operationId": "create_invite_api_v1_workspace_invites_post",
+    "operationId": "workspace_create_invite",
     "requestBody": {
      "content": {
       "application/json": {
@@ -349,7 +349,7 @@
      "workspace"
     ],
     "summary": "Revoke Invite",
-    "operationId": "revoke_invite_api_v1_workspace_invites__invite_id__delete",
+    "operationId": "workspace_revoke_invite",
     "parameters": [
      {
       "name": "invite_id",
@@ -385,7 +385,7 @@
      "clients"
     ],
     "summary": "List Clients",
-    "operationId": "list_clients_api_v1_clients_get",
+    "operationId": "clients_list_clients",
     "parameters": [
      {
       "name": "include_archived",
@@ -454,7 +454,7 @@
      "clients"
     ],
     "summary": "Create Client",
-    "operationId": "create_client_api_v1_clients_post",
+    "operationId": "clients_create_client",
     "requestBody": {
      "required": true,
      "content": {
@@ -495,7 +495,7 @@
      "clients"
     ],
     "summary": "Get Client",
-    "operationId": "get_client_api_v1_clients__client_id__get",
+    "operationId": "clients_get_client",
     "parameters": [
      {
       "name": "client_id",
@@ -536,7 +536,7 @@
      "clients"
     ],
     "summary": "Update Client",
-    "operationId": "update_client_api_v1_clients__client_id__patch",
+    "operationId": "clients_update_client",
     "parameters": [
      {
       "name": "client_id",
@@ -589,7 +589,7 @@
      "clients"
     ],
     "summary": "Archive Client",
-    "operationId": "archive_client_api_v1_clients__client_id__archive_post",
+    "operationId": "clients_archive_client",
     "parameters": [
      {
       "name": "client_id",
@@ -632,7 +632,7 @@
      "clients"
     ],
     "summary": "Unarchive Client",
-    "operationId": "unarchive_client_api_v1_clients__client_id__unarchive_post",
+    "operationId": "clients_unarchive_client",
     "parameters": [
      {
       "name": "client_id",
@@ -675,7 +675,7 @@
      "projects"
     ],
     "summary": "List Projects",
-    "operationId": "list_projects_api_v1_projects_get",
+    "operationId": "projects_list_projects",
     "parameters": [
      {
       "name": "client_id",
@@ -761,7 +761,7 @@
      "projects"
     ],
     "summary": "Create Project",
-    "operationId": "create_project_api_v1_projects_post",
+    "operationId": "projects_create_project",
     "requestBody": {
      "required": true,
      "content": {
@@ -802,7 +802,7 @@
      "projects"
     ],
     "summary": "Get Project",
-    "operationId": "get_project_api_v1_projects__project_id__get",
+    "operationId": "projects_get_project",
     "parameters": [
      {
       "name": "project_id",
@@ -843,7 +843,7 @@
      "projects"
     ],
     "summary": "Update Project",
-    "operationId": "update_project_api_v1_projects__project_id__patch",
+    "operationId": "projects_update_project",
     "parameters": [
      {
       "name": "project_id",
@@ -896,7 +896,7 @@
      "projects"
     ],
     "summary": "Archive Project",
-    "operationId": "archive_project_api_v1_projects__project_id__archive_post",
+    "operationId": "projects_archive_project",
     "parameters": [
      {
       "name": "project_id",
@@ -939,7 +939,7 @@
      "projects"
     ],
     "summary": "Unarchive Project",
-    "operationId": "unarchive_project_api_v1_projects__project_id__unarchive_post",
+    "operationId": "projects_unarchive_project",
     "parameters": [
      {
       "name": "project_id",
@@ -982,7 +982,7 @@
      "interviews"
     ],
     "summary": "Device Profiles",
-    "operationId": "device_profiles_api_v1_device_profiles_get",
+    "operationId": "interviews_device_profiles",
     "responses": {
      "200": {
       "description": "Successful Response",
@@ -993,7 +993,7 @@
           "$ref": "#/components/schemas/DeviceProfileOut"
          },
          "type": "array",
-         "title": "Response Device Profiles Api V1 Device Profiles Get"
+         "title": "Response Interviews Device Profiles"
         }
        }
       }
@@ -1007,7 +1007,7 @@
      "interviews"
     ],
     "summary": "List Interviews",
-    "operationId": "list_interviews_api_v1_interviews_get",
+    "operationId": "interviews_list_interviews",
     "parameters": [
      {
       "name": "project_id",
@@ -1126,7 +1126,7 @@
      "interviews"
     ],
     "summary": "Create Interview",
-    "operationId": "create_interview_api_v1_interviews_post",
+    "operationId": "interviews_create_interview",
     "requestBody": {
      "required": true,
      "content": {
@@ -1167,7 +1167,7 @@
      "interviews"
     ],
     "summary": "Get Interview",
-    "operationId": "get_interview_api_v1_interviews__interview_id__get",
+    "operationId": "interviews_get_interview",
     "parameters": [
      {
       "name": "interview_id",
@@ -1208,7 +1208,7 @@
      "interviews"
     ],
     "summary": "Update Interview",
-    "operationId": "update_interview_api_v1_interviews__interview_id__patch",
+    "operationId": "interviews_update_interview",
     "parameters": [
      {
       "name": "interview_id",
@@ -1261,7 +1261,7 @@
      "interviews"
     ],
     "summary": "Archive Interview",
-    "operationId": "archive_interview_api_v1_interviews__interview_id__archive_post",
+    "operationId": "interviews_archive_interview",
     "parameters": [
      {
       "name": "interview_id",
@@ -1304,7 +1304,7 @@
      "interviews"
     ],
     "summary": "Unarchive Interview",
-    "operationId": "unarchive_interview_api_v1_interviews__interview_id__unarchive_post",
+    "operationId": "interviews_unarchive_interview",
     "parameters": [
      {
       "name": "interview_id",
@@ -1347,7 +1347,7 @@
      "interviews"
     ],
     "summary": "Issue Respondent Link",
-    "operationId": "issue_respondent_link_api_v1_interviews__interview_id__respondent_link_post",
+    "operationId": "interviews_issue_respondent_link",
     "parameters": [
      {
       "name": "interview_id",
@@ -1388,7 +1388,7 @@
      "interviews"
     ],
     "summary": "Revoke Respondent Link",
-    "operationId": "revoke_respondent_link_api_v1_interviews__interview_id__respondent_link_delete",
+    "operationId": "interviews_revoke_respondent_link",
     "parameters": [
      {
       "name": "interview_id",
@@ -1424,7 +1424,7 @@
      "room"
     ],
     "summary": "Open Room",
-    "operationId": "open_room_api_v1_interviews__interview_id__open_post",
+    "operationId": "room_open_room",
     "parameters": [
      {
       "name": "interview_id",
@@ -1467,7 +1467,7 @@
      "room"
     ],
     "summary": "Room Token",
-    "operationId": "room_token_api_v1_interviews__interview_id__room_token_post",
+    "operationId": "room_room_token",
     "parameters": [
      {
       "name": "interview_id",
@@ -1510,7 +1510,7 @@
      "room"
     ],
     "summary": "Start",
-    "operationId": "start_api_v1_interviews__interview_id__start_post",
+    "operationId": "room_start",
     "parameters": [
      {
       "name": "interview_id",
@@ -1553,7 +1553,7 @@
      "room"
     ],
     "summary": "Finish",
-    "operationId": "finish_api_v1_interviews__interview_id__finish_post",
+    "operationId": "room_finish",
     "parameters": [
      {
       "name": "interview_id",
@@ -1596,7 +1596,7 @@
      "room"
     ],
     "summary": "State",
-    "operationId": "state_api_v1_interviews__interview_id__state_get",
+    "operationId": "room_state",
     "parameters": [
      {
       "name": "interview_id",
@@ -1650,7 +1650,7 @@
      "room"
     ],
     "summary": "List Marks",
-    "operationId": "list_marks_api_v1_interviews__interview_id__marks_get",
+    "operationId": "room_list_marks",
     "parameters": [
      {
       "name": "interview_id",
@@ -1673,7 +1673,7 @@
          "items": {
           "$ref": "#/components/schemas/MarkOut"
          },
-         "title": "Response List Marks Api V1 Interviews  Interview Id  Marks Get"
+         "title": "Response Room List Marks"
         }
        }
       }
@@ -1695,7 +1695,7 @@
      "room"
     ],
     "summary": "Create Mark",
-    "operationId": "create_mark_api_v1_interviews__interview_id__marks_post",
+    "operationId": "room_create_mark",
     "parameters": [
      {
       "name": "interview_id",
@@ -1748,7 +1748,7 @@
      "room"
     ],
     "summary": "End Mark",
-    "operationId": "end_mark_api_v1_marks__mark_id__end_post",
+    "operationId": "room_end_mark",
     "parameters": [
      {
       "name": "mark_id",
@@ -1791,7 +1791,7 @@
      "room"
     ],
     "summary": "Patch Mark",
-    "operationId": "patch_mark_api_v1_marks__mark_id__patch",
+    "operationId": "room_patch_mark",
     "parameters": [
      {
       "name": "mark_id",
@@ -1844,7 +1844,7 @@
      "respondent"
     ],
     "summary": "Link Info",
-    "operationId": "link_info_api_v1_respondent_links__token__get",
+    "operationId": "respondent_link_info",
     "parameters": [
      {
       "name": "token",
@@ -1886,7 +1886,7 @@
      "respondent"
     ],
     "summary": "Create Session",
-    "operationId": "create_session_api_v1_respondent_links__token__sessions_post",
+    "operationId": "respondent_create_session",
     "parameters": [
      {
       "name": "token",
@@ -1938,7 +1938,7 @@
      "respondent"
     ],
     "summary": "Room Token",
-    "operationId": "room_token_api_v1_respondent_room_token_post",
+    "operationId": "respondent_room_token",
     "responses": {
      "200": {
       "description": "Successful Response",
@@ -1959,7 +1959,7 @@
      "respondent"
     ],
     "summary": "State",
-    "operationId": "state_api_v1_respondent_state_get",
+    "operationId": "respondent_state",
     "parameters": [
      {
       "name": "after",
@@ -2003,7 +2003,7 @@
      "respondent"
     ],
     "summary": "Source Report",
-    "operationId": "source_report_api_v1_respondent_source_reports_post",
+    "operationId": "respondent_source_report",
     "requestBody": {
      "content": {
       "application/json": {
@@ -2037,7 +2037,7 @@
      "results"
     ],
     "summary": "Get Results",
-    "operationId": "get_results_api_v1_interviews__interview_id__results_get",
+    "operationId": "results_get_results",
     "parameters": [
      {
       "name": "interview_id",
@@ -2080,7 +2080,7 @@
      "results"
     ],
     "summary": "Get File",
-    "operationId": "get_file_api_v1_interviews__interview_id__files__file_id__get",
+    "operationId": "results_get_file",
     "parameters": [
      {
       "name": "interview_id",
@@ -2143,7 +2143,7 @@
      "results"
     ],
     "summary": "Get Manifest",
-    "operationId": "get_manifest_api_v1_interviews__interview_id__manifest_json_get",
+    "operationId": "results_get_manifest",
     "parameters": [
      {
       "name": "interview_id",
@@ -2184,7 +2184,7 @@
      "results"
     ],
     "summary": "Get Marks Csv",
-    "operationId": "get_marks_csv_api_v1_interviews__interview_id__marks_csv_get",
+    "operationId": "results_get_marks_csv",
     "parameters": [
      {
       "name": "interview_id",
@@ -2226,7 +2226,7 @@
     ],
     "summary": "Livekit Webhook",
     "description": "Подпись проверяет медиасервер-обёртка (JWT в заголовке Authorization). Cookie и CSRF здесь не нужны.",
-    "operationId": "livekit_webhook_api_v1_webhooks_livekit_post",
+    "operationId": "webhooks_livekit_webhook",
     "responses": {
      "204": {
       "description": "Successful Response"
@@ -2240,7 +2240,7 @@
      "health"
     ],
     "summary": "Health",
-    "operationId": "health_api_v1_health_get",
+    "operationId": "health_health",
     "responses": {
      "200": {
       "description": "Successful Response",
@@ -2251,7 +2251,7 @@
           "type": "string"
          },
          "type": "object",
-         "title": "Response Health Api V1 Health Get"
+         "title": "Response Health Health"
         }
        }
       }

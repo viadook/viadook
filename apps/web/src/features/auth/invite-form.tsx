@@ -8,10 +8,7 @@ import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import {
-  acceptInviteApiV1AuthAcceptInvitePost,
-  inviteInfoApiV1AuthInvitesTokenGet,
-} from "@/api/generated/sdk.gen";
+import { authAcceptInvite, authInviteInfo } from "@/api/generated/sdk.gen";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -40,8 +37,7 @@ export function InviteForm({ token }: { token: string }) {
 
   const invite = useQuery({
     queryKey: ["invite", token],
-    queryFn: async () =>
-      (await inviteInfoApiV1AuthInvitesTokenGet({ path: { token }, throwOnError: true })).data,
+    queryFn: async () => (await authInviteInfo({ path: { token }, throwOnError: true })).data,
   });
 
   const schema = useMemo(
@@ -65,7 +61,7 @@ export function InviteForm({ token }: { token: string }) {
 
   const accept = useMutation({
     mutationFn: async (values: Values) =>
-      (await acceptInviteApiV1AuthAcceptInvitePost({ body: { ...values, token }, throwOnError: true })).data,
+      (await authAcceptInvite({ body: { ...values, token }, throwOnError: true })).data,
     onSuccess: (me) => {
       setMe(me);
       router.replace("/");

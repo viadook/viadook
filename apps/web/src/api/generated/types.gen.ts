@@ -9,9 +9,9 @@ export type ClientOptions = {
  */
 export type AcceptInviteRequest = {
     /**
-     * Display Name
+     * Token
      */
-    display_name: string;
+    token: string;
     /**
      * Email
      */
@@ -21,10 +21,136 @@ export type AcceptInviteRequest = {
      */
     password: string;
     /**
-     * Token
+     * Display Name
      */
-    token: string;
+    display_name: string;
 };
+
+/**
+ * ClientCreate
+ */
+export type ClientCreate = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Description
+     */
+    description?: string | null;
+};
+
+/**
+ * ClientOut
+ */
+export type ClientOut = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Description
+     */
+    description: string | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+    /**
+     * Archived At
+     */
+    archived_at: string | null;
+};
+
+/**
+ * ClientPatch
+ */
+export type ClientPatch = {
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Description
+     */
+    description?: string | null;
+};
+
+/**
+ * Device
+ */
+export type Device = 'computer' | 'phone';
+
+/**
+ * DeviceProfileOut
+ */
+export type DeviceProfileOut = {
+    /**
+     * Key
+     */
+    key: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Available
+     */
+    available: boolean;
+    /**
+     * Devices
+     */
+    devices: Array<DeviceSourcesOut>;
+};
+
+/**
+ * DeviceSourcesOut
+ */
+export type DeviceSourcesOut = {
+    device: Device;
+    /**
+     * Sources
+     */
+    sources: Array<Source>;
+};
+
+/**
+ * EventOut
+ */
+export type EventOut = {
+    /**
+     * Seq
+     */
+    seq: number;
+    /**
+     * At
+     */
+    at: string;
+    type: EventType;
+    /**
+     * Actor
+     */
+    actor: string;
+    /**
+     * Payload
+     */
+    payload: {
+        [key: string]: unknown;
+    };
+};
+
+/**
+ * EventType
+ */
+export type EventType = 'interview_opened' | 'interview_started' | 'interview_finished' | 'respondent_joined' | 'respondent_left' | 'respondent_dropped' | 'interviewer_joined' | 'interviewer_left' | 'source_live' | 'source_lost' | 'interview_paused' | 'interview_resumed' | 'recording_started' | 'recording_stopped' | 'sync_beep' | 'mark_created' | 'mark_updated';
 
 /**
  * HTTPValidationError
@@ -37,14 +163,250 @@ export type HttpValidationError = {
 };
 
 /**
+ * InterviewCreate
+ */
+export type InterviewCreate = {
+    /**
+     * Project Id
+     */
+    project_id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Device Profile Key
+     */
+    device_profile_key: string;
+};
+
+/**
+ * InterviewDetail
+ */
+export type InterviewDetail = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Title
+     */
+    title: string;
+    status: InterviewStatus;
+    client: RefOut;
+    project: RefOut;
+    /**
+     * Device Profile Key
+     */
+    device_profile_key: string;
+    lead: AppSchemasInterviewsLeadOut | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Opened At
+     */
+    opened_at: string | null;
+    /**
+     * Started At
+     */
+    started_at: string | null;
+    /**
+     * Ended At
+     */
+    ended_at: string | null;
+    /**
+     * Archived At
+     */
+    archived_at: string | null;
+    /**
+     * Required Sources
+     */
+    required_sources: {
+        [key: string]: unknown;
+    };
+    /**
+     * Stages
+     */
+    stages: Array<StageOut>;
+    respondent_link: RespondentLinkInfo | null;
+};
+
+/**
+ * InterviewItem
+ */
+export type InterviewItem = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Title
+     */
+    title: string;
+    status: InterviewStatus;
+    client: RefOut;
+    project: RefOut;
+    /**
+     * Device Profile Key
+     */
+    device_profile_key: string;
+    lead: AppSchemasInterviewsLeadOut | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Opened At
+     */
+    opened_at: string | null;
+    /**
+     * Started At
+     */
+    started_at: string | null;
+    /**
+     * Ended At
+     */
+    ended_at: string | null;
+    /**
+     * Archived At
+     */
+    archived_at: string | null;
+};
+
+/**
+ * InterviewPatch
+ */
+export type InterviewPatch = {
+    /**
+     * Title
+     */
+    title?: string | null;
+    /**
+     * Stages
+     */
+    stages?: Array<StageIn> | null;
+};
+
+/**
+ * InterviewStatus
+ */
+export type InterviewStatus = 'planned' | 'waiting' | 'running' | 'paused' | 'finished';
+
+/**
+ * InterviewerStateOut
+ */
+export type InterviewerStateOut = {
+    /**
+     * Interview Id
+     */
+    interview_id: string;
+    status: InterviewStatus;
+    lead: AppSchemasRoomLeadOut | null;
+    /**
+     * Started At
+     */
+    started_at: string | null;
+    /**
+     * Ended At
+     */
+    ended_at: string | null;
+    /**
+     * Server Time
+     */
+    server_time: string;
+    /**
+     * Sources
+     */
+    sources: Array<SourceOut>;
+    pause: PauseOut | null;
+    /**
+     * Events
+     */
+    events: Array<EventOut>;
+    /**
+     * Last Seq
+     */
+    last_seq: number;
+    /**
+     * Marks
+     */
+    marks: Array<MarkOut>;
+};
+
+/**
+ * InviteCreate
+ */
+export type InviteCreate = {
+    role: Role;
+};
+
+/**
+ * InviteCreated
+ *
+ * Ответ на создание: токен и ссылка показываются только здесь.
+ */
+export type InviteCreated = {
+    /**
+     * Id
+     */
+    id: string;
+    role: Role;
+    /**
+     * Status
+     */
+    status: 'pending' | 'accepted' | 'expired';
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Expires At
+     */
+    expires_at: string;
+    /**
+     * Token
+     */
+    token: string;
+    /**
+     * Url
+     */
+    url: string;
+};
+
+/**
  * InviteInfo
  */
 export type InviteInfo = {
-    role: Role;
     /**
      * Workspace Name
      */
     workspace_name: string;
+    role: Role;
+};
+
+/**
+ * InviteOut
+ */
+export type InviteOut = {
+    /**
+     * Id
+     */
+    id: string;
+    role: Role;
+    /**
+     * Status
+     */
+    status: 'pending' | 'accepted' | 'expired';
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Expires At
+     */
+    expires_at: string;
 };
 
 /**
@@ -62,16 +424,525 @@ export type LoginRequest = {
 };
 
 /**
+ * LossReason
+ */
+export type LossReason = 'user_stopped' | 'muted' | 'device_error' | 'disconnected' | 'left' | 'permission_revoked' | 'unknown';
+
+/**
+ * MarkCreate
+ */
+export type MarkCreate = {
+    kind: MarkKind;
+    /**
+     * Stage Id
+     */
+    stage_id?: string | null;
+    /**
+     * Label
+     */
+    label?: string | null;
+    /**
+     * Comment
+     */
+    comment?: string | null;
+};
+
+/**
+ * MarkKind
+ */
+export type MarkKind = 'point' | 'interval';
+
+/**
+ * MarkOut
+ */
+export type MarkOut = {
+    /**
+     * Id
+     */
+    id: string;
+    kind: MarkKind;
+    /**
+     * Stage Id
+     */
+    stage_id: string | null;
+    /**
+     * Label
+     */
+    label: string | null;
+    /**
+     * Comment
+     */
+    comment: string | null;
+    /**
+     * Started At
+     */
+    started_at: string;
+    /**
+     * Ended At
+     */
+    ended_at: string | null;
+};
+
+/**
+ * MarkPatch
+ */
+export type MarkPatch = {
+    /**
+     * Label
+     */
+    label?: string | null;
+    /**
+     * Comment
+     */
+    comment?: string | null;
+};
+
+/**
  * MeOut
  */
 export type MeOut = {
+    user: UserOut;
+    workspace: WorkspaceOut;
+    role: Role;
     /**
      * Csrf Token
      */
     csrf_token: string;
+};
+
+/**
+ * MemberOut
+ */
+export type MemberOut = {
+    /**
+     * User Id
+     */
+    user_id: string;
+    /**
+     * Email
+     */
+    email: string;
+    /**
+     * Display Name
+     */
+    display_name: string;
     role: Role;
-    user: UserOut;
-    workspace: WorkspaceOut;
+    /**
+     * Joined At
+     */
+    joined_at: string;
+};
+
+/**
+ * MemberPatch
+ */
+export type MemberPatch = {
+    role: Role;
+};
+
+/**
+ * Page[ClientOut]
+ */
+export type PageClientOut = {
+    /**
+     * Items
+     */
+    items: Array<ClientOut>;
+    /**
+     * Next Cursor
+     */
+    next_cursor?: string | null;
+};
+
+/**
+ * Page[InterviewItem]
+ */
+export type PageInterviewItem = {
+    /**
+     * Items
+     */
+    items: Array<InterviewItem>;
+    /**
+     * Next Cursor
+     */
+    next_cursor?: string | null;
+};
+
+/**
+ * Page[ProjectOut]
+ */
+export type PageProjectOut = {
+    /**
+     * Items
+     */
+    items: Array<ProjectOut>;
+    /**
+     * Next Cursor
+     */
+    next_cursor?: string | null;
+};
+
+/**
+ * PauseInterval
+ */
+export type PauseInterval = {
+    /**
+     * Start
+     */
+    start: string;
+    /**
+     * End
+     */
+    end: string | null;
+    /**
+     * Lost
+     */
+    lost: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
+/**
+ * PauseOut
+ */
+export type PauseOut = {
+    /**
+     * Since
+     */
+    since: string | null;
+    /**
+     * Lost
+     */
+    lost: Array<SourceOut>;
+};
+
+/**
+ * ProjectCreate
+ */
+export type ProjectCreate = {
+    /**
+     * Client Id
+     */
+    client_id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Description
+     */
+    description?: string | null;
+    /**
+     * Script Template
+     */
+    script_template?: Array<StageIn>;
+};
+
+/**
+ * ProjectOut
+ */
+export type ProjectOut = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Client Id
+     */
+    client_id: string;
+    /**
+     * Client Name
+     */
+    client_name: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Description
+     */
+    description: string | null;
+    /**
+     * Script Template
+     */
+    script_template: Array<StageIn>;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+    /**
+     * Archived At
+     */
+    archived_at: string | null;
+};
+
+/**
+ * ProjectPatch
+ */
+export type ProjectPatch = {
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Description
+     */
+    description?: string | null;
+    /**
+     * Script Template
+     */
+    script_template?: Array<StageIn> | null;
+};
+
+/**
+ * RefOut
+ */
+export type RefOut = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
+ * RespondentDeviceOut
+ */
+export type RespondentDeviceOut = {
+    /**
+     * Device
+     */
+    device: string;
+    /**
+     * Sources
+     */
+    sources: Array<Source>;
+};
+
+/**
+ * RespondentLinkInfo
+ *
+ * Состояние ссылки без самого токена.
+ */
+export type RespondentLinkInfo = {
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Expires At
+     */
+    expires_at: string;
+    /**
+     * Expired
+     */
+    expired: boolean;
+};
+
+/**
+ * RespondentLinkInfoOut
+ */
+export type RespondentLinkInfoOut = {
+    /**
+     * Interview Title
+     */
+    interview_title: string;
+    status: InterviewStatus;
+    /**
+     * Devices
+     */
+    devices: Array<RespondentDeviceOut>;
+    /**
+     * Consent Version
+     */
+    consent_version: string;
+    /**
+     * Profile Key
+     */
+    profile_key: string;
+};
+
+/**
+ * RespondentLinkIssued
+ *
+ * Токен виден только в этом ответе.
+ */
+export type RespondentLinkIssued = {
+    /**
+     * Token
+     */
+    token: string;
+    /**
+     * Url
+     */
+    url: string;
+    /**
+     * Expires At
+     */
+    expires_at: string;
+};
+
+/**
+ * RespondentSessionIn
+ */
+export type RespondentSessionIn = {
+    device?: Device;
+    /**
+     * Consent
+     */
+    consent: boolean;
+    /**
+     * Consent Version
+     */
+    consent_version: string;
+};
+
+/**
+ * RespondentSessionOut
+ */
+export type RespondentSessionOut = {
+    /**
+     * Token
+     */
+    token: string;
+    /**
+     * Session Id
+     */
+    session_id: string;
+    /**
+     * Device
+     */
+    device: string;
+    /**
+     * Required Sources
+     */
+    required_sources: Array<Source>;
+    status: InterviewStatus;
+};
+
+/**
+ * RespondentStateOut
+ *
+ * Урезанное состояние для респондента (BR-21): без меток и событий.
+ */
+export type RespondentStateOut = {
+    status: InterviewStatus;
+    /**
+     * Sources
+     */
+    sources: Array<SourceOut>;
+    pause: PauseOut | null;
+    /**
+     * Last Seq
+     */
+    last_seq: number;
+    /**
+     * Server Time
+     */
+    server_time: string;
+};
+
+/**
+ * ResultFileOut
+ */
+export type ResultFileOut = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Role
+     */
+    role: string;
+    /**
+     * Device
+     */
+    device: string;
+    source: Source;
+    kind: TrackKind;
+    /**
+     * Segment No
+     */
+    segment_no: number;
+    /**
+     * File Name
+     */
+    file_name: string;
+    /**
+     * Mime Type
+     */
+    mime_type: string | null;
+    status: SegmentStatus;
+    /**
+     * Started At
+     */
+    started_at: string | null;
+    /**
+     * Ended At
+     */
+    ended_at: string | null;
+    /**
+     * Duration Ms
+     */
+    duration_ms: number | null;
+    /**
+     * Size Bytes
+     */
+    size_bytes: number | null;
+    /**
+     * Available
+     */
+    available: boolean;
+};
+
+/**
+ * ResultsOut
+ */
+export type ResultsOut = {
+    /**
+     * Interview Id
+     */
+    interview_id: string;
+    status: InterviewStatus;
+    /**
+     * Files
+     */
+    files: Array<ResultFileOut>;
+    /**
+     * Track File Count
+     */
+    track_file_count: number;
+    /**
+     * Total Download Count
+     */
+    total_download_count: number;
+    /**
+     * Total Size Bytes
+     */
+    total_size_bytes: number;
+    /**
+     * Marks Count
+     */
+    marks_count: number;
+    /**
+     * Pauses
+     */
+    pauses: Array<PauseInterval>;
+    /**
+     * Started At
+     */
+    started_at: string | null;
+    /**
+     * Ended At
+     */
+    ended_at: string | null;
 };
 
 /**
@@ -80,37 +951,157 @@ export type MeOut = {
 export type Role = 'admin' | 'researcher';
 
 /**
+ * RoomTokenOut
+ */
+export type RoomTokenOut = {
+    /**
+     * Url
+     */
+    url: string;
+    /**
+     * Token
+     */
+    token: string;
+    /**
+     * Identity
+     */
+    identity: string;
+    /**
+     * Room
+     */
+    room: string;
+};
+
+/**
+ * SegmentStatus
+ */
+export type SegmentStatus = 'recording' | 'completed' | 'failed';
+
+/**
+ * Source
+ */
+export type Source = 'camera' | 'microphone' | 'screen';
+
+/**
+ * SourceOut
+ */
+export type SourceOut = {
+    /**
+     * Device
+     */
+    device: string;
+    source: Source;
+    state: SourceState;
+    /**
+     * Reason
+     */
+    reason?: string | null;
+};
+
+/**
+ * SourceReportIn
+ */
+export type SourceReportIn = {
+    source: Source;
+    reason?: LossReason;
+};
+
+/**
+ * SourceState
+ */
+export type SourceState = 'absent' | 'live' | 'lost';
+
+/**
+ * StageIn
+ */
+export type StageIn = {
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Children
+     */
+    children?: Array<SubstageIn>;
+};
+
+/**
+ * StageOut
+ */
+export type StageOut = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Position
+     */
+    position: number;
+    /**
+     * Children
+     */
+    children: Array<SubstageOut>;
+};
+
+/**
+ * SubstageIn
+ */
+export type SubstageIn = {
+    /**
+     * Title
+     */
+    title: string;
+};
+
+/**
+ * SubstageOut
+ */
+export type SubstageOut = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Position
+     */
+    position: number;
+};
+
+/**
+ * TrackKind
+ */
+export type TrackKind = 'video' | 'audio';
+
+/**
  * UserOut
  */
 export type UserOut = {
     /**
-     * Display Name
+     * Id
      */
-    display_name: string;
+    id: string;
     /**
      * Email
      */
     email: string;
     /**
-     * Id
+     * Display Name
      */
-    id: string;
+    display_name: string;
 };
 
 /**
  * ValidationError
  */
 export type ValidationError = {
-    /**
-     * Context
-     */
-    ctx?: {
-        [key: string]: unknown;
-    };
-    /**
-     * Input
-     */
-    input?: unknown;
     /**
      * Location
      */
@@ -123,6 +1114,16 @@ export type ValidationError = {
      * Error Type
      */
     type: string;
+    /**
+     * Input
+     */
+    input?: unknown;
+    /**
+     * Context
+     */
+    ctx?: {
+        [key: string]: unknown;
+    };
 };
 
 /**
@@ -139,32 +1140,96 @@ export type WorkspaceOut = {
     name: string;
 };
 
-export type AcceptInviteApiV1AuthAcceptInvitePostData = {
-    body: AcceptInviteRequest;
-    path?: never;
-    query?: never;
-    url: '/api/v1/auth/accept-invite';
+/**
+ * LeadOut
+ */
+export type AppSchemasInterviewsLeadOut = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Display Name
+     */
+    display_name: string;
 };
 
-export type AcceptInviteApiV1AuthAcceptInvitePostErrors = {
+/**
+ * LeadOut
+ */
+export type AppSchemasRoomLeadOut = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+export type AuthLoginData = {
+    body: LoginRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/login';
+};
+
+export type AuthLoginErrors = {
+    /**
+     * invalid_credentials
+     */
+    401: unknown;
     /**
      * Validation Error
      */
     422: HttpValidationError;
 };
 
-export type AcceptInviteApiV1AuthAcceptInvitePostError = AcceptInviteApiV1AuthAcceptInvitePostErrors[keyof AcceptInviteApiV1AuthAcceptInvitePostErrors];
+export type AuthLoginError = AuthLoginErrors[keyof AuthLoginErrors];
 
-export type AcceptInviteApiV1AuthAcceptInvitePostResponses = {
+export type AuthLoginResponses = {
     /**
      * Successful Response
      */
     200: MeOut;
 };
 
-export type AcceptInviteApiV1AuthAcceptInvitePostResponse = AcceptInviteApiV1AuthAcceptInvitePostResponses[keyof AcceptInviteApiV1AuthAcceptInvitePostResponses];
+export type AuthLoginResponse = AuthLoginResponses[keyof AuthLoginResponses];
 
-export type InviteInfoApiV1AuthInvitesTokenGetData = {
+export type AuthLogoutData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/logout';
+};
+
+export type AuthLogoutResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type AuthLogoutResponse = AuthLogoutResponses[keyof AuthLogoutResponses];
+
+export type AuthMeData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/me';
+};
+
+export type AuthMeResponses = {
+    /**
+     * Successful Response
+     */
+    200: MeOut;
+};
+
+export type AuthMeResponse = AuthMeResponses[keyof AuthMeResponses];
+
+export type AuthInviteInfoData = {
     body?: never;
     path: {
         /**
@@ -176,95 +1241,1402 @@ export type InviteInfoApiV1AuthInvitesTokenGetData = {
     url: '/api/v1/auth/invites/{token}';
 };
 
-export type InviteInfoApiV1AuthInvitesTokenGetErrors = {
+export type AuthInviteInfoErrors = {
     /**
      * Validation Error
      */
     422: HttpValidationError;
 };
 
-export type InviteInfoApiV1AuthInvitesTokenGetError = InviteInfoApiV1AuthInvitesTokenGetErrors[keyof InviteInfoApiV1AuthInvitesTokenGetErrors];
+export type AuthInviteInfoError = AuthInviteInfoErrors[keyof AuthInviteInfoErrors];
 
-export type InviteInfoApiV1AuthInvitesTokenGetResponses = {
+export type AuthInviteInfoResponses = {
     /**
      * Successful Response
      */
     200: InviteInfo;
 };
 
-export type InviteInfoApiV1AuthInvitesTokenGetResponse = InviteInfoApiV1AuthInvitesTokenGetResponses[keyof InviteInfoApiV1AuthInvitesTokenGetResponses];
+export type AuthInviteInfoResponse = AuthInviteInfoResponses[keyof AuthInviteInfoResponses];
 
-export type LoginApiV1AuthLoginPostData = {
-    body: LoginRequest;
+export type AuthAcceptInviteData = {
+    body: AcceptInviteRequest;
     path?: never;
     query?: never;
-    url: '/api/v1/auth/login';
+    url: '/api/v1/auth/accept-invite';
 };
 
-export type LoginApiV1AuthLoginPostErrors = {
-    /**
-     * invalid_credentials
-     */
-    401: unknown;
+export type AuthAcceptInviteErrors = {
     /**
      * Validation Error
      */
     422: HttpValidationError;
 };
 
-export type LoginApiV1AuthLoginPostError = LoginApiV1AuthLoginPostErrors[keyof LoginApiV1AuthLoginPostErrors];
+export type AuthAcceptInviteError = AuthAcceptInviteErrors[keyof AuthAcceptInviteErrors];
 
-export type LoginApiV1AuthLoginPostResponses = {
+export type AuthAcceptInviteResponses = {
     /**
      * Successful Response
      */
     200: MeOut;
 };
 
-export type LoginApiV1AuthLoginPostResponse = LoginApiV1AuthLoginPostResponses[keyof LoginApiV1AuthLoginPostResponses];
+export type AuthAcceptInviteResponse = AuthAcceptInviteResponses[keyof AuthAcceptInviteResponses];
 
-export type LogoutApiV1AuthLogoutPostData = {
+export type WorkspaceListMembersData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/v1/auth/logout';
+    url: '/api/v1/workspace/members';
 };
 
-export type LogoutApiV1AuthLogoutPostResponses = {
+export type WorkspaceListMembersResponses = {
+    /**
+     * Response Workspace List Members
+     *
+     * Successful Response
+     */
+    200: Array<MemberOut>;
+};
+
+export type WorkspaceListMembersResponse = WorkspaceListMembersResponses[keyof WorkspaceListMembersResponses];
+
+export type WorkspaceRemoveMemberData = {
+    body?: never;
+    path: {
+        /**
+         * User Id
+         */
+        user_id: string;
+    };
+    query?: never;
+    url: '/api/v1/workspace/members/{user_id}';
+};
+
+export type WorkspaceRemoveMemberErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type WorkspaceRemoveMemberError = WorkspaceRemoveMemberErrors[keyof WorkspaceRemoveMemberErrors];
+
+export type WorkspaceRemoveMemberResponses = {
     /**
      * Successful Response
      */
     204: void;
 };
 
-export type LogoutApiV1AuthLogoutPostResponse = LogoutApiV1AuthLogoutPostResponses[keyof LogoutApiV1AuthLogoutPostResponses];
+export type WorkspaceRemoveMemberResponse = WorkspaceRemoveMemberResponses[keyof WorkspaceRemoveMemberResponses];
 
-export type MeApiV1AuthMeGetData = {
-    body?: never;
-    path?: never;
+export type WorkspaceChangeRoleData = {
+    body: MemberPatch;
+    path: {
+        /**
+         * User Id
+         */
+        user_id: string;
+    };
     query?: never;
-    url: '/api/v1/auth/me';
+    url: '/api/v1/workspace/members/{user_id}';
 };
 
-export type MeApiV1AuthMeGetResponses = {
+export type WorkspaceChangeRoleErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type WorkspaceChangeRoleError = WorkspaceChangeRoleErrors[keyof WorkspaceChangeRoleErrors];
+
+export type WorkspaceChangeRoleResponses = {
     /**
      * Successful Response
      */
-    200: MeOut;
+    200: MemberOut;
 };
 
-export type MeApiV1AuthMeGetResponse = MeApiV1AuthMeGetResponses[keyof MeApiV1AuthMeGetResponses];
+export type WorkspaceChangeRoleResponse = WorkspaceChangeRoleResponses[keyof WorkspaceChangeRoleResponses];
 
-export type HealthApiV1HealthGetData = {
+export type WorkspaceListInvitesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/workspace/invites';
+};
+
+export type WorkspaceListInvitesResponses = {
+    /**
+     * Response Workspace List Invites
+     *
+     * Successful Response
+     */
+    200: Array<InviteOut>;
+};
+
+export type WorkspaceListInvitesResponse = WorkspaceListInvitesResponses[keyof WorkspaceListInvitesResponses];
+
+export type WorkspaceCreateInviteData = {
+    body: InviteCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/workspace/invites';
+};
+
+export type WorkspaceCreateInviteErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type WorkspaceCreateInviteError = WorkspaceCreateInviteErrors[keyof WorkspaceCreateInviteErrors];
+
+export type WorkspaceCreateInviteResponses = {
+    /**
+     * Successful Response
+     */
+    201: InviteCreated;
+};
+
+export type WorkspaceCreateInviteResponse = WorkspaceCreateInviteResponses[keyof WorkspaceCreateInviteResponses];
+
+export type WorkspaceRevokeInviteData = {
+    body?: never;
+    path: {
+        /**
+         * Invite Id
+         */
+        invite_id: string;
+    };
+    query?: never;
+    url: '/api/v1/workspace/invites/{invite_id}';
+};
+
+export type WorkspaceRevokeInviteErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type WorkspaceRevokeInviteError = WorkspaceRevokeInviteErrors[keyof WorkspaceRevokeInviteErrors];
+
+export type WorkspaceRevokeInviteResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type WorkspaceRevokeInviteResponse = WorkspaceRevokeInviteResponses[keyof WorkspaceRevokeInviteResponses];
+
+export type ClientsListClientsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Include Archived
+         */
+        include_archived?: boolean;
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Cursor
+         */
+        cursor?: string | null;
+    };
+    url: '/api/v1/clients';
+};
+
+export type ClientsListClientsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ClientsListClientsError = ClientsListClientsErrors[keyof ClientsListClientsErrors];
+
+export type ClientsListClientsResponses = {
+    /**
+     * Successful Response
+     */
+    200: PageClientOut;
+};
+
+export type ClientsListClientsResponse = ClientsListClientsResponses[keyof ClientsListClientsResponses];
+
+export type ClientsCreateClientData = {
+    body: ClientCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/clients';
+};
+
+export type ClientsCreateClientErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ClientsCreateClientError = ClientsCreateClientErrors[keyof ClientsCreateClientErrors];
+
+export type ClientsCreateClientResponses = {
+    /**
+     * Successful Response
+     */
+    201: ClientOut;
+};
+
+export type ClientsCreateClientResponse = ClientsCreateClientResponses[keyof ClientsCreateClientResponses];
+
+export type ClientsGetClientData = {
+    body?: never;
+    path: {
+        /**
+         * Client Id
+         */
+        client_id: string;
+    };
+    query?: never;
+    url: '/api/v1/clients/{client_id}';
+};
+
+export type ClientsGetClientErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ClientsGetClientError = ClientsGetClientErrors[keyof ClientsGetClientErrors];
+
+export type ClientsGetClientResponses = {
+    /**
+     * Successful Response
+     */
+    200: ClientOut;
+};
+
+export type ClientsGetClientResponse = ClientsGetClientResponses[keyof ClientsGetClientResponses];
+
+export type ClientsUpdateClientData = {
+    body: ClientPatch;
+    path: {
+        /**
+         * Client Id
+         */
+        client_id: string;
+    };
+    query?: never;
+    url: '/api/v1/clients/{client_id}';
+};
+
+export type ClientsUpdateClientErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ClientsUpdateClientError = ClientsUpdateClientErrors[keyof ClientsUpdateClientErrors];
+
+export type ClientsUpdateClientResponses = {
+    /**
+     * Successful Response
+     */
+    200: ClientOut;
+};
+
+export type ClientsUpdateClientResponse = ClientsUpdateClientResponses[keyof ClientsUpdateClientResponses];
+
+export type ClientsArchiveClientData = {
+    body?: never;
+    path: {
+        /**
+         * Client Id
+         */
+        client_id: string;
+    };
+    query?: never;
+    url: '/api/v1/clients/{client_id}/archive';
+};
+
+export type ClientsArchiveClientErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ClientsArchiveClientError = ClientsArchiveClientErrors[keyof ClientsArchiveClientErrors];
+
+export type ClientsArchiveClientResponses = {
+    /**
+     * Successful Response
+     */
+    200: ClientOut;
+};
+
+export type ClientsArchiveClientResponse = ClientsArchiveClientResponses[keyof ClientsArchiveClientResponses];
+
+export type ClientsUnarchiveClientData = {
+    body?: never;
+    path: {
+        /**
+         * Client Id
+         */
+        client_id: string;
+    };
+    query?: never;
+    url: '/api/v1/clients/{client_id}/unarchive';
+};
+
+export type ClientsUnarchiveClientErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ClientsUnarchiveClientError = ClientsUnarchiveClientErrors[keyof ClientsUnarchiveClientErrors];
+
+export type ClientsUnarchiveClientResponses = {
+    /**
+     * Successful Response
+     */
+    200: ClientOut;
+};
+
+export type ClientsUnarchiveClientResponse = ClientsUnarchiveClientResponses[keyof ClientsUnarchiveClientResponses];
+
+export type ProjectsListProjectsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Client Id
+         */
+        client_id?: string | null;
+        /**
+         * Include Archived
+         */
+        include_archived?: boolean;
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Cursor
+         */
+        cursor?: string | null;
+    };
+    url: '/api/v1/projects';
+};
+
+export type ProjectsListProjectsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ProjectsListProjectsError = ProjectsListProjectsErrors[keyof ProjectsListProjectsErrors];
+
+export type ProjectsListProjectsResponses = {
+    /**
+     * Successful Response
+     */
+    200: PageProjectOut;
+};
+
+export type ProjectsListProjectsResponse = ProjectsListProjectsResponses[keyof ProjectsListProjectsResponses];
+
+export type ProjectsCreateProjectData = {
+    body: ProjectCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/projects';
+};
+
+export type ProjectsCreateProjectErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ProjectsCreateProjectError = ProjectsCreateProjectErrors[keyof ProjectsCreateProjectErrors];
+
+export type ProjectsCreateProjectResponses = {
+    /**
+     * Successful Response
+     */
+    201: ProjectOut;
+};
+
+export type ProjectsCreateProjectResponse = ProjectsCreateProjectResponses[keyof ProjectsCreateProjectResponses];
+
+export type ProjectsGetProjectData = {
+    body?: never;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+    };
+    query?: never;
+    url: '/api/v1/projects/{project_id}';
+};
+
+export type ProjectsGetProjectErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ProjectsGetProjectError = ProjectsGetProjectErrors[keyof ProjectsGetProjectErrors];
+
+export type ProjectsGetProjectResponses = {
+    /**
+     * Successful Response
+     */
+    200: ProjectOut;
+};
+
+export type ProjectsGetProjectResponse = ProjectsGetProjectResponses[keyof ProjectsGetProjectResponses];
+
+export type ProjectsUpdateProjectData = {
+    body: ProjectPatch;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+    };
+    query?: never;
+    url: '/api/v1/projects/{project_id}';
+};
+
+export type ProjectsUpdateProjectErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ProjectsUpdateProjectError = ProjectsUpdateProjectErrors[keyof ProjectsUpdateProjectErrors];
+
+export type ProjectsUpdateProjectResponses = {
+    /**
+     * Successful Response
+     */
+    200: ProjectOut;
+};
+
+export type ProjectsUpdateProjectResponse = ProjectsUpdateProjectResponses[keyof ProjectsUpdateProjectResponses];
+
+export type ProjectsArchiveProjectData = {
+    body?: never;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+    };
+    query?: never;
+    url: '/api/v1/projects/{project_id}/archive';
+};
+
+export type ProjectsArchiveProjectErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ProjectsArchiveProjectError = ProjectsArchiveProjectErrors[keyof ProjectsArchiveProjectErrors];
+
+export type ProjectsArchiveProjectResponses = {
+    /**
+     * Successful Response
+     */
+    200: ProjectOut;
+};
+
+export type ProjectsArchiveProjectResponse = ProjectsArchiveProjectResponses[keyof ProjectsArchiveProjectResponses];
+
+export type ProjectsUnarchiveProjectData = {
+    body?: never;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+    };
+    query?: never;
+    url: '/api/v1/projects/{project_id}/unarchive';
+};
+
+export type ProjectsUnarchiveProjectErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ProjectsUnarchiveProjectError = ProjectsUnarchiveProjectErrors[keyof ProjectsUnarchiveProjectErrors];
+
+export type ProjectsUnarchiveProjectResponses = {
+    /**
+     * Successful Response
+     */
+    200: ProjectOut;
+};
+
+export type ProjectsUnarchiveProjectResponse = ProjectsUnarchiveProjectResponses[keyof ProjectsUnarchiveProjectResponses];
+
+export type InterviewsDeviceProfilesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/device-profiles';
+};
+
+export type InterviewsDeviceProfilesResponses = {
+    /**
+     * Response Interviews Device Profiles
+     *
+     * Successful Response
+     */
+    200: Array<DeviceProfileOut>;
+};
+
+export type InterviewsDeviceProfilesResponse = InterviewsDeviceProfilesResponses[keyof InterviewsDeviceProfilesResponses];
+
+export type InterviewsListInterviewsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Project Id
+         */
+        project_id?: string | null;
+        /**
+         * Client Id
+         */
+        client_id?: string | null;
+        /**
+         * Status
+         */
+        status?: InterviewStatus | null;
+        /**
+         * Include Archived
+         */
+        include_archived?: boolean;
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Cursor
+         */
+        cursor?: string | null;
+    };
+    url: '/api/v1/interviews';
+};
+
+export type InterviewsListInterviewsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type InterviewsListInterviewsError = InterviewsListInterviewsErrors[keyof InterviewsListInterviewsErrors];
+
+export type InterviewsListInterviewsResponses = {
+    /**
+     * Successful Response
+     */
+    200: PageInterviewItem;
+};
+
+export type InterviewsListInterviewsResponse = InterviewsListInterviewsResponses[keyof InterviewsListInterviewsResponses];
+
+export type InterviewsCreateInterviewData = {
+    body: InterviewCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/interviews';
+};
+
+export type InterviewsCreateInterviewErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type InterviewsCreateInterviewError = InterviewsCreateInterviewErrors[keyof InterviewsCreateInterviewErrors];
+
+export type InterviewsCreateInterviewResponses = {
+    /**
+     * Successful Response
+     */
+    201: InterviewDetail;
+};
+
+export type InterviewsCreateInterviewResponse = InterviewsCreateInterviewResponses[keyof InterviewsCreateInterviewResponses];
+
+export type InterviewsGetInterviewData = {
+    body?: never;
+    path: {
+        /**
+         * Interview Id
+         */
+        interview_id: string;
+    };
+    query?: never;
+    url: '/api/v1/interviews/{interview_id}';
+};
+
+export type InterviewsGetInterviewErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type InterviewsGetInterviewError = InterviewsGetInterviewErrors[keyof InterviewsGetInterviewErrors];
+
+export type InterviewsGetInterviewResponses = {
+    /**
+     * Successful Response
+     */
+    200: InterviewDetail;
+};
+
+export type InterviewsGetInterviewResponse = InterviewsGetInterviewResponses[keyof InterviewsGetInterviewResponses];
+
+export type InterviewsUpdateInterviewData = {
+    body: InterviewPatch;
+    path: {
+        /**
+         * Interview Id
+         */
+        interview_id: string;
+    };
+    query?: never;
+    url: '/api/v1/interviews/{interview_id}';
+};
+
+export type InterviewsUpdateInterviewErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type InterviewsUpdateInterviewError = InterviewsUpdateInterviewErrors[keyof InterviewsUpdateInterviewErrors];
+
+export type InterviewsUpdateInterviewResponses = {
+    /**
+     * Successful Response
+     */
+    200: InterviewDetail;
+};
+
+export type InterviewsUpdateInterviewResponse = InterviewsUpdateInterviewResponses[keyof InterviewsUpdateInterviewResponses];
+
+export type InterviewsArchiveInterviewData = {
+    body?: never;
+    path: {
+        /**
+         * Interview Id
+         */
+        interview_id: string;
+    };
+    query?: never;
+    url: '/api/v1/interviews/{interview_id}/archive';
+};
+
+export type InterviewsArchiveInterviewErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type InterviewsArchiveInterviewError = InterviewsArchiveInterviewErrors[keyof InterviewsArchiveInterviewErrors];
+
+export type InterviewsArchiveInterviewResponses = {
+    /**
+     * Successful Response
+     */
+    200: InterviewDetail;
+};
+
+export type InterviewsArchiveInterviewResponse = InterviewsArchiveInterviewResponses[keyof InterviewsArchiveInterviewResponses];
+
+export type InterviewsUnarchiveInterviewData = {
+    body?: never;
+    path: {
+        /**
+         * Interview Id
+         */
+        interview_id: string;
+    };
+    query?: never;
+    url: '/api/v1/interviews/{interview_id}/unarchive';
+};
+
+export type InterviewsUnarchiveInterviewErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type InterviewsUnarchiveInterviewError = InterviewsUnarchiveInterviewErrors[keyof InterviewsUnarchiveInterviewErrors];
+
+export type InterviewsUnarchiveInterviewResponses = {
+    /**
+     * Successful Response
+     */
+    200: InterviewDetail;
+};
+
+export type InterviewsUnarchiveInterviewResponse = InterviewsUnarchiveInterviewResponses[keyof InterviewsUnarchiveInterviewResponses];
+
+export type InterviewsRevokeRespondentLinkData = {
+    body?: never;
+    path: {
+        /**
+         * Interview Id
+         */
+        interview_id: string;
+    };
+    query?: never;
+    url: '/api/v1/interviews/{interview_id}/respondent-link';
+};
+
+export type InterviewsRevokeRespondentLinkErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type InterviewsRevokeRespondentLinkError = InterviewsRevokeRespondentLinkErrors[keyof InterviewsRevokeRespondentLinkErrors];
+
+export type InterviewsRevokeRespondentLinkResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type InterviewsRevokeRespondentLinkResponse = InterviewsRevokeRespondentLinkResponses[keyof InterviewsRevokeRespondentLinkResponses];
+
+export type InterviewsIssueRespondentLinkData = {
+    body?: never;
+    path: {
+        /**
+         * Interview Id
+         */
+        interview_id: string;
+    };
+    query?: never;
+    url: '/api/v1/interviews/{interview_id}/respondent-link';
+};
+
+export type InterviewsIssueRespondentLinkErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type InterviewsIssueRespondentLinkError = InterviewsIssueRespondentLinkErrors[keyof InterviewsIssueRespondentLinkErrors];
+
+export type InterviewsIssueRespondentLinkResponses = {
+    /**
+     * Successful Response
+     */
+    201: RespondentLinkIssued;
+};
+
+export type InterviewsIssueRespondentLinkResponse = InterviewsIssueRespondentLinkResponses[keyof InterviewsIssueRespondentLinkResponses];
+
+export type RoomOpenRoomData = {
+    body?: never;
+    path: {
+        /**
+         * Interview Id
+         */
+        interview_id: string;
+    };
+    query?: never;
+    url: '/api/v1/interviews/{interview_id}/open';
+};
+
+export type RoomOpenRoomErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RoomOpenRoomError = RoomOpenRoomErrors[keyof RoomOpenRoomErrors];
+
+export type RoomOpenRoomResponses = {
+    /**
+     * Successful Response
+     */
+    200: InterviewerStateOut;
+};
+
+export type RoomOpenRoomResponse = RoomOpenRoomResponses[keyof RoomOpenRoomResponses];
+
+export type RoomRoomTokenData = {
+    body?: never;
+    path: {
+        /**
+         * Interview Id
+         */
+        interview_id: string;
+    };
+    query?: never;
+    url: '/api/v1/interviews/{interview_id}/room-token';
+};
+
+export type RoomRoomTokenErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RoomRoomTokenError = RoomRoomTokenErrors[keyof RoomRoomTokenErrors];
+
+export type RoomRoomTokenResponses = {
+    /**
+     * Successful Response
+     */
+    200: RoomTokenOut;
+};
+
+export type RoomRoomTokenResponse = RoomRoomTokenResponses[keyof RoomRoomTokenResponses];
+
+export type RoomStartData = {
+    body?: never;
+    path: {
+        /**
+         * Interview Id
+         */
+        interview_id: string;
+    };
+    query?: never;
+    url: '/api/v1/interviews/{interview_id}/start';
+};
+
+export type RoomStartErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RoomStartError = RoomStartErrors[keyof RoomStartErrors];
+
+export type RoomStartResponses = {
+    /**
+     * Successful Response
+     */
+    200: InterviewerStateOut;
+};
+
+export type RoomStartResponse = RoomStartResponses[keyof RoomStartResponses];
+
+export type RoomFinishData = {
+    body?: never;
+    path: {
+        /**
+         * Interview Id
+         */
+        interview_id: string;
+    };
+    query?: never;
+    url: '/api/v1/interviews/{interview_id}/finish';
+};
+
+export type RoomFinishErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RoomFinishError = RoomFinishErrors[keyof RoomFinishErrors];
+
+export type RoomFinishResponses = {
+    /**
+     * Successful Response
+     */
+    200: InterviewerStateOut;
+};
+
+export type RoomFinishResponse = RoomFinishResponses[keyof RoomFinishResponses];
+
+export type RoomStateData = {
+    body?: never;
+    path: {
+        /**
+         * Interview Id
+         */
+        interview_id: string;
+    };
+    query?: {
+        /**
+         * After
+         */
+        after?: number;
+    };
+    url: '/api/v1/interviews/{interview_id}/state';
+};
+
+export type RoomStateErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RoomStateError = RoomStateErrors[keyof RoomStateErrors];
+
+export type RoomStateResponses = {
+    /**
+     * Successful Response
+     */
+    200: InterviewerStateOut;
+};
+
+export type RoomStateResponse = RoomStateResponses[keyof RoomStateResponses];
+
+export type RoomListMarksData = {
+    body?: never;
+    path: {
+        /**
+         * Interview Id
+         */
+        interview_id: string;
+    };
+    query?: never;
+    url: '/api/v1/interviews/{interview_id}/marks';
+};
+
+export type RoomListMarksErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RoomListMarksError = RoomListMarksErrors[keyof RoomListMarksErrors];
+
+export type RoomListMarksResponses = {
+    /**
+     * Response Room List Marks
+     *
+     * Successful Response
+     */
+    200: Array<MarkOut>;
+};
+
+export type RoomListMarksResponse = RoomListMarksResponses[keyof RoomListMarksResponses];
+
+export type RoomCreateMarkData = {
+    body: MarkCreate;
+    path: {
+        /**
+         * Interview Id
+         */
+        interview_id: string;
+    };
+    query?: never;
+    url: '/api/v1/interviews/{interview_id}/marks';
+};
+
+export type RoomCreateMarkErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RoomCreateMarkError = RoomCreateMarkErrors[keyof RoomCreateMarkErrors];
+
+export type RoomCreateMarkResponses = {
+    /**
+     * Successful Response
+     */
+    201: MarkOut;
+};
+
+export type RoomCreateMarkResponse = RoomCreateMarkResponses[keyof RoomCreateMarkResponses];
+
+export type RoomEndMarkData = {
+    body?: never;
+    path: {
+        /**
+         * Mark Id
+         */
+        mark_id: string;
+    };
+    query?: never;
+    url: '/api/v1/marks/{mark_id}/end';
+};
+
+export type RoomEndMarkErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RoomEndMarkError = RoomEndMarkErrors[keyof RoomEndMarkErrors];
+
+export type RoomEndMarkResponses = {
+    /**
+     * Successful Response
+     */
+    200: MarkOut;
+};
+
+export type RoomEndMarkResponse = RoomEndMarkResponses[keyof RoomEndMarkResponses];
+
+export type RoomPatchMarkData = {
+    body: MarkPatch;
+    path: {
+        /**
+         * Mark Id
+         */
+        mark_id: string;
+    };
+    query?: never;
+    url: '/api/v1/marks/{mark_id}';
+};
+
+export type RoomPatchMarkErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RoomPatchMarkError = RoomPatchMarkErrors[keyof RoomPatchMarkErrors];
+
+export type RoomPatchMarkResponses = {
+    /**
+     * Successful Response
+     */
+    200: MarkOut;
+};
+
+export type RoomPatchMarkResponse = RoomPatchMarkResponses[keyof RoomPatchMarkResponses];
+
+export type RespondentLinkInfoData = {
+    body?: never;
+    path: {
+        /**
+         * Token
+         */
+        token: string;
+    };
+    query?: never;
+    url: '/api/v1/respondent/links/{token}';
+};
+
+export type RespondentLinkInfoErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RespondentLinkInfoError = RespondentLinkInfoErrors[keyof RespondentLinkInfoErrors];
+
+export type RespondentLinkInfoResponses = {
+    /**
+     * Successful Response
+     */
+    200: RespondentLinkInfoOut;
+};
+
+export type RespondentLinkInfoResponse = RespondentLinkInfoResponses[keyof RespondentLinkInfoResponses];
+
+export type RespondentCreateSessionData = {
+    body: RespondentSessionIn;
+    path: {
+        /**
+         * Token
+         */
+        token: string;
+    };
+    query?: never;
+    url: '/api/v1/respondent/links/{token}/sessions';
+};
+
+export type RespondentCreateSessionErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RespondentCreateSessionError = RespondentCreateSessionErrors[keyof RespondentCreateSessionErrors];
+
+export type RespondentCreateSessionResponses = {
+    /**
+     * Successful Response
+     */
+    201: RespondentSessionOut;
+};
+
+export type RespondentCreateSessionResponse = RespondentCreateSessionResponses[keyof RespondentCreateSessionResponses];
+
+export type RespondentRoomTokenData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/respondent/room-token';
+};
+
+export type RespondentRoomTokenResponses = {
+    /**
+     * Successful Response
+     */
+    200: RoomTokenOut;
+};
+
+export type RespondentRoomTokenResponse = RespondentRoomTokenResponses[keyof RespondentRoomTokenResponses];
+
+export type RespondentStateData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * After
+         */
+        after?: number;
+    };
+    url: '/api/v1/respondent/state';
+};
+
+export type RespondentStateErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RespondentStateError = RespondentStateErrors[keyof RespondentStateErrors];
+
+export type RespondentStateResponses = {
+    /**
+     * Successful Response
+     */
+    200: RespondentStateOut;
+};
+
+export type RespondentStateResponse = RespondentStateResponses[keyof RespondentStateResponses];
+
+export type RespondentSourceReportData = {
+    body: SourceReportIn;
+    path?: never;
+    query?: never;
+    url: '/api/v1/respondent/source-reports';
+};
+
+export type RespondentSourceReportErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RespondentSourceReportError = RespondentSourceReportErrors[keyof RespondentSourceReportErrors];
+
+export type RespondentSourceReportResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type RespondentSourceReportResponse = RespondentSourceReportResponses[keyof RespondentSourceReportResponses];
+
+export type ResultsGetResultsData = {
+    body?: never;
+    path: {
+        /**
+         * Interview Id
+         */
+        interview_id: string;
+    };
+    query?: never;
+    url: '/api/v1/interviews/{interview_id}/results';
+};
+
+export type ResultsGetResultsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ResultsGetResultsError = ResultsGetResultsErrors[keyof ResultsGetResultsErrors];
+
+export type ResultsGetResultsResponses = {
+    /**
+     * Successful Response
+     */
+    200: ResultsOut;
+};
+
+export type ResultsGetResultsResponse = ResultsGetResultsResponses[keyof ResultsGetResultsResponses];
+
+export type ResultsGetFileData = {
+    body?: never;
+    path: {
+        /**
+         * Interview Id
+         */
+        interview_id: string;
+        /**
+         * File Id
+         */
+        file_id: string;
+    };
+    query?: {
+        /**
+         * Download
+         *
+         * true — скачать, иначе открыть в плеере
+         */
+        download?: boolean;
+    };
+    url: '/api/v1/interviews/{interview_id}/files/{file_id}';
+};
+
+export type ResultsGetFileErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ResultsGetFileError = ResultsGetFileErrors[keyof ResultsGetFileErrors];
+
+export type ResultsGetFileResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ResultsGetManifestData = {
+    body?: never;
+    path: {
+        /**
+         * Interview Id
+         */
+        interview_id: string;
+    };
+    query?: never;
+    url: '/api/v1/interviews/{interview_id}/manifest.json';
+};
+
+export type ResultsGetManifestErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ResultsGetManifestError = ResultsGetManifestErrors[keyof ResultsGetManifestErrors];
+
+export type ResultsGetManifestResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ResultsGetMarksCsvData = {
+    body?: never;
+    path: {
+        /**
+         * Interview Id
+         */
+        interview_id: string;
+    };
+    query?: never;
+    url: '/api/v1/interviews/{interview_id}/marks.csv';
+};
+
+export type ResultsGetMarksCsvErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ResultsGetMarksCsvError = ResultsGetMarksCsvErrors[keyof ResultsGetMarksCsvErrors];
+
+export type ResultsGetMarksCsvResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type WebhooksLivekitWebhookData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/webhooks/livekit';
+};
+
+export type WebhooksLivekitWebhookResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type WebhooksLivekitWebhookResponse = WebhooksLivekitWebhookResponses[keyof WebhooksLivekitWebhookResponses];
+
+export type HealthHealthData = {
     body?: never;
     path?: never;
     query?: never;
     url: '/api/v1/health';
 };
 
-export type HealthApiV1HealthGetResponses = {
+export type HealthHealthResponses = {
     /**
-     * Response Health Api V1 Health Get
+     * Response Health Health
      *
      * Successful Response
      */
@@ -273,4 +2645,4 @@ export type HealthApiV1HealthGetResponses = {
     };
 };
 
-export type HealthApiV1HealthGetResponse = HealthApiV1HealthGetResponses[keyof HealthApiV1HealthGetResponses];
+export type HealthHealthResponse = HealthHealthResponses[keyof HealthHealthResponses];

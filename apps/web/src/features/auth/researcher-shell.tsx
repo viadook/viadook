@@ -6,7 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect } from "react";
-import { logoutApiV1AuthLogoutPost } from "@/api/generated/sdk.gen";
+import { authLogout } from "@/api/generated/sdk.gen";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -40,7 +40,7 @@ export function ResearcherShell({ children }: { children: React.ReactNode }) {
   }, [unauthorized, router]);
 
   const logout = useMutation({
-    mutationFn: () => logoutApiV1AuthLogoutPost({ throwOnError: true }),
+    mutationFn: () => authLogout({ throwOnError: true }),
     onSuccess: () => {
       queryClient.clear();
       router.replace("/login");

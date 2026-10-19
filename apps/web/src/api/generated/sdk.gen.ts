@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AcceptInviteApiV1AuthAcceptInvitePostData, AcceptInviteApiV1AuthAcceptInvitePostErrors, AcceptInviteApiV1AuthAcceptInvitePostResponses, HealthApiV1HealthGetData, HealthApiV1HealthGetResponses, InviteInfoApiV1AuthInvitesTokenGetData, InviteInfoApiV1AuthInvitesTokenGetErrors, InviteInfoApiV1AuthInvitesTokenGetResponses, LoginApiV1AuthLoginPostData, LoginApiV1AuthLoginPostErrors, LoginApiV1AuthLoginPostResponses, LogoutApiV1AuthLogoutPostData, LogoutApiV1AuthLogoutPostResponses, MeApiV1AuthMeGetData, MeApiV1AuthMeGetResponses } from './types.gen';
+import type { AuthAcceptInviteData, AuthAcceptInviteErrors, AuthAcceptInviteResponses, AuthInviteInfoData, AuthInviteInfoErrors, AuthInviteInfoResponses, AuthLoginData, AuthLoginErrors, AuthLoginResponses, AuthLogoutData, AuthLogoutResponses, AuthMeData, AuthMeResponses, ClientsArchiveClientData, ClientsArchiveClientErrors, ClientsArchiveClientResponses, ClientsCreateClientData, ClientsCreateClientErrors, ClientsCreateClientResponses, ClientsGetClientData, ClientsGetClientErrors, ClientsGetClientResponses, ClientsListClientsData, ClientsListClientsErrors, ClientsListClientsResponses, ClientsUnarchiveClientData, ClientsUnarchiveClientErrors, ClientsUnarchiveClientResponses, ClientsUpdateClientData, ClientsUpdateClientErrors, ClientsUpdateClientResponses, HealthHealthData, HealthHealthResponses, InterviewsArchiveInterviewData, InterviewsArchiveInterviewErrors, InterviewsArchiveInterviewResponses, InterviewsCreateInterviewData, InterviewsCreateInterviewErrors, InterviewsCreateInterviewResponses, InterviewsDeviceProfilesData, InterviewsDeviceProfilesResponses, InterviewsGetInterviewData, InterviewsGetInterviewErrors, InterviewsGetInterviewResponses, InterviewsIssueRespondentLinkData, InterviewsIssueRespondentLinkErrors, InterviewsIssueRespondentLinkResponses, InterviewsListInterviewsData, InterviewsListInterviewsErrors, InterviewsListInterviewsResponses, InterviewsRevokeRespondentLinkData, InterviewsRevokeRespondentLinkErrors, InterviewsRevokeRespondentLinkResponses, InterviewsUnarchiveInterviewData, InterviewsUnarchiveInterviewErrors, InterviewsUnarchiveInterviewResponses, InterviewsUpdateInterviewData, InterviewsUpdateInterviewErrors, InterviewsUpdateInterviewResponses, ProjectsArchiveProjectData, ProjectsArchiveProjectErrors, ProjectsArchiveProjectResponses, ProjectsCreateProjectData, ProjectsCreateProjectErrors, ProjectsCreateProjectResponses, ProjectsGetProjectData, ProjectsGetProjectErrors, ProjectsGetProjectResponses, ProjectsListProjectsData, ProjectsListProjectsErrors, ProjectsListProjectsResponses, ProjectsUnarchiveProjectData, ProjectsUnarchiveProjectErrors, ProjectsUnarchiveProjectResponses, ProjectsUpdateProjectData, ProjectsUpdateProjectErrors, ProjectsUpdateProjectResponses, RespondentCreateSessionData, RespondentCreateSessionErrors, RespondentCreateSessionResponses, RespondentLinkInfoData, RespondentLinkInfoErrors, RespondentLinkInfoResponses, RespondentRoomTokenData, RespondentRoomTokenResponses, RespondentSourceReportData, RespondentSourceReportErrors, RespondentSourceReportResponses, RespondentStateData, RespondentStateErrors, RespondentStateResponses, ResultsGetFileData, ResultsGetFileErrors, ResultsGetFileResponses, ResultsGetManifestData, ResultsGetManifestErrors, ResultsGetManifestResponses, ResultsGetMarksCsvData, ResultsGetMarksCsvErrors, ResultsGetMarksCsvResponses, ResultsGetResultsData, ResultsGetResultsErrors, ResultsGetResultsResponses, RoomCreateMarkData, RoomCreateMarkErrors, RoomCreateMarkResponses, RoomEndMarkData, RoomEndMarkErrors, RoomEndMarkResponses, RoomFinishData, RoomFinishErrors, RoomFinishResponses, RoomListMarksData, RoomListMarksErrors, RoomListMarksResponses, RoomOpenRoomData, RoomOpenRoomErrors, RoomOpenRoomResponses, RoomPatchMarkData, RoomPatchMarkErrors, RoomPatchMarkResponses, RoomRoomTokenData, RoomRoomTokenErrors, RoomRoomTokenResponses, RoomStartData, RoomStartErrors, RoomStartResponses, RoomStateData, RoomStateErrors, RoomStateResponses, WebhooksLivekitWebhookData, WebhooksLivekitWebhookResponses, WorkspaceChangeRoleData, WorkspaceChangeRoleErrors, WorkspaceChangeRoleResponses, WorkspaceCreateInviteData, WorkspaceCreateInviteErrors, WorkspaceCreateInviteResponses, WorkspaceListInvitesData, WorkspaceListInvitesResponses, WorkspaceListMembersData, WorkspaceListMembersResponses, WorkspaceRemoveMemberData, WorkspaceRemoveMemberErrors, WorkspaceRemoveMemberResponses, WorkspaceRevokeInviteData, WorkspaceRevokeInviteErrors, WorkspaceRevokeInviteResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -19,26 +19,9 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
 };
 
 /**
- * Accept Invite
- */
-export const acceptInviteApiV1AuthAcceptInvitePost = <ThrowOnError extends boolean = false>(options: Options<AcceptInviteApiV1AuthAcceptInvitePostData, ThrowOnError>): RequestResult<AcceptInviteApiV1AuthAcceptInvitePostResponses, AcceptInviteApiV1AuthAcceptInvitePostErrors, ThrowOnError> => (options.client ?? client).post<AcceptInviteApiV1AuthAcceptInvitePostResponses, AcceptInviteApiV1AuthAcceptInvitePostErrors, ThrowOnError>({
-    url: '/api/v1/auth/accept-invite',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * Invite Info
- */
-export const inviteInfoApiV1AuthInvitesTokenGet = <ThrowOnError extends boolean = false>(options: Options<InviteInfoApiV1AuthInvitesTokenGetData, ThrowOnError>): RequestResult<InviteInfoApiV1AuthInvitesTokenGetResponses, InviteInfoApiV1AuthInvitesTokenGetErrors, ThrowOnError> => (options.client ?? client).get<InviteInfoApiV1AuthInvitesTokenGetResponses, InviteInfoApiV1AuthInvitesTokenGetErrors, ThrowOnError>({ url: '/api/v1/auth/invites/{token}', ...options });
-
-/**
  * Login
  */
-export const loginApiV1AuthLoginPost = <ThrowOnError extends boolean = false>(options: Options<LoginApiV1AuthLoginPostData, ThrowOnError>): RequestResult<LoginApiV1AuthLoginPostResponses, LoginApiV1AuthLoginPostErrors, ThrowOnError> => (options.client ?? client).post<LoginApiV1AuthLoginPostResponses, LoginApiV1AuthLoginPostErrors, ThrowOnError>({
+export const authLogin = <ThrowOnError extends boolean = false>(options: Options<AuthLoginData, ThrowOnError>): RequestResult<AuthLoginResponses, AuthLoginErrors, ThrowOnError> => (options.client ?? client).post<AuthLoginResponses, AuthLoginErrors, ThrowOnError>({
     url: '/api/v1/auth/login',
     ...options,
     headers: {
@@ -50,14 +33,347 @@ export const loginApiV1AuthLoginPost = <ThrowOnError extends boolean = false>(op
 /**
  * Logout
  */
-export const logoutApiV1AuthLogoutPost = <ThrowOnError extends boolean = false>(options?: Options<LogoutApiV1AuthLogoutPostData, ThrowOnError>): RequestResult<LogoutApiV1AuthLogoutPostResponses, unknown, ThrowOnError> => (options?.client ?? client).post<LogoutApiV1AuthLogoutPostResponses, unknown, ThrowOnError>({ url: '/api/v1/auth/logout', ...options });
+export const authLogout = <ThrowOnError extends boolean = false>(options?: Options<AuthLogoutData, ThrowOnError>): RequestResult<AuthLogoutResponses, unknown, ThrowOnError> => (options?.client ?? client).post<AuthLogoutResponses, unknown, ThrowOnError>({ url: '/api/v1/auth/logout', ...options });
 
 /**
  * Me
  */
-export const meApiV1AuthMeGet = <ThrowOnError extends boolean = false>(options?: Options<MeApiV1AuthMeGetData, ThrowOnError>): RequestResult<MeApiV1AuthMeGetResponses, unknown, ThrowOnError> => (options?.client ?? client).get<MeApiV1AuthMeGetResponses, unknown, ThrowOnError>({ url: '/api/v1/auth/me', ...options });
+export const authMe = <ThrowOnError extends boolean = false>(options?: Options<AuthMeData, ThrowOnError>): RequestResult<AuthMeResponses, unknown, ThrowOnError> => (options?.client ?? client).get<AuthMeResponses, unknown, ThrowOnError>({ url: '/api/v1/auth/me', ...options });
+
+/**
+ * Invite Info
+ */
+export const authInviteInfo = <ThrowOnError extends boolean = false>(options: Options<AuthInviteInfoData, ThrowOnError>): RequestResult<AuthInviteInfoResponses, AuthInviteInfoErrors, ThrowOnError> => (options.client ?? client).get<AuthInviteInfoResponses, AuthInviteInfoErrors, ThrowOnError>({ url: '/api/v1/auth/invites/{token}', ...options });
+
+/**
+ * Accept Invite
+ */
+export const authAcceptInvite = <ThrowOnError extends boolean = false>(options: Options<AuthAcceptInviteData, ThrowOnError>): RequestResult<AuthAcceptInviteResponses, AuthAcceptInviteErrors, ThrowOnError> => (options.client ?? client).post<AuthAcceptInviteResponses, AuthAcceptInviteErrors, ThrowOnError>({
+    url: '/api/v1/auth/accept-invite',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List Members
+ */
+export const workspaceListMembers = <ThrowOnError extends boolean = false>(options?: Options<WorkspaceListMembersData, ThrowOnError>): RequestResult<WorkspaceListMembersResponses, unknown, ThrowOnError> => (options?.client ?? client).get<WorkspaceListMembersResponses, unknown, ThrowOnError>({ url: '/api/v1/workspace/members', ...options });
+
+/**
+ * Remove Member
+ */
+export const workspaceRemoveMember = <ThrowOnError extends boolean = false>(options: Options<WorkspaceRemoveMemberData, ThrowOnError>): RequestResult<WorkspaceRemoveMemberResponses, WorkspaceRemoveMemberErrors, ThrowOnError> => (options.client ?? client).delete<WorkspaceRemoveMemberResponses, WorkspaceRemoveMemberErrors, ThrowOnError>({ url: '/api/v1/workspace/members/{user_id}', ...options });
+
+/**
+ * Change Role
+ */
+export const workspaceChangeRole = <ThrowOnError extends boolean = false>(options: Options<WorkspaceChangeRoleData, ThrowOnError>): RequestResult<WorkspaceChangeRoleResponses, WorkspaceChangeRoleErrors, ThrowOnError> => (options.client ?? client).patch<WorkspaceChangeRoleResponses, WorkspaceChangeRoleErrors, ThrowOnError>({
+    url: '/api/v1/workspace/members/{user_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List Invites
+ */
+export const workspaceListInvites = <ThrowOnError extends boolean = false>(options?: Options<WorkspaceListInvitesData, ThrowOnError>): RequestResult<WorkspaceListInvitesResponses, unknown, ThrowOnError> => (options?.client ?? client).get<WorkspaceListInvitesResponses, unknown, ThrowOnError>({ url: '/api/v1/workspace/invites', ...options });
+
+/**
+ * Create Invite
+ */
+export const workspaceCreateInvite = <ThrowOnError extends boolean = false>(options: Options<WorkspaceCreateInviteData, ThrowOnError>): RequestResult<WorkspaceCreateInviteResponses, WorkspaceCreateInviteErrors, ThrowOnError> => (options.client ?? client).post<WorkspaceCreateInviteResponses, WorkspaceCreateInviteErrors, ThrowOnError>({
+    url: '/api/v1/workspace/invites',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Revoke Invite
+ */
+export const workspaceRevokeInvite = <ThrowOnError extends boolean = false>(options: Options<WorkspaceRevokeInviteData, ThrowOnError>): RequestResult<WorkspaceRevokeInviteResponses, WorkspaceRevokeInviteErrors, ThrowOnError> => (options.client ?? client).delete<WorkspaceRevokeInviteResponses, WorkspaceRevokeInviteErrors, ThrowOnError>({ url: '/api/v1/workspace/invites/{invite_id}', ...options });
+
+/**
+ * List Clients
+ */
+export const clientsListClients = <ThrowOnError extends boolean = false>(options?: Options<ClientsListClientsData, ThrowOnError>): RequestResult<ClientsListClientsResponses, ClientsListClientsErrors, ThrowOnError> => (options?.client ?? client).get<ClientsListClientsResponses, ClientsListClientsErrors, ThrowOnError>({ url: '/api/v1/clients', ...options });
+
+/**
+ * Create Client
+ */
+export const clientsCreateClient = <ThrowOnError extends boolean = false>(options: Options<ClientsCreateClientData, ThrowOnError>): RequestResult<ClientsCreateClientResponses, ClientsCreateClientErrors, ThrowOnError> => (options.client ?? client).post<ClientsCreateClientResponses, ClientsCreateClientErrors, ThrowOnError>({
+    url: '/api/v1/clients',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Get Client
+ */
+export const clientsGetClient = <ThrowOnError extends boolean = false>(options: Options<ClientsGetClientData, ThrowOnError>): RequestResult<ClientsGetClientResponses, ClientsGetClientErrors, ThrowOnError> => (options.client ?? client).get<ClientsGetClientResponses, ClientsGetClientErrors, ThrowOnError>({ url: '/api/v1/clients/{client_id}', ...options });
+
+/**
+ * Update Client
+ */
+export const clientsUpdateClient = <ThrowOnError extends boolean = false>(options: Options<ClientsUpdateClientData, ThrowOnError>): RequestResult<ClientsUpdateClientResponses, ClientsUpdateClientErrors, ThrowOnError> => (options.client ?? client).patch<ClientsUpdateClientResponses, ClientsUpdateClientErrors, ThrowOnError>({
+    url: '/api/v1/clients/{client_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Archive Client
+ */
+export const clientsArchiveClient = <ThrowOnError extends boolean = false>(options: Options<ClientsArchiveClientData, ThrowOnError>): RequestResult<ClientsArchiveClientResponses, ClientsArchiveClientErrors, ThrowOnError> => (options.client ?? client).post<ClientsArchiveClientResponses, ClientsArchiveClientErrors, ThrowOnError>({ url: '/api/v1/clients/{client_id}/archive', ...options });
+
+/**
+ * Unarchive Client
+ */
+export const clientsUnarchiveClient = <ThrowOnError extends boolean = false>(options: Options<ClientsUnarchiveClientData, ThrowOnError>): RequestResult<ClientsUnarchiveClientResponses, ClientsUnarchiveClientErrors, ThrowOnError> => (options.client ?? client).post<ClientsUnarchiveClientResponses, ClientsUnarchiveClientErrors, ThrowOnError>({ url: '/api/v1/clients/{client_id}/unarchive', ...options });
+
+/**
+ * List Projects
+ */
+export const projectsListProjects = <ThrowOnError extends boolean = false>(options?: Options<ProjectsListProjectsData, ThrowOnError>): RequestResult<ProjectsListProjectsResponses, ProjectsListProjectsErrors, ThrowOnError> => (options?.client ?? client).get<ProjectsListProjectsResponses, ProjectsListProjectsErrors, ThrowOnError>({ url: '/api/v1/projects', ...options });
+
+/**
+ * Create Project
+ */
+export const projectsCreateProject = <ThrowOnError extends boolean = false>(options: Options<ProjectsCreateProjectData, ThrowOnError>): RequestResult<ProjectsCreateProjectResponses, ProjectsCreateProjectErrors, ThrowOnError> => (options.client ?? client).post<ProjectsCreateProjectResponses, ProjectsCreateProjectErrors, ThrowOnError>({
+    url: '/api/v1/projects',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Get Project
+ */
+export const projectsGetProject = <ThrowOnError extends boolean = false>(options: Options<ProjectsGetProjectData, ThrowOnError>): RequestResult<ProjectsGetProjectResponses, ProjectsGetProjectErrors, ThrowOnError> => (options.client ?? client).get<ProjectsGetProjectResponses, ProjectsGetProjectErrors, ThrowOnError>({ url: '/api/v1/projects/{project_id}', ...options });
+
+/**
+ * Update Project
+ */
+export const projectsUpdateProject = <ThrowOnError extends boolean = false>(options: Options<ProjectsUpdateProjectData, ThrowOnError>): RequestResult<ProjectsUpdateProjectResponses, ProjectsUpdateProjectErrors, ThrowOnError> => (options.client ?? client).patch<ProjectsUpdateProjectResponses, ProjectsUpdateProjectErrors, ThrowOnError>({
+    url: '/api/v1/projects/{project_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Archive Project
+ */
+export const projectsArchiveProject = <ThrowOnError extends boolean = false>(options: Options<ProjectsArchiveProjectData, ThrowOnError>): RequestResult<ProjectsArchiveProjectResponses, ProjectsArchiveProjectErrors, ThrowOnError> => (options.client ?? client).post<ProjectsArchiveProjectResponses, ProjectsArchiveProjectErrors, ThrowOnError>({ url: '/api/v1/projects/{project_id}/archive', ...options });
+
+/**
+ * Unarchive Project
+ */
+export const projectsUnarchiveProject = <ThrowOnError extends boolean = false>(options: Options<ProjectsUnarchiveProjectData, ThrowOnError>): RequestResult<ProjectsUnarchiveProjectResponses, ProjectsUnarchiveProjectErrors, ThrowOnError> => (options.client ?? client).post<ProjectsUnarchiveProjectResponses, ProjectsUnarchiveProjectErrors, ThrowOnError>({ url: '/api/v1/projects/{project_id}/unarchive', ...options });
+
+/**
+ * Device Profiles
+ */
+export const interviewsDeviceProfiles = <ThrowOnError extends boolean = false>(options?: Options<InterviewsDeviceProfilesData, ThrowOnError>): RequestResult<InterviewsDeviceProfilesResponses, unknown, ThrowOnError> => (options?.client ?? client).get<InterviewsDeviceProfilesResponses, unknown, ThrowOnError>({ url: '/api/v1/device-profiles', ...options });
+
+/**
+ * List Interviews
+ */
+export const interviewsListInterviews = <ThrowOnError extends boolean = false>(options?: Options<InterviewsListInterviewsData, ThrowOnError>): RequestResult<InterviewsListInterviewsResponses, InterviewsListInterviewsErrors, ThrowOnError> => (options?.client ?? client).get<InterviewsListInterviewsResponses, InterviewsListInterviewsErrors, ThrowOnError>({ url: '/api/v1/interviews', ...options });
+
+/**
+ * Create Interview
+ */
+export const interviewsCreateInterview = <ThrowOnError extends boolean = false>(options: Options<InterviewsCreateInterviewData, ThrowOnError>): RequestResult<InterviewsCreateInterviewResponses, InterviewsCreateInterviewErrors, ThrowOnError> => (options.client ?? client).post<InterviewsCreateInterviewResponses, InterviewsCreateInterviewErrors, ThrowOnError>({
+    url: '/api/v1/interviews',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Get Interview
+ */
+export const interviewsGetInterview = <ThrowOnError extends boolean = false>(options: Options<InterviewsGetInterviewData, ThrowOnError>): RequestResult<InterviewsGetInterviewResponses, InterviewsGetInterviewErrors, ThrowOnError> => (options.client ?? client).get<InterviewsGetInterviewResponses, InterviewsGetInterviewErrors, ThrowOnError>({ url: '/api/v1/interviews/{interview_id}', ...options });
+
+/**
+ * Update Interview
+ */
+export const interviewsUpdateInterview = <ThrowOnError extends boolean = false>(options: Options<InterviewsUpdateInterviewData, ThrowOnError>): RequestResult<InterviewsUpdateInterviewResponses, InterviewsUpdateInterviewErrors, ThrowOnError> => (options.client ?? client).patch<InterviewsUpdateInterviewResponses, InterviewsUpdateInterviewErrors, ThrowOnError>({
+    url: '/api/v1/interviews/{interview_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Archive Interview
+ */
+export const interviewsArchiveInterview = <ThrowOnError extends boolean = false>(options: Options<InterviewsArchiveInterviewData, ThrowOnError>): RequestResult<InterviewsArchiveInterviewResponses, InterviewsArchiveInterviewErrors, ThrowOnError> => (options.client ?? client).post<InterviewsArchiveInterviewResponses, InterviewsArchiveInterviewErrors, ThrowOnError>({ url: '/api/v1/interviews/{interview_id}/archive', ...options });
+
+/**
+ * Unarchive Interview
+ */
+export const interviewsUnarchiveInterview = <ThrowOnError extends boolean = false>(options: Options<InterviewsUnarchiveInterviewData, ThrowOnError>): RequestResult<InterviewsUnarchiveInterviewResponses, InterviewsUnarchiveInterviewErrors, ThrowOnError> => (options.client ?? client).post<InterviewsUnarchiveInterviewResponses, InterviewsUnarchiveInterviewErrors, ThrowOnError>({ url: '/api/v1/interviews/{interview_id}/unarchive', ...options });
+
+/**
+ * Revoke Respondent Link
+ */
+export const interviewsRevokeRespondentLink = <ThrowOnError extends boolean = false>(options: Options<InterviewsRevokeRespondentLinkData, ThrowOnError>): RequestResult<InterviewsRevokeRespondentLinkResponses, InterviewsRevokeRespondentLinkErrors, ThrowOnError> => (options.client ?? client).delete<InterviewsRevokeRespondentLinkResponses, InterviewsRevokeRespondentLinkErrors, ThrowOnError>({ url: '/api/v1/interviews/{interview_id}/respondent-link', ...options });
+
+/**
+ * Issue Respondent Link
+ */
+export const interviewsIssueRespondentLink = <ThrowOnError extends boolean = false>(options: Options<InterviewsIssueRespondentLinkData, ThrowOnError>): RequestResult<InterviewsIssueRespondentLinkResponses, InterviewsIssueRespondentLinkErrors, ThrowOnError> => (options.client ?? client).post<InterviewsIssueRespondentLinkResponses, InterviewsIssueRespondentLinkErrors, ThrowOnError>({ url: '/api/v1/interviews/{interview_id}/respondent-link', ...options });
+
+/**
+ * Open Room
+ */
+export const roomOpenRoom = <ThrowOnError extends boolean = false>(options: Options<RoomOpenRoomData, ThrowOnError>): RequestResult<RoomOpenRoomResponses, RoomOpenRoomErrors, ThrowOnError> => (options.client ?? client).post<RoomOpenRoomResponses, RoomOpenRoomErrors, ThrowOnError>({ url: '/api/v1/interviews/{interview_id}/open', ...options });
+
+/**
+ * Room Token
+ */
+export const roomRoomToken = <ThrowOnError extends boolean = false>(options: Options<RoomRoomTokenData, ThrowOnError>): RequestResult<RoomRoomTokenResponses, RoomRoomTokenErrors, ThrowOnError> => (options.client ?? client).post<RoomRoomTokenResponses, RoomRoomTokenErrors, ThrowOnError>({ url: '/api/v1/interviews/{interview_id}/room-token', ...options });
+
+/**
+ * Start
+ */
+export const roomStart = <ThrowOnError extends boolean = false>(options: Options<RoomStartData, ThrowOnError>): RequestResult<RoomStartResponses, RoomStartErrors, ThrowOnError> => (options.client ?? client).post<RoomStartResponses, RoomStartErrors, ThrowOnError>({ url: '/api/v1/interviews/{interview_id}/start', ...options });
+
+/**
+ * Finish
+ */
+export const roomFinish = <ThrowOnError extends boolean = false>(options: Options<RoomFinishData, ThrowOnError>): RequestResult<RoomFinishResponses, RoomFinishErrors, ThrowOnError> => (options.client ?? client).post<RoomFinishResponses, RoomFinishErrors, ThrowOnError>({ url: '/api/v1/interviews/{interview_id}/finish', ...options });
+
+/**
+ * State
+ */
+export const roomState = <ThrowOnError extends boolean = false>(options: Options<RoomStateData, ThrowOnError>): RequestResult<RoomStateResponses, RoomStateErrors, ThrowOnError> => (options.client ?? client).get<RoomStateResponses, RoomStateErrors, ThrowOnError>({ url: '/api/v1/interviews/{interview_id}/state', ...options });
+
+/**
+ * List Marks
+ */
+export const roomListMarks = <ThrowOnError extends boolean = false>(options: Options<RoomListMarksData, ThrowOnError>): RequestResult<RoomListMarksResponses, RoomListMarksErrors, ThrowOnError> => (options.client ?? client).get<RoomListMarksResponses, RoomListMarksErrors, ThrowOnError>({ url: '/api/v1/interviews/{interview_id}/marks', ...options });
+
+/**
+ * Create Mark
+ */
+export const roomCreateMark = <ThrowOnError extends boolean = false>(options: Options<RoomCreateMarkData, ThrowOnError>): RequestResult<RoomCreateMarkResponses, RoomCreateMarkErrors, ThrowOnError> => (options.client ?? client).post<RoomCreateMarkResponses, RoomCreateMarkErrors, ThrowOnError>({
+    url: '/api/v1/interviews/{interview_id}/marks',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * End Mark
+ */
+export const roomEndMark = <ThrowOnError extends boolean = false>(options: Options<RoomEndMarkData, ThrowOnError>): RequestResult<RoomEndMarkResponses, RoomEndMarkErrors, ThrowOnError> => (options.client ?? client).post<RoomEndMarkResponses, RoomEndMarkErrors, ThrowOnError>({ url: '/api/v1/marks/{mark_id}/end', ...options });
+
+/**
+ * Patch Mark
+ */
+export const roomPatchMark = <ThrowOnError extends boolean = false>(options: Options<RoomPatchMarkData, ThrowOnError>): RequestResult<RoomPatchMarkResponses, RoomPatchMarkErrors, ThrowOnError> => (options.client ?? client).patch<RoomPatchMarkResponses, RoomPatchMarkErrors, ThrowOnError>({
+    url: '/api/v1/marks/{mark_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Link Info
+ */
+export const respondentLinkInfo = <ThrowOnError extends boolean = false>(options: Options<RespondentLinkInfoData, ThrowOnError>): RequestResult<RespondentLinkInfoResponses, RespondentLinkInfoErrors, ThrowOnError> => (options.client ?? client).get<RespondentLinkInfoResponses, RespondentLinkInfoErrors, ThrowOnError>({ url: '/api/v1/respondent/links/{token}', ...options });
+
+/**
+ * Create Session
+ */
+export const respondentCreateSession = <ThrowOnError extends boolean = false>(options: Options<RespondentCreateSessionData, ThrowOnError>): RequestResult<RespondentCreateSessionResponses, RespondentCreateSessionErrors, ThrowOnError> => (options.client ?? client).post<RespondentCreateSessionResponses, RespondentCreateSessionErrors, ThrowOnError>({
+    url: '/api/v1/respondent/links/{token}/sessions',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Room Token
+ */
+export const respondentRoomToken = <ThrowOnError extends boolean = false>(options?: Options<RespondentRoomTokenData, ThrowOnError>): RequestResult<RespondentRoomTokenResponses, unknown, ThrowOnError> => (options?.client ?? client).post<RespondentRoomTokenResponses, unknown, ThrowOnError>({ url: '/api/v1/respondent/room-token', ...options });
+
+/**
+ * State
+ */
+export const respondentState = <ThrowOnError extends boolean = false>(options?: Options<RespondentStateData, ThrowOnError>): RequestResult<RespondentStateResponses, RespondentStateErrors, ThrowOnError> => (options?.client ?? client).get<RespondentStateResponses, RespondentStateErrors, ThrowOnError>({ url: '/api/v1/respondent/state', ...options });
+
+/**
+ * Source Report
+ */
+export const respondentSourceReport = <ThrowOnError extends boolean = false>(options: Options<RespondentSourceReportData, ThrowOnError>): RequestResult<RespondentSourceReportResponses, RespondentSourceReportErrors, ThrowOnError> => (options.client ?? client).post<RespondentSourceReportResponses, RespondentSourceReportErrors, ThrowOnError>({
+    url: '/api/v1/respondent/source-reports',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Get Results
+ */
+export const resultsGetResults = <ThrowOnError extends boolean = false>(options: Options<ResultsGetResultsData, ThrowOnError>): RequestResult<ResultsGetResultsResponses, ResultsGetResultsErrors, ThrowOnError> => (options.client ?? client).get<ResultsGetResultsResponses, ResultsGetResultsErrors, ThrowOnError>({ url: '/api/v1/interviews/{interview_id}/results', ...options });
+
+/**
+ * Get File
+ */
+export const resultsGetFile = <ThrowOnError extends boolean = false>(options: Options<ResultsGetFileData, ThrowOnError>): RequestResult<ResultsGetFileResponses, ResultsGetFileErrors, ThrowOnError> => (options.client ?? client).get<ResultsGetFileResponses, ResultsGetFileErrors, ThrowOnError>({ url: '/api/v1/interviews/{interview_id}/files/{file_id}', ...options });
+
+/**
+ * Get Manifest
+ */
+export const resultsGetManifest = <ThrowOnError extends boolean = false>(options: Options<ResultsGetManifestData, ThrowOnError>): RequestResult<ResultsGetManifestResponses, ResultsGetManifestErrors, ThrowOnError> => (options.client ?? client).get<ResultsGetManifestResponses, ResultsGetManifestErrors, ThrowOnError>({ url: '/api/v1/interviews/{interview_id}/manifest.json', ...options });
+
+/**
+ * Get Marks Csv
+ */
+export const resultsGetMarksCsv = <ThrowOnError extends boolean = false>(options: Options<ResultsGetMarksCsvData, ThrowOnError>): RequestResult<ResultsGetMarksCsvResponses, ResultsGetMarksCsvErrors, ThrowOnError> => (options.client ?? client).get<ResultsGetMarksCsvResponses, ResultsGetMarksCsvErrors, ThrowOnError>({ url: '/api/v1/interviews/{interview_id}/marks.csv', ...options });
+
+/**
+ * Livekit Webhook
+ *
+ * Подпись проверяет медиасервер-обёртка (JWT в заголовке Authorization). Cookie и CSRF здесь не нужны.
+ */
+export const webhooksLivekitWebhook = <ThrowOnError extends boolean = false>(options?: Options<WebhooksLivekitWebhookData, ThrowOnError>): RequestResult<WebhooksLivekitWebhookResponses, unknown, ThrowOnError> => (options?.client ?? client).post<WebhooksLivekitWebhookResponses, unknown, ThrowOnError>({ url: '/api/v1/webhooks/livekit', ...options });
 
 /**
  * Health
  */
-export const healthApiV1HealthGet = <ThrowOnError extends boolean = false>(options?: Options<HealthApiV1HealthGetData, ThrowOnError>): RequestResult<HealthApiV1HealthGetResponses, unknown, ThrowOnError> => (options?.client ?? client).get<HealthApiV1HealthGetResponses, unknown, ThrowOnError>({ url: '/api/v1/health', ...options });
+export const healthHealth = <ThrowOnError extends boolean = false>(options?: Options<HealthHealthData, ThrowOnError>): RequestResult<HealthHealthResponses, unknown, ThrowOnError> => (options?.client ?? client).get<HealthHealthResponses, unknown, ThrowOnError>({ url: '/api/v1/health', ...options });

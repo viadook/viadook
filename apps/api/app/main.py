@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, FastAPI
+from fastapi.routing import APIRoute
 
 from app.core.errors import install_error_handlers
 from app.routers import (
@@ -19,6 +20,11 @@ from app.routers import (
 API_PREFIX = "/api/v1"
 
 
+def operation_id(route: APIRoute) -> str:
+    """Короткие понятные имена операций для сгенерированного TypeScript-клиента: `<тег>_<функция>`."""
+    return f"{route.tags[0]}_{route.name}" if route.tags else route.name
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     # Фоновая сверка состояний интервью (ADR 0008) подключается здесь
@@ -32,7 +38,9 @@ async def lifespan(_: FastAPI):
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="UX Interviews API", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(
+        title="UX Interviews API", version="0.1.0", lifespan=lifespan, generate_unique_id_function=operation_id
+    )
     install_error_handlers(app)
     api = APIRouter(prefix=API_PREFIX)
     for module in (

@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { loginApiV1AuthLoginPost } from "@/api/generated/sdk.gen";
+import { authLogin } from "@/api/generated/sdk.gen";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -39,8 +39,7 @@ export function LoginForm() {
   const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { email: "", password: "" } });
 
   const login = useMutation({
-    mutationFn: async (values: Values) =>
-      (await loginApiV1AuthLoginPost({ body: values, throwOnError: true })).data,
+    mutationFn: async (values: Values) => (await authLogin({ body: values, throwOnError: true })).data,
     onSuccess: (me) => {
       setMe(me);
       router.replace("/");
