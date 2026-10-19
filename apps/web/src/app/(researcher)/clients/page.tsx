@@ -1,12 +1,5 @@
-import { getTranslations } from "next-intl/server";
-import { EmptyState, PageHeader } from "@/components/empty-state";
+import { ClientsList } from "@/features/clients/clients-list";
 
-export default async function ClientsPage() {
-  const t = await getTranslations("clients");
-  return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-4">
-      <PageHeader title={t("title")} />
-      <EmptyState text={t("empty")} />
-    </div>
-  );
+export default function ClientsPage() {
+  return <ClientsList />;
 }
