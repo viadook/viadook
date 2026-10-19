@@ -17,8 +17,9 @@ import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
-  { href: "/", key: "interviews" },
-  { href: "/clients", key: "clients" },
+  { href: "/", key: "interviews", adminOnly: false },
+  { href: "/clients", key: "clients", adminOnly: false },
+  { href: "/workspace", key: "workspace", adminOnly: true },
 ] as const;
 
 function isActive(pathname: string, href: string) {
@@ -89,7 +90,7 @@ export function ResearcherShell({ children }: { children: React.ReactNode }) {
           aria-label={t("nav.main")}
           className="flex w-48 shrink-0 flex-col gap-1 border-r border-border p-2"
         >
-          {NAV_ITEMS.map((item) => (
+          {NAV_ITEMS.filter((item) => !item.adminOnly || me.data.role === "admin").map((item) => (
             <Link
               key={item.href}
               href={item.href}
