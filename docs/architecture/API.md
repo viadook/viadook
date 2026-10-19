@@ -14,8 +14,11 @@
 | `POST /auth/accept-invite` | создать аккаунт по приглашению и войти |
 
 ## Пространство (admin)
-`GET /workspace/members` · `PATCH /workspace/members/{user_id}` (роль) · `DELETE /workspace/members/{user_id}` (убрать) ·
-`GET/POST /workspace/invites` · `DELETE /workspace/invites/{id}` (отозвать). Токен приглашения показывается один раз.
+`GET /workspace/members` · `PATCH /workspace/members/{user_id}` (`{role}`; последнего админа понизить нельзя — 409 `last_admin`) ·
+`DELETE /workspace/members/{user_id}` (мягко, сессии участника в пространстве отзываются; себя убрать нельзя — 409
+`cannot_remove_self`) · `GET/POST /workspace/invites` (POST `{role}` → `token` и `url` `{web_base_url}/invite/{token}`,
+показываются только в этом ответе; в списке статус `pending|accepted|expired`, отозванные не выдаются) ·
+`DELETE /workspace/invites/{id}` (отозвать; принятое — 409 `invalid_state`).
 
 ## Клиенты, проекты, интервью
 | Ресурс | Эндпоинты |
@@ -26,7 +29,22 @@
 | Профили | `GET /device-profiles` (каталог, ADR 0007) |
 | Ссылка респондента | `POST /interviews/{id}/respondent-link` (выпуск/перевыпуск), `DELETE …` (отзыв) |
 
-Списки: `?status=`, `?client_id=`, `?project_id=`, `?include_archived=`, курсорная пагинация.
+Списки (клиенты, проекты, интервью) возвращают `{items, next_cursor}`: `?limit=` (1…200, по умолчанию 50), `?cursor=`
+(порядок: новые первыми), `?include_archived=` (по умолчанию нет: архивные записи и записи архивных родителей скрыты, но
+читаются по id). Фильтры: проекты — `client_id`; интервью — `project_id`, `client_id`, `status`.
+
+Правила (подробнее в BUSINESS_RULES.md):
+- Название клиента уникально среди неархивных в пространстве, проекта — в клиенте, без учёта регистра: 409 `name_taken`.
+- Правка архивной записи, проект в архивном клиенте, интервью в архивном проекте, ссылка для архивного/завершённого
+  интервью, возврат из архива под архивным родителем — 409 `invalid_state`.
+- Архив клиента, проекта или интервью с идущим интервью (`waiting|running|paused`) — 409 `interview_in_progress`.
+- `POST /interviews` `{project_id, title, device_profile_key}`: недоступный/неизвестный профиль — 422 `profile_unavailable`;
+  ответ — детали интервью (снимок `required_sources`, этапы деревом `stages`, `respondent_link` без токена или `null`).
+  Копия сценария берётся из `projects.script_template` (`[{title, children: [{title}]}]`, до 50 этапов и 50 подэтапов).
+- `PATCH /interviews/{id}` `{title?, stages?}` — только `planned` (`stages` целиком заменяют копию), иначе 409 `invalid_state`.
+- `POST /interviews/{id}/respondent-link` → `{token, url, expires_at}` (`url` = `{web_base_url}/r/{token}`); повторный
+  вызов отзывает прежнюю ссылку. `DELETE` отзывает.
+- `GET /device-profiles` → `[{key, title, available, devices: [{device, sources}]}]`.
 
 ## Комната интервьюера (ведущий)
 | Эндпоинт | Назначение |
@@ -63,4 +81,5 @@
 ## Коды ошибок (основные)
 `unauthorized` 401 · `forbidden` 403 · `not_found` 404 · `validation_error` 422 · `too_many_attempts` 429 ·
 `invalid_credentials` 401 · `invite_invalid` 404 · `source_missing` 409 · `invalid_state` 409 · `interview_in_progress` 409 ·
+`name_taken` 409 · `last_admin` 409 · `cannot_remove_self` 409 · `invalid_cursor` 422 ·
 `not_lead` 403 · `link_expired` 410 · `consent_required` 422 · `profile_unavailable` 422 · `unsupported_device` 422.
