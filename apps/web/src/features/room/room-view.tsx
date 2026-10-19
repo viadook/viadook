@@ -57,11 +57,20 @@ export function RoomView({ interviewId, interview, state }: RoomViewProps) {
     if (!room || !connected) return;
     let cancelled = false;
     (async () => {
-      const results = await Promise.allSettled([
-        room.localParticipant.setCameraEnabled(true),
-        room.localParticipant.setMicrophoneEnabled(true),
-      ]);
-      if (!cancelled && results.some((r) => r.status === "rejected")) setDevicesFailed(true);
+      // По очереди: параллельные getUserMedia камеры и микрофона в Chrome с фейковыми устройствами
+      // обрывают видеодорожку.
+      let failed = false;
+      for (const enable of [
+        () => room.localParticipant.setCameraEnabled(true),
+        () => room.localParticipant.setMicrophoneEnabled(true),
+      ]) {
+        try {
+          await enable();
+        } catch {
+          failed = true;
+        }
+      }
+      if (!cancelled && failed) setDevicesFailed(true);
     })();
     return () => {
       cancelled = true;
@@ -237,7 +246,11 @@ function PauseBanner({ state }: { state: InterviewerStateOut }) {
   const reason = lost.map((item) => reasonText(item)).join("; ");
   const since = state.pause?.since ? formatElapsed(state.pause.since, state.started_at) : null;
   return (
-    <Alert role="alert" className="border-status-paused" data-testid="pause-banner">
+    <Alert
+      role="alert"
+      className="border-2 border-status-paused bg-status-paused/10"
+      data-testid="pause-banner"
+    >
       <AlertDescription className="text-foreground">
         <p className="text-base font-semibold">{t("pause.banner", { reason })}</p>
         <p className="text-sm text-muted-foreground">

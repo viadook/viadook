@@ -25,7 +25,7 @@ export function SourceChip({ source, compact = false }: { source: SourceOut; com
   const showReason = source.state === "lost";
   return (
     <span
-      data-testid={`source-chip-${source.source}`}
+      data-testid={compact ? `tile-chip-${source.source}` : `source-chip-${source.source}`}
       data-state={source.state}
       className={cn(
         "inline-flex items-center gap-1.5 rounded-md border border-border px-2 py-1 text-xs",

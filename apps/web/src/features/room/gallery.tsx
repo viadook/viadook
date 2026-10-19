@@ -102,6 +102,7 @@ function TileView({
         trackRef={tile.ref}
         className={cn(
           "aspect-video w-full rounded-md border border-border bg-muted",
+          large && "max-w-4xl",
           tile.source === "screen" ? "object-contain" : "object-cover",
         )}
       />

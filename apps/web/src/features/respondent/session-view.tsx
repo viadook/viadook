@@ -98,7 +98,11 @@ export function SessionView({ info, sessionToken, onSessionLost }: SessionViewPr
       setFailures((f) => ({ ...f, [source]: undefined }));
       setTried((p) => ({ ...p, [source]: true }));
       enableSource(room.localParticipant, source)
-        .catch((error: unknown) => setFailures((f) => ({ ...f, [source]: classifyEnableError(error) })))
+        .catch((error: unknown) => {
+          const name = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+          console.warn(`Не удалось включить источник ${source}: ${name}`);
+          setFailures((f) => ({ ...f, [source]: classifyEnableError(error) }));
+        })
         .finally(() => setPending((p) => ({ ...p, [source]: false })));
     },
     [room],
@@ -126,12 +130,20 @@ export function SessionView({ info, sessionToken, onSessionLost }: SessionViewPr
           />
         );
       case "wizard":
+      case "ready":
         return (
           <div className="flex flex-col gap-4">
-            <header className="flex flex-col gap-1">
-              <h1 className="text-xl font-semibold">{t("wizard.title")}</h1>
-              <p className="text-sm text-muted-foreground">{t("wizard.description")}</p>
-            </header>
+            {view === "ready" ? (
+              <MessageScreen title={t("wizard.ready.title")} description={t("wizard.ready.description")}>
+                {preview}
+                {audio}
+              </MessageScreen>
+            ) : (
+              <header className="flex flex-col gap-1">
+                <h1 className="text-xl font-semibold">{t("wizard.title")}</h1>
+                <p className="text-sm text-muted-foreground">{t("wizard.description")}</p>
+              </header>
+            )}
             {!connected && !reconnecting ? (
               <p className="text-sm text-muted-foreground">{t("wizard.connecting")}</p>
             ) : null}
@@ -150,13 +162,6 @@ export function SessionView({ info, sessionToken, onSessionLost }: SessionViewPr
             ))}
           </div>
         );
-      case "ready":
-        return (
-          <MessageScreen title={t("wizard.ready.title")} description={t("wizard.ready.description")}>
-            {preview}
-            {audio}
-          </MessageScreen>
-        );
       case "running":
         return (
           <MessageScreen title={t("running.title")} description={t("running.description")}>
@@ -168,7 +173,11 @@ export function SessionView({ info, sessionToken, onSessionLost }: SessionViewPr
         const lost = sourcesToRestore(state.sources);
         return (
           <div className="flex flex-col gap-4">
-            <Alert role="alert" className="border-status-paused text-foreground" data-testid="pause-banner">
+            <Alert
+              role="alert"
+              className="border-2 border-status-paused bg-status-paused/10 text-foreground"
+              data-testid="pause-banner"
+            >
               <AlertDescription className="flex flex-col gap-3 text-foreground">
                 <h1 className="text-2xl font-semibold">{t("paused.title")}</h1>
                 <p>{t("paused.description")}</p>
