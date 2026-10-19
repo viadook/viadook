@@ -28,6 +28,10 @@ class LocalStorage:
         prefix = self.egress_out_dir + "/"
         return path[len(prefix) :] if path.startswith(prefix) else path.lstrip("/")
 
+    def local_path(self, key: str) -> Path | None:
+        path = self._path(key)
+        return path if path.is_file() else None
+
     async def stat(self, key: str) -> StoredObject | None:
         path = self._path(key)
         if not await asyncio.to_thread(path.is_file):

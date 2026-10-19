@@ -1,6 +1,7 @@
 """Интерфейс хранилища файлов записи (ADR 0004)."""
 
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Protocol
 
 from fastapi import Response
@@ -22,6 +23,10 @@ class StorageBackend(Protocol):
         ...
 
     async def stat(self, key: str) -> StoredObject | None: ...
+
+    def local_path(self, key: str) -> Path | None:
+        """Путь к файлу на диске, если хранилище локальное (для сборки архива); иначе None."""
+        ...
 
     def serve(self, key: str, *, filename: str, media_type: str | None, inline: bool) -> Response:
         """HTTP-ответ с файлом; обязан поддерживать Range (перемотка в плеере)."""

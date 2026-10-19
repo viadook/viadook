@@ -1,9 +1,13 @@
 """Результаты: список файлов, скачивание с Range, manifest.json, marks.csv."""
 
+import asyncio
+import os
 import uuid
 from urllib.parse import quote
 
 from fastapi import APIRouter, Query, Response
+from starlette.background import BackgroundTask
+from starlette.responses import FileResponse
 
 from app.core.errors import NotFoundError
 from app.deps import CurrentPrincipal, DbSession
@@ -51,3 +55,16 @@ async def get_manifest(interview_id: uuid.UUID, principal: CurrentPrincipal, db:
 async def get_marks_csv(interview_id: uuid.UUID, principal: CurrentPrincipal, db: DbSession):
     data = await results.load(db, principal, interview_id)
     return Response(results.marks_csv(data), media_type="text/csv; charset=utf-8", headers=_attachment("marks.csv"))
+
+
+@router.get("/interviews/{interview_id}/archive.zip")
+async def get_archive(interview_id: uuid.UUID, principal: CurrentPrincipal, db: DbSession, storage: Storage):
+    """«Скачать всё» одним архивом (P1)."""
+    data = await results.load(db, principal, interview_id)
+    path = await asyncio.to_thread(results.build_archive, data, storage)
+    return FileResponse(
+        path,
+        media_type="application/zip",
+        filename=f"interview-{interview_id}.zip",
+        background=BackgroundTask(os.unlink, path),
+    )

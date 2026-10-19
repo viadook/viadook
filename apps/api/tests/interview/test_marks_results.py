@@ -117,6 +117,15 @@ async def test_results_manifest_and_csv(lead, anon, seed_interview, media, stora
         and '"а, б"' in csv_resp.text
     )
 
+    # «Скачать всё» одним ZIP: 3 файла дорожек + manifest.json + marks.csv
+    archive = await client.get(f"/interviews/{seeded.interview_id}/archive.zip")
+    assert archive.status_code == 200 and archive.headers["content-type"] == "application/zip"
+    import io
+    import zipfile
+
+    names = zipfile.ZipFile(io.BytesIO(archive.content)).namelist()
+    assert len(names) == 5 and "manifest.json" in names and "marks.csv" in names
+
     # скачивание и перемотка (Range)
     file_id = results["files"][0]["id"]
     full = await client.get(f"/interviews/{seeded.interview_id}/files/{file_id}", params={"download": "true"})

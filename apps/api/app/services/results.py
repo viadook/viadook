@@ -3,10 +3,12 @@
 import csv
 import io
 import json
+import tempfile
 import uuid
+import zipfile
 from dataclasses import dataclass
 from datetime import datetime
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from sqlalchemy import select
@@ -18,6 +20,7 @@ from app.deps import Principal
 from app.models import Client, Interview, InterviewEvent, InterviewStage, Mark, Project, RecordingSegment
 from app.models.enums import EventType, InterviewStatus, SegmentStatus
 from app.schemas.results import PauseInterval, ResultFileOut, ResultsOut
+from app.storage.base import StorageBackend
 
 MANIFEST_VERSION = 1
 
@@ -256,3 +259,20 @@ def marks_csv(data: ResultsData) -> str:
             ]
         )
     return "﻿" + out.getvalue()  # BOM: Excel открывает UTF-8 корректно
+
+
+def build_archive(data: ResultsData, storage: StorageBackend) -> Path:
+    """Собирает ZIP со всеми файлами дорожек, manifest.json и marks.csv (P1). Видео уже сжато — без сжатия, быстро.
+
+    Блокирующая функция: вызывать через asyncio.to_thread. Временный файл удаляет вызывающий.
+    """
+    tmp = tempfile.NamedTemporaryFile(prefix="interview-", suffix=".zip", delete=False)
+    tmp.close()
+    with zipfile.ZipFile(tmp.name, "w", zipfile.ZIP_STORED, allowZip64=True) as archive:
+        for seg in data.segments:
+            path = storage.local_path(seg.storage_key) if seg.storage_key and _has_file(seg) else None
+            if path is not None:
+                archive.write(path, arcname=file_name(seg))
+        archive.writestr("manifest.json", manifest_json(data))
+        archive.writestr("marks.csv", marks_csv(data))
+    return Path(tmp.name)
