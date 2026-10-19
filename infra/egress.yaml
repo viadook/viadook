@@ -1,0 +1,7 @@
+# LiveKit Egress: track egress пишет файлы в /out (локальный диск; S3 подключается блоком storage, ADR 0004)
+log_level: info
+ws_url: ws://127.0.0.1:7880
+insecure: true
+redis:
+  address: valkey:6379
+health_port: 8081

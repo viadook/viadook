@@ -119,7 +119,7 @@ sequenceDiagram
   loop для каждой опубликованной обязательной дорожки
     API->>LK: StartTrackEgress(track_id, файл)
     LK->>EG: задание
-    EG->>FS: пишет файл (без перекодирования)
+    EG->>FS: пишет файл (видео как есть, звук в Opus)
     LK->>API: вебхук egress_started (started_at)
   end
   Note over R,LK: респондент остановил показ экрана

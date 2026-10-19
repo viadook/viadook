@@ -1,0 +1,14 @@
+# Конфигурация LiveKit для локальной разработки (ключи — через LIVEKIT_KEYS в docker-compose.yml)
+port: 7880
+log_level: info
+rtc:
+  tcp_port: 7881
+  udp_port: 7882          # один UDP-порт: проще пробрасывать через Docker Desktop
+  use_external_ip: false
+  node_ip: 127.0.0.1      # браузер на этом же компьютере; для другого компьютера задайте IP хоста
+redis:
+  address: valkey:6379
+webhook:
+  api_key: devkey
+  urls:
+    - http://host.docker.internal:8000/api/v1/webhooks/livekit
