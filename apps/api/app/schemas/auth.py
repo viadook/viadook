@@ -7,7 +7,8 @@ from app.schemas.common import ApiModel
 
 
 class LoginRequest(ApiModel):
-    email: EmailStr
+    # Не EmailStr: проверка формата отвергает служебные домены вроде demo.local, а неверная почта и так даёт 401
+    email: str = Field(min_length=3, max_length=320)
     password: str = Field(min_length=1, max_length=200)
 
 
