@@ -292,6 +292,103 @@
     "passwordMin": "Пароль не короче {min} символов",
     "maxLength": "Не длиннее {max} символов"
   },
+  "results": {
+    "title": "Результаты",
+    "back": "К карточке интервью",
+    "notFinished": "Интервью ещё не завершено. Ниже то, что записано на данный момент.",
+    "notStarted": "Интервью ещё не начиналось: записей пока нет.",
+    "empty": "У этого интервью нет файлов записи. Файлы появятся после того, как респондент и ведущий начнут запись.",
+    "header": {
+      "startedAt": "Начало: {date}",
+      "duration": "Длительность: {duration}",
+      "lead": "Ведущий: {name}"
+    },
+    "summary": {
+      "title": "Сколько файлов",
+      "files": "Файлов дорожек: {tracks}, плюс manifest.json и marks.csv — всего {total}",
+      "size": "Общий размер: {size}",
+      "marks": "Меток: {count}",
+      "pauses": "Пауз: {count}"
+    },
+    "downloads": {
+      "zip": "Скачать всё (ZIP)",
+      "manifest": "manifest.json",
+      "marks": "marks.csv"
+    },
+    "role": {
+      "respondent": "Респондент",
+      "interviewer": "Интервьюер"
+    },
+    "device": {
+      "computer": "Компьютер",
+      "phone": "Телефон"
+    },
+    "source": {
+      "camera": "Камера",
+      "microphone": "Микрофон",
+      "screen": "Экран"
+    },
+    "trackName": {
+      "camera": "камера",
+      "microphone": "микрофон",
+      "screen": "экран"
+    },
+    "files": {
+      "title": "Файлы записи",
+      "role": "Роль",
+      "device": "Устройство",
+      "source": "Источник",
+      "segment": "Сегмент",
+      "start": "Начало",
+      "duration": "Длительность",
+      "size": "Размер",
+      "status": "Статус",
+      "actions": "Действия",
+      "watch": "Смотреть",
+      "listen": "Слушать",
+      "download": "Скачать",
+      "watchLabel": "Смотреть: {name}",
+      "listenLabel": "Слушать: {name}",
+      "downloadLabel": "Скачать файл: {name}",
+      "status_completed": "Готов",
+      "status_recording": "Идёт запись",
+      "status_failed": "Сбой записи",
+      "unavailableFailed": "Файл не сохранился из-за сбоя записи.",
+      "unavailable": "Файл недоступен: запись не сохранена на сервере."
+    },
+    "player": {
+      "title": "Синхронный просмотр",
+      "noTracks": "Нет дорожек, которые можно воспроизвести.",
+      "noRecording": "Нет записи (пауза)",
+      "mainTile": "Главная дорожка: {name}",
+      "makeMain": "Сделать главной: {name}",
+      "audioTitle": "Звук",
+      "play": "Воспроизвести",
+      "pause": "Пауза",
+      "back": "Назад на 5 секунд",
+      "forward": "Вперёд на 5 секунд",
+      "seek": "Положение на общей шкале",
+      "seekValue": "{current} из {total}",
+      "speed": "Скорость воспроизведения",
+      "rate": "{rate}×",
+      "time": "{current} / {total}",
+      "hint": "Пробел — воспроизведение и пауза, стрелки влево и вправо — на 5 секунд."
+    },
+    "timeline": {
+      "title": "Метки и паузы",
+      "label": "Шкала меток и пауз интервью; щелчок перематывает плеер",
+      "pause": "Пауза: {from} – {to}",
+      "pauseLost": "Пропали: {sources}",
+      "pointMark": "Точка",
+      "intervalMark": "Интервал"
+    },
+    "marks": {
+      "title": "Метки",
+      "empty": "Меток нет.",
+      "unnamed": "Метка",
+      "goto": "Перейти к метке: {name}"
+    }
+  },
   "common": {
     "cancel": "Отмена",
     "name": "Название",
