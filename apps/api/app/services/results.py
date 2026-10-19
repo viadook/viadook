@@ -116,6 +116,7 @@ def build_results(data: ResultsData) -> ResultsOut:
             available=_has_file(s),
         )
         for s in data.segments
+        if not (s.status == SegmentStatus.FAILED and not s.size_bytes)  # неудавшийся старт без данных не показываем
     ]
     available = [f for f in files if f.available]
     return ResultsOut(

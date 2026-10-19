@@ -2,7 +2,7 @@
 # Запускает API и веб на хосте; Ctrl+C останавливает оба.
 set -e
 cd "$(dirname "$0")/.."
-(cd apps/api && uv run uvicorn app.main:app --reload --port "${API_PORT:-8000}") &
+(cd apps/api && uv run uvicorn app.main:app --reload --host 0.0.0.0 --port "${API_PORT:-8000}") &
 API_PID=$!
 (cd apps/web && PORT="${WEB_PORT:-3000}" pnpm dev) &
 WEB_PID=$!

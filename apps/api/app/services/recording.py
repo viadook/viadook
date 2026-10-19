@@ -3,6 +3,7 @@
 import logging
 import mimetypes
 import uuid
+from datetime import timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -20,18 +21,32 @@ RESPONDENT, INTERVIEWER = "respondent", "interviewer"
 INTERVIEWER_SOURCES = (Source.CAMERA, Source.MICROPHONE)
 
 
-def _desired_tracks(sources: list[InterviewSource], obs) -> dict[str, tuple[str, str, Source, MediaTrack]]:
-    """sid -> (роль, устройство, источник, трек) для всего, что сейчас нужно писать."""
-    desired: dict[str, tuple[str, str, Source, MediaTrack]] = {}
+RETRY_AFTER_FAILURE = timedelta(seconds=5)
+
+
+def _wanted_tracks(
+    sources: list[InterviewSource], obs
+) -> tuple[set[str], dict[str, tuple[str, str, Source, MediaTrack]]]:
+    """-> (sid, которые нужно продолжать писать; sid -> описание того, что можно запустить сейчас).
+
+    Пока источник числится live (в том числе во время гашения дребезга), запись не останавливаем; стартуем только
+    по дорожкам, реально видимым в комнате.
+    """
+    keep: set[str] = set()
+    startable: dict[str, tuple[str, str, Source, MediaTrack]] = {}
     for s in sources:
+        if s.state == SourceState.LIVE and s.track_sid:
+            keep.add(s.track_sid)
         track = obs.tracks.get((RESPONDENT, s.device_key, s.source))
         if s.state == SourceState.LIVE and track is not None and not track.muted:
-            desired[track.sid] = (RESPONDENT, s.device_key, s.source, track)
+            keep.add(track.sid)
+            startable[track.sid] = (RESPONDENT, s.device_key, s.source, track)
     for source in INTERVIEWER_SOURCES:
         track = obs.tracks.get((INTERVIEWER, "computer", source))
         if track is not None and not track.muted:
-            desired[track.sid] = (INTERVIEWER, "computer", source, track)
-    return desired
+            keep.add(track.sid)
+            startable[track.sid] = (INTERVIEWER, "computer", source, track)
+    return keep, startable
 
 
 async def ensure_recordings(
@@ -45,19 +60,24 @@ async def ensure_recordings(
     """Приводит записи в соответствие с наблюдением: стартует недостающие, останавливает лишние. Идемпотентно."""
     if not interview.livekit_room:
         return
-    desired = _desired_tracks(sources, obs)
+    keep, startable = _wanted_tracks(sources, obs)
+    now = utcnow()
     segments = list(
         (await db.scalars(select(RecordingSegment).where(RecordingSegment.interview_id == interview.id))).all()
     )
     active = {s.track_sid: s for s in segments if s.status == SegmentStatus.RECORDING and s.track_sid}
-    failed_sids = {s.track_sid for s in segments if s.status == SegmentStatus.FAILED and s.track_sid}
+    recently_failed = {
+        s.track_sid
+        for s in segments
+        if s.status == SegmentStatus.FAILED and s.track_sid and s.ended_at and now - s.ended_at < RETRY_AFTER_FAILURE
+    }
 
     for sid, seg in active.items():
-        if sid not in desired:
+        if sid not in keep:
             await _stop_segment(media, seg)
 
-    for sid, (role, device, source, track) in desired.items():
-        if sid in active or sid in failed_sids:
+    for sid, (role, device, source, track) in startable.items():
+        if sid in active or sid in recently_failed:
             continue
         number = (
             await db.scalar(
@@ -81,7 +101,7 @@ async def ensure_recordings(
             segment_no=number,
             track_sid=sid,
             storage_key=key,  # уточняется по результату Egress (расширение файла)
-            started_at=utcnow(),  # уточняется вебхуком egress (серверные часы медиасервера)
+            started_at=now,  # уточняется вебхуком egress (серверные часы медиасервера)
             status=SegmentStatus.RECORDING,
         )
         db.add(seg)

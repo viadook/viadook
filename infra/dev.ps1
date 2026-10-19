@@ -22,7 +22,7 @@ switch ($Cmd) {
   "down" { docker compose -f $compose down }
   "dev" {
     & $PSCommandPath up
-    $api = Start-Process uv -ArgumentList "run", "uvicorn", "app.main:app", "--reload", "--port", "8000" -WorkingDirectory (Join-Path $root "apps\api") -PassThru -NoNewWindow
+    $api = Start-Process uv -ArgumentList "run", "uvicorn", "app.main:app", "--reload", "--host", "0.0.0.0", "--port", "8000" -WorkingDirectory (Join-Path $root "apps\api") -PassThru -NoNewWindow
     $env:PORT = "3000"
     $web = Start-Process pnpm -ArgumentList "dev" -WorkingDirectory (Join-Path $root "apps\web") -PassThru -NoNewWindow
     Write-Host "API: http://localhost:8000/docs   Веб: http://localhost:3000   (Ctrl+C — остановить)"

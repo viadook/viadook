@@ -23,6 +23,7 @@ dev = [
   "httpx==0.28.1",
   "ruff==0.17.1",
   "basedpyright==1.40.2",
+  "livekit==1.1.21",
 ]
 
 [tool.uv]
@@ -47,6 +48,7 @@ ignore = ["S101", "RUF001", "RUF002", "RUF003"]
 "tests/*" = ["S105", "S106", "S311", "E501", "ASYNC221", "RUF059", "F841"]
 "app/core/config.py" = ["S105"]  # dev-ключи LiveKit по умолчанию, не секрет
 "migrations/*" = ["I001", "E501"]
+"scripts/*" = ["ASYNC110", "S101", "T201"]
 
 [tool.basedpyright]
 typeCheckingMode = "standard"

@@ -1418,6 +1418,822 @@
     }
    }
   },
+  "/api/v1/interviews/{interview_id}/open": {
+   "post": {
+    "tags": [
+     "room"
+    ],
+    "summary": "Open Room",
+    "operationId": "open_room_api_v1_interviews__interview_id__open_post",
+    "parameters": [
+     {
+      "name": "interview_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Interview Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/InterviewerStateOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/interviews/{interview_id}/room-token": {
+   "post": {
+    "tags": [
+     "room"
+    ],
+    "summary": "Room Token",
+    "operationId": "room_token_api_v1_interviews__interview_id__room_token_post",
+    "parameters": [
+     {
+      "name": "interview_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Interview Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RoomTokenOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/interviews/{interview_id}/start": {
+   "post": {
+    "tags": [
+     "room"
+    ],
+    "summary": "Start",
+    "operationId": "start_api_v1_interviews__interview_id__start_post",
+    "parameters": [
+     {
+      "name": "interview_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Interview Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/InterviewerStateOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/interviews/{interview_id}/finish": {
+   "post": {
+    "tags": [
+     "room"
+    ],
+    "summary": "Finish",
+    "operationId": "finish_api_v1_interviews__interview_id__finish_post",
+    "parameters": [
+     {
+      "name": "interview_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Interview Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/InterviewerStateOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/interviews/{interview_id}/state": {
+   "get": {
+    "tags": [
+     "room"
+    ],
+    "summary": "State",
+    "operationId": "state_api_v1_interviews__interview_id__state_get",
+    "parameters": [
+     {
+      "name": "interview_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Interview Id"
+      }
+     },
+     {
+      "name": "after",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0,
+       "title": "After"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/InterviewerStateOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/interviews/{interview_id}/marks": {
+   "get": {
+    "tags": [
+     "room"
+    ],
+    "summary": "List Marks",
+    "operationId": "list_marks_api_v1_interviews__interview_id__marks_get",
+    "parameters": [
+     {
+      "name": "interview_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Interview Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/MarkOut"
+         },
+         "title": "Response List Marks Api V1 Interviews  Interview Id  Marks Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "room"
+    ],
+    "summary": "Create Mark",
+    "operationId": "create_mark_api_v1_interviews__interview_id__marks_post",
+    "parameters": [
+     {
+      "name": "interview_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Interview Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MarkCreate"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MarkOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/marks/{mark_id}/end": {
+   "post": {
+    "tags": [
+     "room"
+    ],
+    "summary": "End Mark",
+    "operationId": "end_mark_api_v1_marks__mark_id__end_post",
+    "parameters": [
+     {
+      "name": "mark_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Mark Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MarkOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/marks/{mark_id}": {
+   "patch": {
+    "tags": [
+     "room"
+    ],
+    "summary": "Patch Mark",
+    "operationId": "patch_mark_api_v1_marks__mark_id__patch",
+    "parameters": [
+     {
+      "name": "mark_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Mark Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MarkPatch"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MarkOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/respondent/links/{token}": {
+   "get": {
+    "tags": [
+     "respondent"
+    ],
+    "summary": "Link Info",
+    "operationId": "link_info_api_v1_respondent_links__token__get",
+    "parameters": [
+     {
+      "name": "token",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Token"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RespondentLinkInfoOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/respondent/links/{token}/sessions": {
+   "post": {
+    "tags": [
+     "respondent"
+    ],
+    "summary": "Create Session",
+    "operationId": "create_session_api_v1_respondent_links__token__sessions_post",
+    "parameters": [
+     {
+      "name": "token",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Token"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RespondentSessionIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RespondentSessionOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/respondent/room-token": {
+   "post": {
+    "tags": [
+     "respondent"
+    ],
+    "summary": "Room Token",
+    "operationId": "room_token_api_v1_respondent_room_token_post",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RoomTokenOut"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/respondent/state": {
+   "get": {
+    "tags": [
+     "respondent"
+    ],
+    "summary": "State",
+    "operationId": "state_api_v1_respondent_state_get",
+    "parameters": [
+     {
+      "name": "after",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0,
+       "title": "After"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RespondentStateOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/respondent/source-reports": {
+   "post": {
+    "tags": [
+     "respondent"
+    ],
+    "summary": "Source Report",
+    "operationId": "source_report_api_v1_respondent_source_reports_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SourceReportIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/interviews/{interview_id}/results": {
+   "get": {
+    "tags": [
+     "results"
+    ],
+    "summary": "Get Results",
+    "operationId": "get_results_api_v1_interviews__interview_id__results_get",
+    "parameters": [
+     {
+      "name": "interview_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Interview Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ResultsOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/interviews/{interview_id}/files/{file_id}": {
+   "get": {
+    "tags": [
+     "results"
+    ],
+    "summary": "Get File",
+    "operationId": "get_file_api_v1_interviews__interview_id__files__file_id__get",
+    "parameters": [
+     {
+      "name": "interview_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Interview Id"
+      }
+     },
+     {
+      "name": "file_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "File Id"
+      }
+     },
+     {
+      "name": "download",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean",
+       "description": "true — скачать, иначе открыть в плеере",
+       "default": false,
+       "title": "Download"
+      },
+      "description": "true — скачать, иначе открыть в плеере"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/interviews/{interview_id}/manifest.json": {
+   "get": {
+    "tags": [
+     "results"
+    ],
+    "summary": "Get Manifest",
+    "operationId": "get_manifest_api_v1_interviews__interview_id__manifest_json_get",
+    "parameters": [
+     {
+      "name": "interview_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Interview Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/interviews/{interview_id}/marks.csv": {
+   "get": {
+    "tags": [
+     "results"
+    ],
+    "summary": "Get Marks Csv",
+    "operationId": "get_marks_csv_api_v1_interviews__interview_id__marks_csv_get",
+    "parameters": [
+     {
+      "name": "interview_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Interview Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/webhooks/livekit": {
+   "post": {
+    "tags": [
+     "webhooks"
+    ],
+    "summary": "Livekit Webhook",
+    "description": "Подпись проверяет медиасервер-обёртка (JWT в заголовке Authorization). Cookie и CSRF здесь не нужны.",
+    "operationId": "livekit_webhook_api_v1_webhooks_livekit_post",
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     }
+    }
+   }
+  },
   "/api/v1/health": {
    "get": {
     "tags": [
@@ -1650,6 +2466,63 @@
     ],
     "title": "DeviceSourcesOut"
    },
+   "EventOut": {
+    "properties": {
+     "seq": {
+      "type": "integer",
+      "title": "Seq"
+     },
+     "at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "At"
+     },
+     "type": {
+      "$ref": "#/components/schemas/EventType"
+     },
+     "actor": {
+      "type": "string",
+      "title": "Actor"
+     },
+     "payload": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Payload"
+     }
+    },
+    "type": "object",
+    "required": [
+     "seq",
+     "at",
+     "type",
+     "actor",
+     "payload"
+    ],
+    "title": "EventOut"
+   },
+   "EventType": {
+    "type": "string",
+    "enum": [
+     "interview_opened",
+     "interview_started",
+     "interview_finished",
+     "respondent_joined",
+     "respondent_left",
+     "respondent_dropped",
+     "interviewer_joined",
+     "interviewer_left",
+     "source_live",
+     "source_lost",
+     "interview_paused",
+     "interview_resumed",
+     "recording_started",
+     "recording_stopped",
+     "sync_beep",
+     "mark_created",
+     "mark_updated"
+    ],
+    "title": "EventType"
+   },
    "HTTPValidationError": {
     "properties": {
      "detail": {
@@ -1718,7 +2591,7 @@
      "lead": {
       "anyOf": [
        {
-        "$ref": "#/components/schemas/LeadOut"
+        "$ref": "#/components/schemas/app__schemas__interviews__LeadOut"
        },
        {
         "type": "null"
@@ -1848,7 +2721,7 @@
      "lead": {
       "anyOf": [
        {
-        "$ref": "#/components/schemas/LeadOut"
+        "$ref": "#/components/schemas/app__schemas__interviews__LeadOut"
        },
        {
         "type": "null"
@@ -1971,6 +2844,107 @@
     ],
     "title": "InterviewStatus"
    },
+   "InterviewerStateOut": {
+    "properties": {
+     "interview_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Interview Id"
+     },
+     "status": {
+      "$ref": "#/components/schemas/InterviewStatus"
+     },
+     "lead": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/app__schemas__room__LeadOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "started_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Started At"
+     },
+     "ended_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ended At"
+     },
+     "server_time": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Server Time"
+     },
+     "sources": {
+      "items": {
+       "$ref": "#/components/schemas/SourceOut"
+      },
+      "type": "array",
+      "title": "Sources"
+     },
+     "pause": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PauseOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "events": {
+      "items": {
+       "$ref": "#/components/schemas/EventOut"
+      },
+      "type": "array",
+      "title": "Events"
+     },
+     "last_seq": {
+      "type": "integer",
+      "title": "Last Seq"
+     },
+     "marks": {
+      "items": {
+       "$ref": "#/components/schemas/MarkOut"
+      },
+      "type": "array",
+      "title": "Marks"
+     }
+    },
+    "type": "object",
+    "required": [
+     "interview_id",
+     "status",
+     "lead",
+     "started_at",
+     "ended_at",
+     "server_time",
+     "sources",
+     "pause",
+     "events",
+     "last_seq",
+     "marks"
+    ],
+    "title": "InterviewerStateOut"
+   },
    "InviteCreate": {
     "properties": {
      "role": {
@@ -2091,25 +3065,6 @@
     ],
     "title": "InviteOut"
    },
-   "LeadOut": {
-    "properties": {
-     "id": {
-      "type": "string",
-      "format": "uuid",
-      "title": "Id"
-     },
-     "display_name": {
-      "type": "string",
-      "title": "Display Name"
-     }
-    },
-    "type": "object",
-    "required": [
-     "id",
-     "display_name"
-    ],
-    "title": "LeadOut"
-   },
    "LoginRequest": {
     "properties": {
      "email": {
@@ -2131,6 +3086,179 @@
      "password"
     ],
     "title": "LoginRequest"
+   },
+   "LossReason": {
+    "type": "string",
+    "enum": [
+     "user_stopped",
+     "muted",
+     "device_error",
+     "disconnected",
+     "left",
+     "permission_revoked",
+     "unknown"
+    ],
+    "title": "LossReason"
+   },
+   "MarkCreate": {
+    "properties": {
+     "kind": {
+      "$ref": "#/components/schemas/MarkKind"
+     },
+     "stage_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Stage Id"
+     },
+     "label": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 300
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Label"
+     },
+     "comment": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 5000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Comment"
+     }
+    },
+    "type": "object",
+    "required": [
+     "kind"
+    ],
+    "title": "MarkCreate"
+   },
+   "MarkKind": {
+    "type": "string",
+    "enum": [
+     "point",
+     "interval"
+    ],
+    "title": "MarkKind"
+   },
+   "MarkOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "kind": {
+      "$ref": "#/components/schemas/MarkKind"
+     },
+     "stage_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Stage Id"
+     },
+     "label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Label"
+     },
+     "comment": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Comment"
+     },
+     "started_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Started At"
+     },
+     "ended_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ended At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "kind",
+     "stage_id",
+     "label",
+     "comment",
+     "started_at",
+     "ended_at"
+    ],
+    "title": "MarkOut"
+   },
+   "MarkPatch": {
+    "properties": {
+     "label": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 300
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Label"
+     },
+     "comment": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 5000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Comment"
+     }
+    },
+    "type": "object",
+    "title": "MarkPatch"
    },
    "MeOut": {
     "properties": {
@@ -2283,6 +3411,71 @@
      "items"
     ],
     "title": "Page[ProjectOut]"
+   },
+   "PauseInterval": {
+    "properties": {
+     "start": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Start"
+     },
+     "end": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "End"
+     },
+     "lost": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "type": "array",
+      "title": "Lost"
+     }
+    },
+    "type": "object",
+    "required": [
+     "start",
+     "end",
+     "lost"
+    ],
+    "title": "PauseInterval"
+   },
+   "PauseOut": {
+    "properties": {
+     "since": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Since"
+     },
+     "lost": {
+      "items": {
+       "$ref": "#/components/schemas/SourceOut"
+      },
+      "type": "array",
+      "title": "Lost"
+     }
+    },
+    "type": "object",
+    "required": [
+     "since",
+     "lost"
+    ],
+    "title": "PauseOut"
    },
    "ProjectCreate": {
     "properties": {
@@ -2463,6 +3656,27 @@
     ],
     "title": "RefOut"
    },
+   "RespondentDeviceOut": {
+    "properties": {
+     "device": {
+      "type": "string",
+      "title": "Device"
+     },
+     "sources": {
+      "items": {
+       "$ref": "#/components/schemas/Source"
+      },
+      "type": "array",
+      "title": "Sources"
+     }
+    },
+    "type": "object",
+    "required": [
+     "device",
+     "sources"
+    ],
+    "title": "RespondentDeviceOut"
+   },
    "RespondentLinkInfo": {
     "properties": {
      "created_at": {
@@ -2489,6 +3703,41 @@
     "title": "RespondentLinkInfo",
     "description": "Состояние ссылки без самого токена."
    },
+   "RespondentLinkInfoOut": {
+    "properties": {
+     "interview_title": {
+      "type": "string",
+      "title": "Interview Title"
+     },
+     "status": {
+      "$ref": "#/components/schemas/InterviewStatus"
+     },
+     "devices": {
+      "items": {
+       "$ref": "#/components/schemas/RespondentDeviceOut"
+      },
+      "type": "array",
+      "title": "Devices"
+     },
+     "consent_version": {
+      "type": "string",
+      "title": "Consent Version"
+     },
+     "profile_key": {
+      "type": "string",
+      "title": "Profile Key"
+     }
+    },
+    "type": "object",
+    "required": [
+     "interview_title",
+     "status",
+     "devices",
+     "consent_version",
+     "profile_key"
+    ],
+    "title": "RespondentLinkInfoOut"
+   },
    "RespondentLinkIssued": {
     "properties": {
      "token": {
@@ -2514,6 +3763,300 @@
     "title": "RespondentLinkIssued",
     "description": "Токен виден только в этом ответе."
    },
+   "RespondentSessionIn": {
+    "properties": {
+     "device": {
+      "$ref": "#/components/schemas/Device",
+      "default": "computer"
+     },
+     "consent": {
+      "type": "boolean",
+      "title": "Consent"
+     },
+     "consent_version": {
+      "type": "string",
+      "title": "Consent Version"
+     }
+    },
+    "type": "object",
+    "required": [
+     "consent",
+     "consent_version"
+    ],
+    "title": "RespondentSessionIn"
+   },
+   "RespondentSessionOut": {
+    "properties": {
+     "token": {
+      "type": "string",
+      "title": "Token"
+     },
+     "session_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Session Id"
+     },
+     "device": {
+      "type": "string",
+      "title": "Device"
+     },
+     "required_sources": {
+      "items": {
+       "$ref": "#/components/schemas/Source"
+      },
+      "type": "array",
+      "title": "Required Sources"
+     },
+     "status": {
+      "$ref": "#/components/schemas/InterviewStatus"
+     }
+    },
+    "type": "object",
+    "required": [
+     "token",
+     "session_id",
+     "device",
+     "required_sources",
+     "status"
+    ],
+    "title": "RespondentSessionOut"
+   },
+   "RespondentStateOut": {
+    "properties": {
+     "status": {
+      "$ref": "#/components/schemas/InterviewStatus"
+     },
+     "sources": {
+      "items": {
+       "$ref": "#/components/schemas/SourceOut"
+      },
+      "type": "array",
+      "title": "Sources"
+     },
+     "pause": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PauseOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "last_seq": {
+      "type": "integer",
+      "title": "Last Seq"
+     },
+     "server_time": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Server Time"
+     }
+    },
+    "type": "object",
+    "required": [
+     "status",
+     "sources",
+     "pause",
+     "last_seq",
+     "server_time"
+    ],
+    "title": "RespondentStateOut",
+    "description": "Урезанное состояние для респондента (BR-21): без меток и событий."
+   },
+   "ResultFileOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "role": {
+      "type": "string",
+      "title": "Role"
+     },
+     "device": {
+      "type": "string",
+      "title": "Device"
+     },
+     "source": {
+      "$ref": "#/components/schemas/Source"
+     },
+     "kind": {
+      "$ref": "#/components/schemas/TrackKind"
+     },
+     "segment_no": {
+      "type": "integer",
+      "title": "Segment No"
+     },
+     "file_name": {
+      "type": "string",
+      "title": "File Name"
+     },
+     "mime_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mime Type"
+     },
+     "status": {
+      "$ref": "#/components/schemas/SegmentStatus"
+     },
+     "started_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Started At"
+     },
+     "ended_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ended At"
+     },
+     "duration_ms": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Duration Ms"
+     },
+     "size_bytes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Size Bytes"
+     },
+     "available": {
+      "type": "boolean",
+      "title": "Available"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "role",
+     "device",
+     "source",
+     "kind",
+     "segment_no",
+     "file_name",
+     "mime_type",
+     "status",
+     "started_at",
+     "ended_at",
+     "duration_ms",
+     "size_bytes",
+     "available"
+    ],
+    "title": "ResultFileOut"
+   },
+   "ResultsOut": {
+    "properties": {
+     "interview_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Interview Id"
+     },
+     "status": {
+      "$ref": "#/components/schemas/InterviewStatus"
+     },
+     "files": {
+      "items": {
+       "$ref": "#/components/schemas/ResultFileOut"
+      },
+      "type": "array",
+      "title": "Files"
+     },
+     "track_file_count": {
+      "type": "integer",
+      "title": "Track File Count"
+     },
+     "total_download_count": {
+      "type": "integer",
+      "title": "Total Download Count"
+     },
+     "total_size_bytes": {
+      "type": "integer",
+      "title": "Total Size Bytes"
+     },
+     "marks_count": {
+      "type": "integer",
+      "title": "Marks Count"
+     },
+     "pauses": {
+      "items": {
+       "$ref": "#/components/schemas/PauseInterval"
+      },
+      "type": "array",
+      "title": "Pauses"
+     },
+     "started_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Started At"
+     },
+     "ended_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ended At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "interview_id",
+     "status",
+     "files",
+     "track_file_count",
+     "total_download_count",
+     "total_size_bytes",
+     "marks_count",
+     "pauses",
+     "started_at",
+     "ended_at"
+    ],
+    "title": "ResultsOut"
+   },
    "Role": {
     "type": "string",
     "enum": [
@@ -2521,6 +4064,43 @@
      "researcher"
     ],
     "title": "Role"
+   },
+   "RoomTokenOut": {
+    "properties": {
+     "url": {
+      "type": "string",
+      "title": "Url"
+     },
+     "token": {
+      "type": "string",
+      "title": "Token"
+     },
+     "identity": {
+      "type": "string",
+      "title": "Identity"
+     },
+     "room": {
+      "type": "string",
+      "title": "Room"
+     }
+    },
+    "type": "object",
+    "required": [
+     "url",
+     "token",
+     "identity",
+     "room"
+    ],
+    "title": "RoomTokenOut"
+   },
+   "SegmentStatus": {
+    "type": "string",
+    "enum": [
+     "recording",
+     "completed",
+     "failed"
+    ],
+    "title": "SegmentStatus"
    },
    "Source": {
     "type": "string",
@@ -2530,6 +4110,63 @@
      "screen"
     ],
     "title": "Source"
+   },
+   "SourceOut": {
+    "properties": {
+     "device": {
+      "type": "string",
+      "title": "Device"
+     },
+     "source": {
+      "$ref": "#/components/schemas/Source"
+     },
+     "state": {
+      "$ref": "#/components/schemas/SourceState"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     }
+    },
+    "type": "object",
+    "required": [
+     "device",
+     "source",
+     "state"
+    ],
+    "title": "SourceOut"
+   },
+   "SourceReportIn": {
+    "properties": {
+     "source": {
+      "$ref": "#/components/schemas/Source"
+     },
+     "reason": {
+      "$ref": "#/components/schemas/LossReason",
+      "default": "unknown"
+     }
+    },
+    "type": "object",
+    "required": [
+     "source"
+    ],
+    "title": "SourceReportIn"
+   },
+   "SourceState": {
+    "type": "string",
+    "enum": [
+     "absent",
+     "live",
+     "lost"
+    ],
+    "title": "SourceState"
    },
    "StageIn": {
     "properties": {
@@ -2625,6 +4262,14 @@
     ],
     "title": "SubstageOut"
    },
+   "TrackKind": {
+    "type": "string",
+    "enum": [
+     "video",
+     "audio"
+    ],
+    "title": "TrackKind"
+   },
    "UserOut": {
     "properties": {
      "id": {
@@ -2707,6 +4352,44 @@
      "name"
     ],
     "title": "WorkspaceOut"
+   },
+   "app__schemas__interviews__LeadOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "display_name": {
+      "type": "string",
+      "title": "Display Name"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "display_name"
+    ],
+    "title": "LeadOut"
+   },
+   "app__schemas__room__LeadOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "name"
+    ],
+    "title": "LeadOut"
    }
   }
  }
