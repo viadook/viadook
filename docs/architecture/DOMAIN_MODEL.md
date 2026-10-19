@@ -39,10 +39,10 @@ erDiagram
 | `interview_stages` | копия сценария интервью | interview_id, parent_id, position, title |
 | `respondent_links` | ссылка респондента | interview_id, token_hash, expires_at, revoked_at |
 | `respondent_sessions` | устройство респондента | link_id, device_key (`computer`/`phone`), consent_at, consent_version, token_hash, superseded_at |
-| `interview_sources` | обязательные источники и их состояние | device_key, source (`camera`/`microphone`/`screen`), state (`absent`/`live`/`lost`), reason, updated_at |
+| `interview_sources` | обязательные источники и их состояние | device_key, source (`camera`/`microphone`/`screen`), state (`absent`/`live`/`lost`), reason, track_sid (текущая дорожка), missing_checks (сколько сверок подряд источник не виден — гашение дребезга), updated_at |
 | `interview_events` | таймлайн событий (источник правды о ходе) | seq (1,2,3… в рамках интервью), at, type, actor, payload (jsonb) |
 | `marks` | метки интервьюера | kind (`interval`/`point`), stage_id?, label?, comment?, started_at, ended_at?, created_by |
-| `recording_segments` | файлы дорожек | device_key, source, kind, segment_no, track_sid, egress_id, storage_key, mime_type, status, started_at, ended_at, duration_ms, size_bytes |
+| `recording_segments` | файлы дорожек | role (`respondent`/`interviewer`), device_key, source, kind, segment_no, origin (`server_egress`/`client_local`), track_sid, egress_id, storage_key, mime_type, status (`recording`/`completed`/`failed`), started_at, ended_at, duration_ms, size_bytes, error |
 
 ### Статусы интервью (`interviews.status`)
 `planned` · `waiting` · `running` · `paused` · `finished`. «Идёт» = `waiting|running|paused` (BR-10).
@@ -67,5 +67,5 @@ erDiagram
 
 ## Индексы и ограничения
 Уникальны: `users.email`, `*_token_hash`, `(interview_id, seq)` в событиях, `(interview_id, device_key, source)` в источниках,
-`(interview_id, device_key, source, segment_no)` в сегментах. Составной ключ интервью `(workspace_id, id)` используется
+`(interview_id, device_key, role, source, segment_no)` в сегментах. Составной ключ интервью `(workspace_id, id)` используется
 во внешних ключах дочерних таблиц, чтобы строка не могла указать на интервью другого пространства.
