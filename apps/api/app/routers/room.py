@@ -46,13 +46,32 @@ async def open_room(interview_id: uuid.UUID, principal: CurrentPrincipal, db: Db
 
 @router.post("/interviews/{interview_id}/room-token", response_model=RoomTokenOut)
 async def room_token(
-    interview_id: uuid.UUID, principal: CurrentPrincipal, db: DbSession, media: Media, settings: AppSettings
+    interview_id: uuid.UUID,
+    principal: CurrentPrincipal,
+    db: DbSession,
+    media: Media,
+    settings: AppSettings,
+    observe: bool = Query(False, description="true — войти наблюдателем (только просмотр, P1)"),
 ):
     interview = await _get_interview(db, principal, interview_id)
-    if interview.lead_user_id != principal.user_id:
-        raise ForbiddenError("Only the lead interviewer can enter the room", code="not_lead")
     if interview.status not in ACTIVE_STATUSES or not interview.livekit_room:
         raise ConflictError("The room is not open", code="invalid_state")
+    is_lead = interview.lead_user_id == principal.user_id
+    if observe or not is_lead:
+        if not observe:
+            raise ForbiddenError("Only the lead interviewer can enter the room", code="not_lead")
+        if is_lead:
+            raise ConflictError("The lead interviewer cannot observe their own interview", code="invalid_state")
+        # Наблюдатель: скрытый участник без права публикации (ACCESS.md); identity не `i-`, на состояние не влияет
+        identity = f"o-{principal.user_id}"
+        token = media.room_token(
+            room=interview.livekit_room,
+            identity=identity,
+            name=principal.display_name,
+            role="observer",
+            ttl_seconds=settings.livekit_token_ttl_minutes * 60,
+        )
+        return RoomTokenOut(url=media.public_url, token=token, identity=identity, room=interview.livekit_room)
     identity = interviewer_identity(principal.user_id)
     token = media.room_token(
         room=interview.livekit_room,

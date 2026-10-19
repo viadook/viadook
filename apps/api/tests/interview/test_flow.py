@@ -49,7 +49,7 @@ async def state(client, interview_id, after=0):
     return r.json()
 
 
-async def test_open_sets_lead_and_is_exclusive(lead, make_account, login, seed_interview):
+async def test_open_sets_lead_and_is_exclusive(lead, make_account, login, seed_interview, media):
     account, client = lead
     seeded = await seed_interview(account)
     other = await login(await make_account("other@example.com", workspace_id=account.workspace_id))
@@ -63,6 +63,13 @@ async def test_open_sets_lead_and_is_exclusive(lead, make_account, login, seed_i
     # не ведущий не получает токен комнаты и не может начать
     assert (await other.post(f"/interviews/{seeded.interview_id}/room-token")).json()["code"] == "not_lead"
     assert (await other.post(f"/interviews/{seeded.interview_id}/start")).json()["code"] == "not_lead"
+    # наблюдатель (P1): другой исследователь входит только на просмотр, права на публикацию нет, состояние не меняется
+    obs = await other.post(f"/interviews/{seeded.interview_id}/room-token", params={"observe": "true"})
+    assert obs.status_code == 200 and obs.json()["identity"].startswith("o-")
+    assert media.issued_tokens[-1]["role"] == "observer" and media.issued_tokens[-1]["sources"] == ()
+    assert (
+        await client.post(f"/interviews/{seeded.interview_id}/room-token", params={"observe": "true"})
+    ).status_code == 409
     # но видит статус и ведущего (BR-10/11)
     assert (await state(other, seeded.interview_id))["lead"]["name"] == "lead"
 
