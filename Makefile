@@ -1,0 +1,52 @@
+# Единая точка входа (macOS / Linux). На Windows — infra\dev.ps1 с теми же командами.
+.PHONY: setup dev up down migrate seed test e2e lint format api-client logs
+
+# Локальные адреса никогда не ходят через прокси
+export NO_PROXY := localhost,127.0.0.1,::1
+export no_proxy := $(NO_PROXY)
+
+setup: ## зависимости, инфраструктура, миграции, демо-данные
+	cp -n apps/api/.env.example apps/api/.env || true
+	cp -n apps/web/.env.example apps/web/.env.local || true
+	mkdir -p infra/data/recordings
+	docker compose -f infra/docker-compose.yml up -d --wait postgres valkey
+	cd apps/api && uv sync && uv run alembic upgrade head && uv run python -m app.seed
+	cd apps/web && pnpm install --frozen-lockfile
+
+up: ## инфраструктура: Postgres, Valkey, LiveKit, Egress
+	mkdir -p infra/data/recordings
+	docker compose -f infra/docker-compose.yml up -d --wait
+
+down:
+	docker compose -f infra/docker-compose.yml down
+
+dev: up ## инфраструктура + API :8000 + веб :3000
+	sh infra/dev.sh
+
+migrate:
+	cd apps/api && uv run alembic upgrade head
+
+seed:
+	cd apps/api && uv run python -m app.seed
+
+test:
+	cd apps/api && uv run pytest -q
+	cd apps/web && pnpm test
+
+e2e: up ## сквозной сценарий в браузере (нужны запущенные API и веб: make dev)
+	cd apps/web && pnpm e2e
+
+lint:
+	cd apps/api && uv run ruff check . && uv run ruff format --check . && uv run basedpyright
+	cd apps/web && pnpm lint && pnpm typecheck
+
+format:
+	cd apps/api && uv run ruff format .
+	cd apps/web && pnpm format
+
+api-client: ## выгрузить OpenAPI из API и перегенерировать TypeScript-клиент
+	cd apps/api && uv run python -m app.export_openapi
+	cd apps/web && pnpm api-client
+
+logs:
+	docker compose -f infra/docker-compose.yml logs -f --tail 50
