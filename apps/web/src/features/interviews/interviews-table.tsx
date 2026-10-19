@@ -52,9 +52,13 @@ export function InterviewsTable({ items, meId }: { items: InterviewItem[]; meId:
             <TableCell>
               <StatusBadge status={item.status} />
             </TableCell>
-            <TableCell className="text-muted-foreground">{item.lead?.display_name ?? "—"}</TableCell>
-            <TableCell className="text-muted-foreground">{formatDateTime(item.created_at)}</TableCell>
-            <TableCell className="text-right">
+            <TableCell className="whitespace-normal text-muted-foreground">
+              {item.lead?.display_name ?? "—"}
+            </TableCell>
+            <TableCell className="whitespace-normal text-muted-foreground">
+              {formatDateTime(item.created_at)}
+            </TableCell>
+            <TableCell className="text-right whitespace-normal">
               {item.archived_at ? null : <InterviewAction interview={item} meId={meId} />}
             </TableCell>
           </TableRow>
