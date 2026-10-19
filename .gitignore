@@ -20,3 +20,4 @@ playwright-report/
 /recordings/
 infra/data/
 .DS_Store
+apps/api/sync_test_result.json
