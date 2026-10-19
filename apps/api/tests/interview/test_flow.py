@@ -211,7 +211,7 @@ async def test_finish_closes_everything(lead, anon, seed_interview, media):
     r = await client.post(f"/interviews/{seeded.interview_id}/finish")
     assert r.status_code == 200 and r.json()["status"] == "finished"
     assert media.active_egresses() == []
-    closed = [m for m in r.json()["marks"] if m["id"] == mark["id"]][0]
+    closed = next(m for m in r.json()["marks"] if m["id"] == mark["id"])
     assert closed["ended_at"] is not None  # BR-24
     # финал: токены больше не выдаются, ссылка сообщает о завершении
     assert (await client.post(f"/interviews/{seeded.interview_id}/room-token")).status_code == 409
