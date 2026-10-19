@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+.pyright/
+
+# Node
+node_modules/
+.next/
+test-results/
+playwright-report/
+*.tsbuildinfo
+
+# Local
+.env
+.env.local
+*.log
+/recordings/
+infra/data/
+.DS_Store

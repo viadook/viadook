@@ -1,0 +1,71 @@
+# Модель данных
+
+PostgreSQL. Идентификаторы — UUID. Все времена — `timestamptz` в UTC (серверные часы). Таблицы, принадлежащие
+пространству, содержат `workspace_id` (защита в глубину, см. ADR 0005). Жёсткого удаления нет: `archived_at` / `revoked_at`.
+Изменил схему → миграция Alembic + модель + этот файл.
+
+```mermaid
+erDiagram
+  workspaces ||--o{ memberships : has
+  users ||--o{ memberships : in
+  workspaces ||--o{ workspace_invites : issues
+  users ||--o{ auth_sessions : owns
+  workspaces ||--o{ clients : owns
+  clients ||--o{ projects : has
+  projects ||--o{ interviews : has
+  interviews ||--o{ interview_stages : "script copy"
+  interviews ||--o{ respondent_links : "invite"
+  interviews ||--o{ respondent_sessions : "devices"
+  interviews ||--o{ interview_sources : "required sources"
+  interviews ||--o{ interview_events : "timeline"
+  interviews ||--o{ marks : "marks"
+  interviews ||--o{ recording_segments : "files"
+  interview_stages ||--o{ marks : "optional"
+```
+
+## Таблицы
+
+| Таблица | Назначение | Ключевые поля |
+|---|---|---|
+| `workspaces` | пространство (арендатор) | name, archived_at |
+| `users` | исследователи | email (уникален, нижний регистр), password_hash (argon2id), display_name |
+| `memberships` | роль пользователя в пространстве | workspace_id, user_id, role (`admin`/`researcher`), removed_at |
+| `workspace_invites` | ссылка-приглашение коллеги | token_hash, role, expires_at, revoked_at, accepted_at/by |
+| `auth_sessions` | серверные сессии | token_hash, user_id, workspace_id, csrf_token, expires_at, revoked_at |
+| `login_attempts` | лимит попыток входа | email, ip, at, success |
+| `clients` | клиент | name, description, archived_at |
+| `projects` | проект клиента | client_id, name, description, `script_template` (jsonb: этапы и подэтапы), archived_at |
+| `interviews` | интервью | project_id, title, **status**, device_profile_key, `required_sources` (jsonb, снимок профиля), lead_user_id, livekit_room, opened_at, started_at, ended_at, event_seq, archived_at |
+| `interview_stages` | копия сценария интервью | interview_id, parent_id, position, title |
+| `respondent_links` | ссылка респондента | interview_id, token_hash, expires_at, revoked_at |
+| `respondent_sessions` | устройство респондента | link_id, device_key (`computer`/`phone`), consent_at, consent_version, token_hash, superseded_at |
+| `interview_sources` | обязательные источники и их состояние | device_key, source (`camera`/`microphone`/`screen`), state (`absent`/`live`/`lost`), reason, updated_at |
+| `interview_events` | таймлайн событий (источник правды о ходе) | seq (1,2,3… в рамках интервью), at, type, actor, payload (jsonb) |
+| `marks` | метки интервьюера | kind (`interval`/`point`), stage_id?, label?, comment?, started_at, ended_at?, created_by |
+| `recording_segments` | файлы дорожек | device_key, source, kind, segment_no, track_sid, egress_id, storage_key, mime_type, status, started_at, ended_at, duration_ms, size_bytes |
+
+### Статусы интервью (`interviews.status`)
+`planned` · `waiting` · `running` · `paused` · `finished`. «Идёт» = `waiting|running|paused` (BR-10).
+
+### Типы событий (`interview_events.type`)
+`interview_opened`, `interview_started`, `interview_finished`, `respondent_joined`, `respondent_left`,
+`respondent_dropped` (обрыв), `interviewer_joined`, `interviewer_left`, `source_live`, `source_lost`
+(payload: device, source, reason), `interview_paused`, `interview_resumed`, `recording_started`,
+`recording_stopped`, `sync_beep` (P1), `mark_created`, `mark_updated`.
+Каждое событие: `seq` растёт на 1 под блокировкой строки интервью, поэтому клиент запрашивает «всё после seq N» и
+не теряет события (ADR 0014).
+
+### Причины потери источника (`reason`)
+`user_stopped` (респондент остановил показ/камеру), `muted`, `device_error`, `disconnected` (обрыв), `left`,
+`permission_revoked`. Причины от клиента — подсказка, решающее слово у сервера (данные медиасервера, ADR 0008).
+
+### Профиль устройств (`required_sources`)
+Каталог профилей — в коде (`device_profiles`), интервью хранит снимок на момент создания (смена каталога прошлое не ломает):
+```json
+{"profile": "computer", "devices": [{"device": "computer", "sources": ["camera", "microphone", "screen"]}]}
+```
+
+## Индексы и ограничения
+Уникальны: `users.email`, `*_token_hash`, `(interview_id, seq)` в событиях, `(interview_id, device_key, source)` в источниках,
+`(interview_id, device_key, source, segment_no)` в сегментах. Составной ключ интервью `(workspace_id, id)` используется
+во внешних ключах дочерних таблиц, чтобы строка не могла указать на интервью другого пространства.
