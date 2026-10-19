@@ -50,7 +50,7 @@
 | Эндпоинт | Назначение |
 |---|---|
 | `POST /interviews/{id}/open` | открыть комнату: `planned → waiting`, пользователь становится ведущим |
-| `POST /interviews/{id}/room-token` | токен LiveKit интервьюера + URL сервера |
+| `POST /interviews/{id}/room-token` | токен LiveKit интервьюера + URL сервера; `?observe=true` — токен наблюдателя другого исследователя (только просмотр, скрытый участник; P1) |
 | `POST /interviews/{id}/start` | `waiting → running` (только когда все источники live, иначе 409 `source_missing`) |
 | `POST /interviews/{id}/finish` | завершить, остановить запись |
 | `GET /interviews/{id}/state?after=<seq>` | статус, ведущий, источники (state, reason), пауза, события после `seq` |
@@ -73,7 +73,7 @@
 | `GET /interviews/{id}/files/{file_id}` | файл, `Range`/`206` |
 | `GET /interviews/{id}/manifest.json` | манифест (RECORDING_AND_SYNC.md §5) |
 | `GET /interviews/{id}/marks.csv` | метки в CSV |
-| `GET /interviews/{id}/archive.zip` (P1) | всё одним архивом |
+| `GET /interviews/{id}/archive.zip` (P1) | все файлы дорожек, `manifest.json` и `marks.csv` одним архивом (без сжатия) |
 
 ## Служебное
 `GET /health` · `POST /webhooks/livekit` (подпись JWT от LiveKit, без cookie).
