@@ -30,6 +30,8 @@ class Settings(BaseSettings):
     # "livekit" — настоящий сервер, "fake" — заглушка для тестов и работы без Docker
     media_backend: str = "livekit"
     reconcile_interval_seconds: float = 2.0
+    # Через сколько секунд после завершения интервью закрывать комнату (дать Egress дописать файлы)
+    room_close_delay_seconds: float = 10.0
 
     recordings_dir: Path = Path("../../infra/data/recordings")
     # Путь, под которым Egress видит ту же папку (см. infra/docker-compose.yml)
