@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { fakeMediaArgs } from "./e2e/support/fake-media";
 
 export default defineConfig({
   testDir: "./e2e",
@@ -18,7 +19,7 @@ export default defineConfig({
         // PW_CHANNEL=chrome — взять установленный Chrome, если браузеры Playwright не скачаны
         channel: process.env.PW_CHANNEL,
         launchOptions: {
-          args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
+          args: fakeMediaArgs(),
         },
         permissions: ["camera", "microphone"],
       },
