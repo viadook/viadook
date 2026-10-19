@@ -46,7 +46,14 @@ export function buildTracks(files: ResultFileOut[], originIso: string): Track[] 
     const key = trackKey(file);
     let track = byKey.get(key);
     if (!track) {
-      track = { key, role: file.role, device: file.device, source: file.source, kind: file.kind, segments: [] };
+      track = {
+        key,
+        role: file.role,
+        device: file.device,
+        source: file.source,
+        kind: file.kind,
+        segments: [],
+      };
       byKey.set(key, track);
     }
     track.segments.push({
