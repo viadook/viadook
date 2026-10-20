@@ -33,14 +33,14 @@ export function PrepCard({ interviewId, sources, allLive, hasRoom }: PrepCardPro
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto p-4">
-      <Card className="mx-auto w-full max-w-3xl" data-testid="prep-card">
+      <Card className="mx-auto w-full max-w-5xl" data-testid="prep-card">
         <CardHeader>
           <CardTitle role="heading" aria-level={2}>
             {t("title")}
           </CardTitle>
           <CardDescription>{t("description")}</CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-6 md:grid-cols-[minmax(0,1fr)_16rem]">
+        <CardContent className="grid gap-6 md:grid-cols-[minmax(0,1fr)_22rem]">
           <div className="flex min-w-0 flex-col gap-5">
             <ul className="flex flex-col gap-2" aria-label={tn("sourcesTitle")}>
               {sources.length === 0 ? (

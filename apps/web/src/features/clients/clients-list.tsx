@@ -3,6 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -65,6 +66,7 @@ export function ClientsList() {
   const [search, setSearch] = useState("");
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<ClientOut | null>(null);
+  const router = useRouter();
 
   const list = useClientsList(includeArchived);
   const all = list.data?.pages.flatMap((page) => page.items) ?? [];
@@ -79,16 +81,24 @@ export function ClientsList() {
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: clientsKey });
 
+  // Интервьюеру с одним клиентом список ни к чему: сразу открываем его проекты
+  const onlyClient = !isAdmin && all.length === 1 && !hasNextPage ? all[0] : undefined;
+  useEffect(() => {
+    if (onlyClient) router.replace(`/clients/${onlyClient.id}`);
+  }, [onlyClient, router]);
+
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
         title={t("title")}
         className="mb-2"
         actions={
-          <Button onClick={() => setCreating(true)}>
-            <Plus aria-hidden="true" />
-            {t("create")}
-          </Button>
+          isAdmin ? (
+            <Button onClick={() => setCreating(true)}>
+              <Plus aria-hidden="true" />
+              {t("create")}
+            </Button>
+          ) : undefined
         }
       />
 
@@ -110,16 +120,20 @@ export function ClientsList() {
       ) : list.isError ? (
         <ErrorAlert error={list.error} onRetry={() => list.refetch()} />
       ) : items.length === 0 ? (
-        <EmptyState text={searching && all.length > 0 ? t("emptySearch") : t("empty")}>
+        <EmptyState
+          text={
+            searching && all.length > 0 ? t("emptySearch") : isAdmin ? t("empty") : t("emptyForInterviewer")
+          }
+        >
           {searching && all.length > 0 ? (
             <Button variant="outline" size="sm" onClick={() => setSearch("")}>
               {t("search.reset")}
             </Button>
-          ) : (
+          ) : isAdmin ? (
             <Button variant="outline" size="sm" onClick={() => setCreating(true)}>
               {t("create")}
             </Button>
-          )}
+          ) : null}
         </EmptyState>
       ) : (
         <>

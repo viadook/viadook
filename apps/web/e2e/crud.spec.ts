@@ -13,13 +13,13 @@ async function login(page: Page, email: string) {
   await expect(page.getByRole("heading", { name: "Интервью", level: 1 })).toBeVisible();
 }
 
-test("клиент → проект с шаблоном → интервью → ссылка респондента", async ({ page }) => {
+test("клиент → проект с шаблоном → интервью → ссылка респондента (администратор)", async ({ page }) => {
   const suffix = Date.now().toString(36);
   const clientName = `E2E клиент ${suffix}`;
   const projectName = `E2E проект ${suffix}`;
   const interviewTitle = `E2E интервью ${suffix}`;
 
-  await login(page, researcherEmail);
+  await login(page, adminEmail);
 
   // Клиент: после создания он появляется в списке со счётчиками
   await page.getByRole("link", { name: "Клиенты" }).click();
@@ -61,10 +61,9 @@ test("клиент → проект с шаблоном → интервью →
   await expect(page.getByLabel("Название этапа 1", { exact: true })).toHaveValue("Введение");
   await expect(page.getByLabel("Название подэтапа 1.1", { exact: true })).toHaveValue("Знакомство");
 
-  // «Подготовка»: ссылки ещё нет; исследователь не видит меню архива
+  // «Подготовка»: ссылки ещё нет
   await expect(page.getByRole("heading", { name: "Подготовка", level: 2 })).toBeVisible();
   await expect(page.getByText("Ссылка для респондента: не выпущена")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Другие действия с интервью" })).toHaveCount(0);
 
   // Ссылка для респондента: URL виден сразу после выпуска и только один раз
   await page.getByRole("button", { name: "Выпустить ссылку" }).first().click();
@@ -82,28 +81,31 @@ test("клиент → проект с шаблоном → интервью →
   await expect(page.getByRole("link", { name: interviewTitle })).toBeVisible();
 });
 
-test("права: исследователь не видит архив и «Участники», администратор видит", async ({ page }) => {
+test("права: интервьюер не видит архив и «Администрирование», администратор видит", async ({ page }) => {
   await login(page, researcherEmail);
-  await expect(page.getByRole("link", { name: "Участники" })).toHaveCount(0);
-  await page.goto("/clients");
-  await expect(page.getByRole("heading", { name: "Клиенты", level: 1 })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Демо-клиент" })).toBeVisible();
-  await expect(page.getByLabel("Показать архивные")).toHaveCount(0);
-  await page.getByRole("button", { name: "Действия с клиентом «Демо-клиент»" }).click();
-  await expect(page.getByRole("menuitem", { name: "Изменить" })).toBeVisible();
-  await expect(page.getByRole("menuitem", { name: "В архив" })).toHaveCount(0);
-  await page.keyboard.press("Escape");
+  await expect(page.getByRole("link", { name: "Администрирование" })).toHaveCount(0);
+  // У интервьюера одна команда: «Мои проекты» сразу открывают его клиента; чужой клиент не виден вовсе
+  await page.getByRole("link", { name: "Мои проекты" }).click();
+  await expect(page.getByRole("heading", { name: "Демо-клиент", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Команда клиента", level: 2 })).toHaveCount(0);
+  const clients = await page.request.get("/api/v1/clients");
+  const names = ((await clients.json()) as { items: { name: string }[] }).items.map((c) => c.name);
+  expect(names).toContain("Демо-клиент");
+  expect(names).not.toContain("Школа безопасности");
   await page.getByRole("button", { name: "Выйти" }).click();
 
   await login(page, adminEmail);
-  await expect(page.getByRole("link", { name: "Участники" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Администрирование" })).toBeVisible();
   await page.goto("/clients");
   await expect(page.getByLabel("Показать архивные")).toBeVisible();
   await page.getByRole("button", { name: "Действия с клиентом «Демо-клиент»" }).click();
   await expect(page.getByRole("menuitem", { name: "В архив" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.getByRole("link", { name: "Участники" }).click();
-  await expect(page.getByRole("heading", { name: "Участники", level: 1 })).toBeVisible();
+  await page.getByRole("link", { name: "Администрирование" }).click();
+  await expect(page.getByRole("heading", { name: "Администрирование", level: 1 })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Участники пространства", level: 2 })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Приглашения", level: 2 })).toBeVisible();
+  await page.goto("/clients");
+  await page.getByRole("link", { name: "Демо-клиент" }).click();
+  await expect(page.getByRole("heading", { name: "Команда клиента", level: 2 })).toBeVisible();
 });

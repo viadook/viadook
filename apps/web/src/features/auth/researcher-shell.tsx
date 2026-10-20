@@ -12,6 +12,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { ChangePasswordForm } from "@/features/auth/change-password-form";
 import { useMe } from "@/features/auth/queries";
 import { useApiErrorMessage } from "@/features/auth/use-api-error-message";
 import { ApiError } from "@/lib/api";
@@ -29,9 +30,11 @@ function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-/** Комната ведётся на весь экран: без боковой панели, чтобы всё помещалось без прокрутки страницы. */
-function isFocusRoute(pathname: string) {
-  return /^\/interviews\/[^/]+\/room\/?$/.test(pathname);
+/** Комната и результаты — на весь экран: без боковой панели, чтобы видео и шкала занимали всё место. */
+function focusRoute(pathname: string): "room" | "results" | null {
+  if (/^\/interviews\/[^/]+\/room\/?$/.test(pathname)) return "room";
+  if (/^\/interviews\/[^/]+\/results\/?$/.test(pathname)) return "results";
+  return null;
 }
 
 /** Защищённый макет исследователя: тёмная боковая панель, меню пользователя, редирект на /login при 401. */
@@ -83,8 +86,20 @@ export function ResearcherShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (isFocusRoute(pathname)) {
+  if (me.data.must_change_password) {
+    return <ChangePasswordForm onLogout={() => logout.mutate()} />;
+  }
+
+  const focus = focusRoute(pathname);
+  if (focus === "room") {
     return <main className="h-screen min-w-0 overflow-hidden">{children}</main>;
+  }
+  if (focus === "results") {
+    return (
+      <main id="main" className="min-w-0 lg:h-screen lg:overflow-hidden">
+        {children}
+      </main>
+    );
   }
 
   const items = NAV_ITEMS.filter((item) => !item.adminOnly || me.data.role === "admin");
@@ -124,7 +139,7 @@ export function ResearcherShell({ children }: { children: React.ReactNode }) {
                 )}
               >
                 <item.icon className="size-4 shrink-0" aria-hidden="true" />
-                {t(`nav.${item.key}`)}
+                {t(`nav.${item.key === "clients" && me.data.role !== "admin" ? "projects" : item.key}`)}
               </Link>
             );
           })}
@@ -162,7 +177,7 @@ export function ResearcherShell({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
       <main id="main" className="min-w-0 flex-1">
-        <div className="mx-auto w-full max-w-6xl px-6 py-8 lg:px-10">{children}</div>
+        <div className="mx-auto w-full max-w-screen-2xl px-4 py-5 sm:px-6 lg:px-8">{children}</div>
       </main>
     </div>
   );

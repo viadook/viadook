@@ -58,9 +58,9 @@ describe("buildMarks", () => {
 describe("markName", () => {
   it("название, затем этап, затем запасной текст", () => {
     const base = { id: "x", kind: "point", startMs: 0, endMs: null, comment: null } as const;
-    expect(markName({ ...base, label: "Своя", stage: "Этап" }, "Метка")).toBe("Своя");
-    expect(markName({ ...base, label: null, stage: "Этап" }, "Метка")).toBe("Этап");
-    expect(markName({ ...base, label: null, stage: null }, "Метка")).toBe("Метка");
+    expect(markName({ ...base, label: "Своя", stage: "Этап", depth: null }, "Метка")).toBe("Своя");
+    expect(markName({ ...base, label: null, stage: "Этап", depth: null }, "Метка")).toBe("Этап");
+    expect(markName({ ...base, label: null, stage: null, depth: null }, "Метка")).toBe("Метка");
   });
 });
 

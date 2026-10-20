@@ -9,6 +9,8 @@ export type TimelineMark = {
   endMs: number | null;
   label: string | null;
   stage: string | null;
+  /** 0 — группа сценария, 1 — подэтап, `null` — метка без этапа. */
+  depth: number | null;
   comment: string | null;
 };
 
@@ -28,7 +30,22 @@ export function stageTitles(stages: StageOut[]): Map<string, string> {
   return titles;
 }
 
-export function buildMarks(marks: MarkOut[], originIso: string, titles: Map<string, string>): TimelineMark[] {
+/** Уровень этапа: 0 — группа, 1 — подэтап. */
+export function stageDepths(stages: StageOut[]): Map<string, number> {
+  const depths = new Map<string, number>();
+  for (const stage of stages) {
+    depths.set(stage.id, 0);
+    for (const child of stage.children) depths.set(child.id, 1);
+  }
+  return depths;
+}
+
+export function buildMarks(
+  marks: MarkOut[],
+  originIso: string,
+  titles: Map<string, string>,
+  depths: Map<string, number> = new Map(),
+): TimelineMark[] {
   return marks
     .map((mark) => ({
       id: mark.id,
@@ -37,6 +54,7 @@ export function buildMarks(marks: MarkOut[], originIso: string, titles: Map<stri
       endMs: mark.ended_at ? Math.max(0, offsetMs(mark.ended_at, originIso)) : null,
       label: mark.label,
       stage: mark.stage_id ? (titles.get(mark.stage_id) ?? null) : null,
+      depth: mark.stage_id ? (depths.get(mark.stage_id) ?? 0) : null,
       comment: mark.comment,
     }))
     .sort((a, b) => a.startMs - b.startMs);

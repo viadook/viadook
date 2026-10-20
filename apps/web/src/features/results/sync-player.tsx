@@ -1,22 +1,14 @@
 "use client";
 
-import { ChevronDown, Pause, Play, RotateCcw, RotateCw, Volume2 } from "lucide-react";
+import { Pause, Play, RotateCcw, RotateCw, Volume2, VolumeX } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { SourceIcon } from "@/components/source-icon";
 import { Timecode } from "@/components/timecode";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import type { TimelineMark, TimelinePause } from "./marks";
-import { MarksList, MarksTimeline } from "./marks-timeline";
+import { MarksTimeline } from "./marks-timeline";
 import { resultUrls } from "./queries";
 import {
   activeSegment,
@@ -47,8 +39,11 @@ type Props = {
   /** Ключ дорожки, которая показана крупно (меняется и из таблицы файлов). */
   mainKey: string | null;
   onMainChange: (key: string) => void;
-  audioKey: string | null;
-  onAudioChange: (key: string) => void;
+  /** Какие аудиодорожки слышно сейчас (можно несколько сразу). */
+  audioKeys: string[];
+  onAudioToggle: (key: string) => void;
+  /** Боковая панель справа; получает текущее время плеера и перемотку. */
+  side: (api: { timeMs: number; seek: (ms: number) => void }) => ReactNode;
 };
 
 function isTypingTarget(target: EventTarget | null, key: string): boolean {
@@ -70,8 +65,9 @@ export function SyncPlayer({
   marks,
   mainKey,
   onMainChange,
-  audioKey,
-  onAudioChange,
+  audioKeys,
+  onAudioToggle,
+  side,
 }: Props) {
   const t = useTranslations("results.player");
   const trackName = useTrackName();
@@ -86,12 +82,12 @@ export function SyncPlayer({
   const anchorRef = useRef({ t: 0, wall: 0 });
   const playingRef = useRef(false);
   const rateRef = useRef(1);
-  const audioKeyRef = useRef(audioKey);
+  const audioKeysRef = useRef(audioKeys);
   const elements = useRef(new Map<string, HTMLMediaElement>());
 
   playingRef.current = playing;
   rateRef.current = rate;
-  audioKeyRef.current = audioKey;
+  audioKeysRef.current = audioKeys;
 
   /** Приводит каждый элемент в соответствие с моментом `t`: сегмент, позиция, пауза/воспроизведение. */
   const syncMedia = useCallback(
@@ -101,7 +97,7 @@ export function SyncPlayer({
       for (const track of tracks) {
         const el = elements.current.get(track.key);
         if (!el) continue;
-        const isSilentAudio = track.kind === "audio" && track.key !== audioKeyRef.current;
+        const isSilentAudio = track.kind === "audio" && !audioKeysRef.current.includes(track.key);
         const segment = isSilentAudio ? null : activeSegment(track, probe);
         if (!segment) {
           if (!el.paused) el.pause();
@@ -179,7 +175,7 @@ export function SyncPlayer({
   // biome-ignore lint/correctness/useExhaustiveDependencies: пересинхронизируем при смене этих значений
   useEffect(() => {
     syncMedia(timeRef.current, "seek");
-  }, [playing, rate, audioKey, syncMedia]);
+  }, [playing, rate, audioKeys, syncMedia]);
 
   const togglePlay = useCallback(() => {
     if (!playingRef.current && timeRef.current >= totalMs) seek(0);
@@ -240,134 +236,151 @@ export function SyncPlayer({
 
   const main = videoTracks.find((track) => track.key === mainKey) ?? videoTracks[0] ?? null;
   const probe = Math.min(timeMs, Math.max(totalMs - 1, 0));
-  const activeAudio = audioTracks.find((track) => track.key === audioKey) ?? null;
+  const hasThumbs = videoTracks.length > 1;
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      {videoTracks.length > 0 && (
-        // Все плитки в одной сетке: при смене главной элементы <video> не пересоздаются
-        <div className="grid grid-cols-3 gap-3 lg:grid-cols-[minmax(0,1fr)_11rem]">
-          {videoTracks.map((track) => {
-            const isMain = main?.key === track.key;
-            const name = trackName(track);
-            const active = activeSegment(track, probe) !== null;
-            return (
-              <div
-                key={track.key}
-                data-testid={isMain ? "main-tile" : "thumb-tile"}
-                className={cn(
-                  "relative aspect-video overflow-hidden rounded-lg border bg-sidebar",
-                  isMain
-                    ? "order-first col-span-3 mx-auto w-full max-w-4xl lg:col-span-1 lg:row-span-4 lg:col-start-1 lg:self-start"
-                    : "order-last lg:col-start-2 lg:self-start",
-                )}
-              >
-                <video
-                  ref={register(track.key)}
-                  muted
-                  playsInline
-                  preload="auto"
-                  aria-label={name}
-                  data-track={track.key}
-                  className="size-full object-contain"
-                />
-                {!active && (
-                  <div className="absolute inset-0 flex items-center justify-center bg-muted p-2 text-center text-sm text-muted-foreground">
-                    {t("noRecording")}
-                  </div>
-                )}
-                <span className="pointer-events-none absolute bottom-1.5 left-1.5 inline-flex items-center gap-1.5 rounded-md bg-background/85 px-2 py-0.5 text-xs text-foreground">
-                  <SourceIcon source={track.source} className="size-3.5" />
-                  {name}
-                </span>
-                {!isMain && (
-                  <button
-                    type="button"
-                    aria-label={t("makeMain", { name })}
-                    onClick={() => onMainChange(track.key)}
-                    className="absolute inset-0 cursor-pointer hover:bg-foreground/5 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset"
+    <div className="grid min-h-0 min-w-0 flex-1 lg:grid-cols-[minmax(0,1fr)_24rem]">
+      <div className="flex min-h-0 min-w-0 flex-col gap-2 p-3">
+        {videoTracks.length > 0 && (
+          // Все плитки в одной сетке: при смене главной элементы <video> не пересоздаются
+          <div
+            className={cn(
+              "grid min-h-64 flex-1 grid-cols-3 grid-rows-[minmax(0,1fr)_auto] gap-2 lg:min-h-0 lg:grid-rows-[auto_auto_auto_minmax(0,1fr)]",
+              hasThumbs ? "lg:grid-cols-[minmax(0,1fr)_14rem]" : "lg:grid-cols-1",
+            )}
+          >
+            {videoTracks.map((track) => {
+              const isMain = main?.key === track.key;
+              const name = trackName(track);
+              const active = activeSegment(track, probe) !== null;
+              return (
+                <div
+                  key={track.key}
+                  data-testid={isMain ? "main-tile" : "thumb-tile"}
+                  className={cn(
+                    "relative overflow-hidden rounded-lg border bg-sidebar",
+                    isMain
+                      ? "order-first col-span-3 min-h-0 lg:col-span-1 lg:col-start-1 lg:row-span-4 lg:row-start-1"
+                      : "order-last aspect-video lg:col-start-2 lg:self-start",
+                  )}
+                >
+                  <video
+                    ref={register(track.key)}
+                    muted
+                    playsInline
+                    preload="auto"
+                    aria-label={name}
+                    data-track={track.key}
+                    className="size-full object-contain"
                   />
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {audioTracks.map((track) => (
-        // biome-ignore lint/a11y/useMediaCaption: запись речи интервью, субтитров у файлов нет
-        <audio key={track.key} ref={register(track.key)} preload="auto" aria-label={trackName(track)} />
-      ))}
-
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          aria-label={t("back")}
-          onClick={() => seek(timeRef.current - STEP_MS)}
-        >
-          <RotateCcw aria-hidden="true" />5
-        </Button>
-        <Button type="button" size="icon" aria-label={playing ? t("pause") : t("play")} onClick={togglePlay}>
-          {playing ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          aria-label={t("forward")}
-          onClick={() => seek(timeRef.current + STEP_MS)}
-        >
-          5<RotateCw aria-hidden="true" />
-        </Button>
-        <Timecode className="ml-2 text-sm">
-          <span data-testid="player-time">
-            {t("time", { current: formatClock(timeMs), total: formatClock(totalMs) })}
-          </span>
-        </Timecode>
-        <fieldset className="ml-auto flex items-center gap-0.5 rounded-md border p-0.5">
-          <legend className="sr-only">{t("speed")}</legend>
-          {RATES.map((value) => (
-            <Button
-              key={value}
-              type="button"
-              size="xs"
-              variant={rate === value ? "secondary" : "ghost"}
-              aria-pressed={rate === value}
-              onClick={() => setRate(value)}
-            >
-              {t("rate", { rate: value })}
-            </Button>
-          ))}
-        </fieldset>
-        {audioTracks.length > 0 && (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button type="button" variant="outline" size="sm">
-                <Volume2 aria-hidden="true" />
-                {t("audioButton", { name: activeAudio ? trackName(activeAudio) : t("audioNone") })}
-                <ChevronDown aria-hidden="true" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuLabel>{t("audioTitle")}</DropdownMenuLabel>
-              <DropdownMenuRadioGroup value={audioKey ?? ""} onValueChange={onAudioChange}>
-                {audioTracks.map((track) => (
-                  <DropdownMenuRadioItem key={track.key} value={track.key}>
-                    {trackName(track)}
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
+                  {!active && (
+                    <div className="absolute inset-0 flex items-center justify-center bg-muted p-2 text-center text-sm text-muted-foreground">
+                      {t("noRecording")}
+                    </div>
+                  )}
+                  <span className="pointer-events-none absolute bottom-1.5 left-1.5 inline-flex items-center gap-1.5 rounded-md bg-background/85 px-2 py-0.5 text-xs text-foreground">
+                    <SourceIcon source={track.source} className="size-3.5" />
+                    {name}
+                  </span>
+                  {!isMain && (
+                    <button
+                      type="button"
+                      aria-label={t("makeMain", { name })}
+                      onClick={() => onMainChange(track.key)}
+                      className="absolute inset-0 cursor-pointer hover:bg-foreground/5 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset"
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </div>
         )}
+
+        {audioTracks.map((track) => (
+          // biome-ignore lint/a11y/useMediaCaption: запись речи интервью, субтитров у файлов нет
+          <audio key={track.key} ref={register(track.key)} preload="auto" aria-label={trackName(track)} />
+        ))}
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-label={t("back")}
+            onClick={() => seek(timeRef.current - STEP_MS)}
+          >
+            <RotateCcw aria-hidden="true" />5
+          </Button>
+          <Button
+            type="button"
+            size="icon"
+            aria-label={playing ? t("pause") : t("play")}
+            onClick={togglePlay}
+          >
+            {playing ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-label={t("forward")}
+            onClick={() => seek(timeRef.current + STEP_MS)}
+          >
+            5<RotateCw aria-hidden="true" />
+          </Button>
+          <Timecode className="ml-1 text-sm">
+            <span data-testid="player-time">
+              {t("time", { current: formatClock(timeMs), total: formatClock(totalMs) })}
+            </span>
+          </Timecode>
+          <fieldset className="flex items-center gap-0.5 rounded-md border p-0.5">
+            <legend className="sr-only">{t("speed")}</legend>
+            {RATES.map((value) => (
+              <Button
+                key={value}
+                type="button"
+                size="xs"
+                variant={rate === value ? "secondary" : "ghost"}
+                aria-pressed={rate === value}
+                onClick={() => setRate(value)}
+              >
+                {t("rate", { rate: value })}
+              </Button>
+            ))}
+          </fieldset>
+          {audioTracks.length > 0 && (
+            <fieldset className="ml-auto flex min-w-0 flex-wrap items-center gap-1.5">
+              <legend className="sr-only">{t("audioTitle")}</legend>
+              <span aria-hidden="true" className="text-xs text-muted-foreground">
+                {t("audioLabel")}
+              </span>
+              {audioTracks.map((track) => {
+                const on = audioKeys.includes(track.key);
+                return (
+                  <Button
+                    key={track.key}
+                    type="button"
+                    size="xs"
+                    variant={on ? "secondary" : "outline"}
+                    aria-pressed={on}
+                    onClick={() => onAudioToggle(track.key)}
+                  >
+                    {on ? <Volume2 aria-hidden="true" /> : <VolumeX aria-hidden="true" />}
+                    {trackName(track)}
+                  </Button>
+                );
+              })}
+            </fieldset>
+          )}
+        </div>
+
+        <MarksTimeline totalMs={totalMs} timeMs={timeMs} pauses={pauses} marks={marks} onSeek={seek} />
+        <p className="text-xs text-muted-foreground">{t("hint")}</p>
       </div>
 
-      <MarksTimeline totalMs={totalMs} timeMs={timeMs} pauses={pauses} marks={marks} onSeek={seek} />
-      <p className="text-xs text-muted-foreground">{t("hint")}</p>
-
-      <MarksList marks={marks} onSeek={seek} />
+      <aside className="flex min-h-96 min-w-0 flex-col border-t bg-card lg:min-h-0 lg:border-t-0 lg:border-l">
+        {side({ timeMs, seek })}
+      </aside>
     </div>
   );
 }

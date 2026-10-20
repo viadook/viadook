@@ -147,6 +147,7 @@ export function RoomView({ interviewId, interview, state }: RoomViewProps) {
     <div className="flex h-full flex-col" data-testid="room">
       <RoomTopBar
         interviewId={interviewId}
+        room={room}
         title={interview.title}
         status={state.status}
         startedAt={state.started_at}

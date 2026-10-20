@@ -52,7 +52,7 @@ test("телефон: нужен компьютер, согласия не пр�
   }
 });
 
-test("комната не открыта: ждём исследователя; вторая вкладка заменяет первую", async ({
+test("комната не открыта: ждём интервьюера; вторая вкладка заменяет первую", async ({
   browser,
 }, testInfo) => {
   test.skip(!email || !password, "E2E_EMAIL / E2E_PASSWORD не заданы");
@@ -66,13 +66,13 @@ test("комната не открыта: ждём исследователя; �
     await firstPage.goto(`/r/${token}`);
     await firstPage.getByLabel("Согласен на запись видео, звука и экрана").click();
     await firstPage.getByRole("button", { name: "Продолжить" }).click();
-    await expect(firstPage.getByRole("heading", { name: "Ждём исследователя" })).toBeVisible();
+    await expect(firstPage.getByRole("heading", { name: "Ждём интервьюера" })).toBeVisible();
 
     const secondPage = await second.newPage();
     await secondPage.goto(`/r/${token}`);
     await secondPage.getByLabel("Согласен на запись видео, звука и экрана").click();
     await secondPage.getByRole("button", { name: "Продолжить" }).click();
-    await expect(secondPage.getByRole("heading", { name: "Ждём исследователя" })).toBeVisible();
+    await expect(secondPage.getByRole("heading", { name: "Ждём интервьюера" })).toBeVisible();
 
     await expect(firstPage.getByRole("heading", { name: "Эта страница заменена новой" })).toBeVisible();
   } finally {

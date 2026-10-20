@@ -43,6 +43,8 @@ test("результаты готового интервью: файлы, ска
   await expect(filesTile).toContainText("Файлов дорожек");
   await expect(filesTile).toContainText(String(results.track_file_count));
   await expect(filesTile).toContainText(`+${results.total_download_count - results.track_file_count}`);
+  // Файлы — во вкладке справа; крупное видео, шкала и список хода интервью на экране сразу
+  await page.getByRole("tab", { name: /^Файлы/ }).click();
   await expect(page.getByTestId("file-row")).toHaveCount(results.files.length);
 
   // Ссылки скачивания: manifest.json и marks.csv (в меню «Скачать») отдаются, у каждого доступного файла есть ссылка
@@ -60,6 +62,18 @@ test("результаты готового интервью: файлы, ска
   );
   const availableCount = results.files.filter((file) => file.available).length;
   await expect(page.getByRole("link", { name: /^Скачать файл:/ })).toHaveCount(availableCount);
+
+  // Звук: по умолчанию слышно все голоса сразу, каждый можно выключить отдельно
+  const voices = page.getByRole("group", { name: "Какие голоса слышно" }).getByRole("button");
+  const voiceCount = await voices.count();
+  expect(voiceCount).toBeGreaterThan(0);
+  for (let i = 0; i < voiceCount; i += 1) await expect(voices.nth(i)).toHaveAttribute("aria-pressed", "true");
+  if (voiceCount > 1) {
+    await voices.first().click();
+    await expect(voices.first()).toHaveAttribute("aria-pressed", "false");
+    await expect(voices.nth(1)).toHaveAttribute("aria-pressed", "true");
+    await voices.first().click();
+  }
 
   // Воспроизведение: время главного видео растёт
   const main = page.getByTestId("main-tile").locator("video");

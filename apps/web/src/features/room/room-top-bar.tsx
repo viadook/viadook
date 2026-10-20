@@ -1,5 +1,6 @@
 "use client";
 
+import type { Room } from "livekit-client";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -18,11 +19,14 @@ import {
 } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { StatusBadge } from "@/features/interviews/status-badge";
+import { MediaToggles } from "./media-toggles";
 import { SourceChips } from "./source-chips";
 import { formatClockMs, type RoomActions } from "./timeline";
 
 interface RoomTopBarProps {
   interviewId: string;
+  /** Комната LiveKit интервьюера (нет, пока не подключился) — для кнопок камеры и микрофона. */
+  room: Room | null;
   title: string;
   status: InterviewStatus;
   startedAt: string | null;
@@ -42,6 +46,7 @@ interface RoomTopBarProps {
 /** Верхняя панель комнаты: назад и название, время от начала, источники респондента, запись и главные кнопки. */
 export function RoomTopBar({
   interviewId,
+  room,
   title,
   status,
   startedAt,
@@ -80,6 +85,7 @@ export function RoomTopBar({
       <SourceChips sources={sources} />
 
       <div className="flex items-center justify-end gap-3">
+        <MediaToggles room={room} />
         {actions.recording ? (
           <span
             className="inline-flex items-center gap-2 text-sm font-medium"

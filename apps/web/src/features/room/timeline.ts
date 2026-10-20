@@ -159,6 +159,44 @@ export function stageTitles(stages: StageOut[]): Map<string, string> {
   return titles;
 }
 
+/** Шаг сценария: лист дерева (подэтап или группа без подэтапов), на нём «идёт» интервал. */
+export interface StageStep {
+  id: string;
+  title: string;
+  /** «Группа → подэтап» для подписей и комментариев. */
+  path: string;
+}
+
+function flatOrder(stages: StageOut[]): { id: string; title: string; path: string; leaf: boolean }[] {
+  return stages.flatMap((stage) => [
+    { id: stage.id, title: stage.title, path: stage.title, leaf: stage.children.length === 0 },
+    ...stage.children.map((child) => ({
+      id: child.id,
+      title: child.title,
+      path: `${stage.title} → ${child.title}`,
+      leaf: true,
+    })),
+  ]);
+}
+
+/** Самый глубокий идущий сейчас этап (подэтап важнее группы) — к нему привязываются комментарии. */
+export function currentStep(stages: StageOut[], marks: MarkOut[]): StageStep | null {
+  const order = flatOrder(stages);
+  const open = new Set(
+    marks.filter((m) => m.kind === "interval" && m.ended_at === null && m.stage_id).map((m) => m.stage_id),
+  );
+  const running = order.filter((item) => open.has(item.id));
+  return running.at(-1) ?? null;
+}
+
+/** Следующий шаг сценария после текущего (или первый, если ничего не идёт); `null` — сценарий пройден. */
+export function nextStep(stages: StageOut[], marks: MarkOut[]): StageStep | null {
+  const order = flatOrder(stages);
+  const current = currentStep(stages, marks);
+  const from = current ? order.findIndex((item) => item.id === current.id) + 1 : 0;
+  return order.slice(from).find((item) => item.leaf) ?? null;
+}
+
 /** Незакрытый интервал по этапу — для переключения «Начать» / «Закончить». */
 export function openIntervalFor(marks: MarkOut[], stageId: string): MarkOut | undefined {
   return marks.find((m) => m.kind === "interval" && m.stage_id === stageId && m.ended_at === null);

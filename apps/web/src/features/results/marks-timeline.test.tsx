@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import messages from "../../../messages/ru.json";
 import type { TimelineMark, TimelinePause } from "./marks";
-import { MarksList, MarksTimeline } from "./marks-timeline";
+import { AgendaList, MarksTimeline } from "./marks-timeline";
 
 // Подсказки Radix следят за размером через ResizeObserver, которого в jsdom нет
 vi.stubGlobal(
@@ -25,6 +25,7 @@ const marks: TimelineMark[] = [
     endMs: null,
     label: "Метка из скрипта",
     stage: null,
+    depth: null,
     comment: null,
   },
   {
@@ -34,6 +35,7 @@ const marks: TimelineMark[] = [
     endMs: 50_000,
     label: null,
     stage: "Задача 1 / Шаг 2",
+    depth: 1,
     comment: "Долго искал кнопку",
   },
 ];
@@ -115,10 +117,10 @@ describe("MarksTimeline", () => {
   });
 });
 
-describe("MarksList", () => {
+describe("AgendaList", () => {
   it("показывает время и комментарий, клик переходит к метке", async () => {
     const onSeek = vi.fn();
-    wrap(<MarksList marks={marks} onSeek={onSeek} />);
+    wrap(<AgendaList marks={marks} pauses={pauses} onSeek={onSeek} />);
     expect(screen.getByText("00:30 – 00:50")).toBeInTheDocument();
     expect(screen.getByText("Долго искал кнопку")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Перейти к метке: Метка из скрипта" }));
@@ -126,7 +128,7 @@ describe("MarksList", () => {
   });
 
   it("без меток — пояснение", () => {
-    wrap(<MarksList marks={[]} onSeek={vi.fn()} />);
+    wrap(<AgendaList marks={[]} onSeek={vi.fn()} />);
     expect(screen.getByText("Меток нет.")).toBeInTheDocument();
   });
 });

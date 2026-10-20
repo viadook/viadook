@@ -99,11 +99,11 @@ export function TimelinePanel({
 
   return (
     <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)} className="h-full min-h-0 gap-0">
-      <TabsList className="mx-4 mt-3 w-auto self-stretch">
+      <TabsList className="mx-3 mt-2 mb-1 w-auto self-stretch">
         <TabsTrigger value="marks">{t("tabs.marks")}</TabsTrigger>
         <TabsTrigger value="feed">{t("tabs.feed")}</TabsTrigger>
       </TabsList>
-      <TabsContent value="marks" className="min-h-0 overflow-y-auto p-4">
+      <TabsContent value="marks" className="min-h-0 flex-1 overflow-hidden">
         <MarksTab
           stages={stages}
           marks={marks}
@@ -114,9 +114,8 @@ export function TimelinePanel({
           justMarked={justMarked}
           onStartInterval={(stageId) => createMark.mutate({ kind: "interval", stage_id: stageId })}
           onEndInterval={(markId) => endMark.mutate(markId)}
-          onPoint={(stageId) => createMark.mutate({ kind: "point", stage_id: stageId })}
-          onFreeMark={(values) => createMark.mutateAsync({ kind: "point", ...values })}
-          onComment={(markId, comment) => patchMark.mutateAsync({ markId, comment })}
+          onComment={(values) => createMark.mutateAsync({ kind: "point", ...values })}
+          onCommentToMark={(markId, comment) => patchMark.mutateAsync({ markId, comment })}
           onDismissJustMarked={() => setJustMarked(null)}
         />
       </TabsContent>

@@ -2,7 +2,8 @@ import { expect, type Page, test } from "@playwright/test";
 
 // Нужны запущенные API и веб-приложение (E2E_BASE_URL) и демо-пользователь из сида.
 const password = process.env.E2E_PASSWORD ?? "demo-password-1";
-const email = process.env.E2E_RESEARCHER_EMAIL ?? "researcher@demo.local";
+// Клиентов заводит администратор, поэтому данные для списков создаём от его имени
+const email = process.env.E2E_ADMIN_EMAIL ?? "admin@demo.local";
 
 async function login(page: Page) {
   await page.goto("/login");

@@ -62,18 +62,25 @@ export function RespondentShell({
   title,
   step,
   done,
+  wide = false,
   children,
 }: {
   title?: string;
   step?: RespondentStep;
   done?: boolean;
+  /** Широкий экран — для видеосвязи; остальные шаги остаются узкой колонкой. */
+  wide?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <>
-      <RespondentHeader title={title} />
-      {step ? <Steps current={step} done={done} /> : null}
-      {children}
+      <div className="mx-auto flex w-full max-w-140 flex-col gap-6">
+        <RespondentHeader title={title} />
+        {step ? <Steps current={step} done={done} /> : null}
+      </div>
+      <div className={cn("mx-auto flex w-full flex-col gap-6", wide ? "max-w-3xl" : "max-w-140")}>
+        {children}
+      </div>
     </>
   );
 }

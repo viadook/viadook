@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { UserPlus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -10,6 +11,7 @@ import {
   workspaceListInvites,
   workspaceListMembers,
   workspaceRemoveMember,
+  workspaceResetPassword,
   workspaceRevokeInvite,
 } from "@/api/generated/sdk.gen";
 import type { InviteCreated, InviteOut, MemberOut, Role } from "@/api/generated/types.gen";
@@ -24,7 +26,7 @@ import { StatusPill, type StatusTone } from "@/components/status-pill";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -33,6 +35,8 @@ import { useMe } from "@/features/auth/queries";
 import { useApiErrorMessage } from "@/features/auth/use-api-error-message";
 import { initials } from "@/lib/initials";
 import { useFormatDate, useFormatDateTime } from "@/lib/use-format-date";
+import { AddMemberDialog } from "./add-member-dialog";
+import { type Credentials, CredentialsDialog } from "./credentials-dialog";
 
 const ROLES: Role[] = ["admin", "researcher"];
 const membersKey = ["workspace", "members"] as const;
@@ -80,6 +84,9 @@ function MembersCard() {
   const errorMessage = useApiErrorMessage();
   const me = useMe();
   const [removing, setRemoving] = useState<MemberOut | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [resetting, setResetting] = useState<MemberOut | null>(null);
+  const [credentials, setCredentials] = useState<Credentials | null>(null);
 
   const members = useQuery({
     queryKey: membersKey,
@@ -104,6 +111,24 @@ function MembersCard() {
     },
   });
 
+  const reset = useMutation({
+    mutationFn: async (member: MemberOut) => ({
+      member,
+      password: (await workspaceResetPassword({ path: { user_id: member.user_id }, throwOnError: true })).data
+        .temporary_password,
+    }),
+    onSuccess: async ({ member, password }) => {
+      setResetting(null);
+      setCredentials({
+        email: member.email,
+        displayName: member.display_name,
+        temporaryPassword: password,
+        kind: "reset",
+      });
+      await queryClient.invalidateQueries({ queryKey: membersKey });
+    },
+  });
+
   return (
     <Card>
       <CardHeader>
@@ -111,6 +136,12 @@ function MembersCard() {
           {t("title")}
         </CardTitle>
         <CardDescription>{t("description")}</CardDescription>
+        <CardAction>
+          <Button onClick={() => setAdding(true)}>
+            <UserPlus aria-hidden="true" />
+            {t("add")}
+          </Button>
+        </CardAction>
       </CardHeader>
       <CardContent className="flex flex-col gap-4 px-0">
         {changeRole.isError && (
@@ -135,6 +166,7 @@ function MembersCard() {
                 <TableRow className="hover:bg-transparent">
                   <ColumnHeader className="pl-5">{t("name")}</ColumnHeader>
                   <ColumnHeader>{t("roleLabel")}</ColumnHeader>
+                  <ColumnHeader>{t("clients")}</ColumnHeader>
                   <ColumnHeader className="pr-4">
                     <span className="sr-only">{t("actions")}</span>
                   </ColumnHeader>
@@ -157,6 +189,9 @@ function MembersCard() {
                             <div className="flex items-center gap-2 font-semibold">
                               {member.display_name}
                               {isMe && <Badge variant="secondary">{t("you")}</Badge>}
+                              {member.must_change_password && (
+                                <Badge variant="outline">{t("mustChange")}</Badge>
+                              )}
                             </div>
                             <div className="text-xs text-muted-foreground">{member.email}</div>
                           </div>
@@ -173,9 +208,24 @@ function MembersCard() {
                           }}
                         />
                       </TableCell>
+                      <TableCell className="max-w-64 text-sm text-muted-foreground">
+                        {member.role === "admin"
+                          ? t("allClients")
+                          : (member.clients ?? []).length > 0
+                            ? (member.clients ?? []).map((client) => client.name).join(", ")
+                            : t("noClients")}
+                      </TableCell>
                       <TableCell className="w-12 pr-4 text-right">
                         {!isMe && (
                           <ActionsMenu label={t("menu", { name: member.display_name })}>
+                            <DropdownMenuItem
+                              onSelect={() => {
+                                reset.reset();
+                                setResetting(member);
+                              }}
+                            >
+                              {t("resetPassword")}
+                            </DropdownMenuItem>
                             <DropdownMenuItem
                               variant="destructive"
                               onSelect={() => {
@@ -196,6 +246,29 @@ function MembersCard() {
           </div>
         )}
       </CardContent>
+      <AddMemberDialog
+        open={adding}
+        onOpenChange={setAdding}
+        onCreated={(member) =>
+          setCredentials({
+            email: member.email,
+            displayName: member.display_name,
+            temporaryPassword: member.temporary_password,
+            kind: "created",
+          })
+        }
+      />
+      <CredentialsDialog credentials={credentials} onClose={() => setCredentials(null)} />
+      <ConfirmDialog
+        open={resetting !== null}
+        onOpenChange={(open) => !open && setResetting(null)}
+        title={t("resetTitle")}
+        description={t("resetWarning", { name: resetting?.display_name ?? "" })}
+        confirmLabel={t("resetConfirm")}
+        pending={reset.isPending}
+        error={reset.isError ? errorMessage(reset.error) : null}
+        onConfirm={() => resetting && reset.mutate(resetting)}
+      />
       <ConfirmDialog
         open={removing !== null}
         onOpenChange={(open) => !open && setRemoving(null)}

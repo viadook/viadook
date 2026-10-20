@@ -31,6 +31,7 @@ import {
   scriptsEqual,
   validateScript,
 } from "@/features/script/script-ops";
+import { useUnsavedWarning } from "@/lib/use-unsaved-warning";
 
 function TemplateSection({ project }: { project: ProjectOut }) {
   const t = useTranslations("projects.template");
@@ -42,6 +43,8 @@ function TemplateSection({ project }: { project: ProjectOut }) {
 
   const valid = validateScript(script).length === 0;
   const dirty = !scriptsEqual(script, saved);
+  useUnsavedWarning(dirty);
+  const tc = useTranslations("common");
 
   const save = useMutation({
     mutationFn: () => projectsApi.update(project.id, { script_template: normalizeScript(script) }),
@@ -73,6 +76,7 @@ function TemplateSection({ project }: { project: ProjectOut }) {
             <Button onClick={() => save.mutate()} disabled={!dirty || !valid || save.isPending}>
               {save.isPending ? t("saving") : t("save")}
             </Button>
+            {dirty && <span className="ml-3 text-sm text-muted-foreground">{tc("unsaved")}</span>}
           </div>
         )}
       </CardContent>

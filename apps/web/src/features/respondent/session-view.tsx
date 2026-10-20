@@ -14,7 +14,7 @@ import { useLivekitRoom } from "@/features/livekit/use-livekit-room";
 import { useSourceWatch } from "@/features/livekit/use-source-watch";
 import { ApiError } from "@/lib/api";
 import { CheckSteps } from "./check-steps";
-import { InterviewerAudio, LocalCameraPreview } from "./local-preview";
+import { CallStage, InterviewerAudio, InterviewerVideo } from "./local-preview";
 import {
   fetchRoomToken,
   fetchState,
@@ -151,7 +151,7 @@ export function SessionView({ info, sessionToken, onSessionLost }: SessionViewPr
   const sourceOf = (source: Source) => sourceStateOf(state.sources, source);
   const reconnecting = connectionState === ConnectionState.Reconnecting;
 
-  const preview = room ? <LocalCameraPreview /> : null;
+  const preview = room ? <CallStage /> : null;
   const audio = room ? <InterviewerAudio /> : null;
 
   const body = (() => {
@@ -178,6 +178,7 @@ export function SessionView({ info, sessionToken, onSessionLost }: SessionViewPr
                 {t("wizard.connecting")}
               </p>
             ) : null}
+            {room ? <InterviewerVideo hideWhenAbsent className="max-w-sm self-center" /> : null}
             <CheckSteps
               steps={steps}
               sourceOf={sourceOf}
@@ -191,13 +192,13 @@ export function SessionView({ info, sessionToken, onSessionLost }: SessionViewPr
         );
       case "ready":
         return (
-          <RespondentShell title={title} step="ready">
+          <RespondentShell title={title} step="ready" wide>
             <ReadyCard sources={sourceList} sourceOf={sourceOf} preview={preview} audio={audio} />
           </RespondentShell>
         );
       case "running":
         return (
-          <RespondentShell title={title} step="ready" done>
+          <RespondentShell title={title} step="ready" done wide>
             <RunningCard sources={sourceList} sourceOf={sourceOf} preview={preview} audio={audio} />
           </RespondentShell>
         );

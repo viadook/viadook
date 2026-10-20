@@ -151,22 +151,26 @@ test("интервью целиком: комната, мастер респон
     await expect(room.getByTestId("recording-indicator")).toBeVisible();
     await expect(guest.getByRole("heading", { name: "Идёт интервью" })).toBeVisible();
     await expect(room.getByTestId("tile-main").locator("video")).toBeVisible();
+    // Респондент видит интервьюера: его камера идёт крупно (в комнате она включается сама)
+    await expect(guest.getByTestId("interviewer-video")).toHaveAttribute("data-live", "true", {
+      timeout: 20_000,
+    });
     await shot(guest, "07-respondent-running");
 
     // Метки: быстрая метка, интервал по этапу, клавиша M.
     const feedTab = room.getByRole("tab", { name: "Лента" });
-    const marksTab = room.getByRole("tab", { name: "Метки" });
+    const marksTab = room.getByRole("tab", { name: "Сценарий" });
     await room.getByLabel("Название").fill("Метка e2e");
     await room.getByRole("button", { name: "Добавить", exact: true }).click();
     await feedTab.click();
     await expect(room.getByTestId("feed-mark").filter({ hasText: "Метка e2e" })).toBeVisible();
     await marksTab.click();
     const firstStage = room.locator('[data-testid^="stage-"]').first();
-    await firstStage.getByRole("button", { name: "Начать интервал" }).click();
+    await firstStage.getByRole("button", { name: "Запустить этап" }).click();
     await expect(firstStage).toHaveAttribute("data-open", "true");
     await expect(firstStage.getByTestId("interval-running")).toBeVisible();
-    await firstStage.getByRole("button", { name: "Закончить интервал" }).click();
-    await expect(firstStage.getByRole("button", { name: "Начать интервал" })).toBeEnabled();
+    await firstStage.getByRole("button", { name: "Остановить этап" }).click();
+    await expect(firstStage.getByRole("button", { name: "Запустить этап" })).toBeEnabled();
 
     // M в поле ввода не ставит метку; вне поля — ставит и сразу открывает комментарий.
     await room.getByLabel("Название").pressSequentially("m");
@@ -184,6 +188,22 @@ test("интервью целиком: комната, мастер респон
     await expect(room.getByTestId("feed-mark").filter({ hasText: "Комментарий с клавиши" })).toBeVisible();
     await shot(room, "05-room-running");
     await marksTab.click();
+
+    // Этапы идут по сценарию: «Дальше» запускает первый подэтап (его группа идёт вместе с ним),
+    // комментарий привязывается к текущему этапу, следующая группа закрывает прежнюю.
+    await room.getByTestId("next-stage").click();
+    await expect(room.getByTestId("current-stage-path")).toHaveText("Введение → Знакомство");
+    await room.getByRole("textbox", { name: "Комментарий", exact: true }).fill("Комментарий к этапу");
+    await room.getByRole("button", { name: "Добавить", exact: true }).click();
+    await feedTab.click();
+    await expect(room.getByTestId("feed-mark").filter({ hasText: "Комментарий к этапу" })).toBeVisible();
+    await marksTab.click();
+    await shot(room, "05b-room-stage");
+    await room.getByTestId("next-stage").click();
+    await expect(room.getByTestId("current-stage-path")).toHaveText("Задачи");
+    await expect(room.locator('[data-open="true"]')).toHaveCount(1);
+    await room.locator('[data-open="true"]').getByRole("button", { name: "Остановить этап" }).click();
+    await expect(room.locator('[data-open="true"]')).toHaveCount(0);
 
     // Респондент останавливает показ экрана — пауза у обоих.
     await stopScreenShare(guest);

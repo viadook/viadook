@@ -20,6 +20,7 @@ import {
   scriptsEqual,
   validateScript,
 } from "@/features/script/script-ops";
+import { useUnsavedWarning } from "@/lib/use-unsaved-warning";
 
 /** Название и сценарий планируемого интервью: «Сохранить» доступна только при правках. */
 export function InterviewScriptEditor({ interview }: { interview: InterviewDetail }) {
@@ -45,6 +46,8 @@ export function InterviewScriptEditor({ interview }: { interview: InterviewDetai
         : null;
   const valid = titleError === null && validateScript(script).length === 0;
   const dirty = trimmedTitle !== saved.title || !scriptsEqual(script, saved.script);
+  useUnsavedWarning(dirty);
+  const tc = useTranslations("common");
 
   const save = useMutation({
     mutationFn: () =>
@@ -91,6 +94,7 @@ export function InterviewScriptEditor({ interview }: { interview: InterviewDetai
           <Button onClick={() => save.mutate()} disabled={!dirty || !valid || save.isPending}>
             {save.isPending ? t("saving") : t("save")}
           </Button>
+          {dirty && <span className="ml-3 text-sm text-muted-foreground">{tc("unsaved")}</span>}
         </div>
       </CardContent>
     </Card>

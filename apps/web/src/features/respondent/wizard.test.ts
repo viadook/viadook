@@ -69,7 +69,7 @@ describe("isUnsupportedBrowser", () => {
 describe("selectRespondentView", () => {
   const all = [live("camera"), live("microphone"), live("screen")];
 
-  it("planned — ждём исследователя", () => {
+  it("planned — ждём интервьюера", () => {
     expect(selectRespondentView("planned", [])).toBe("waiting_researcher");
   });
 

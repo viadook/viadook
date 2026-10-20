@@ -3,7 +3,7 @@
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CheckboxField } from "@/components/checkbox-field";
 import { EmptyState } from "@/components/empty-state";
 import { FilterSelect } from "@/components/filter-select";
@@ -41,6 +41,28 @@ export function InterviewsList() {
   const [projectId, setProjectId] = useState<string | null>(null);
   const [includeArchived, setIncludeArchived] = useState(false);
   const q = useDebouncedValue(search, 300);
+
+  // Вкладка, поиск и фильтры живут в адресе: страницу можно обновить или отправить коллеге, ничего не потеряется
+  const [urlRead, setUrlRead] = useState(false);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const urlTab = params.get("tab");
+    if (urlTab && (LIST_TABS as string[]).includes(urlTab)) setChosenTab(urlTab as ListTab);
+    setSearch(params.get("q") ?? "");
+    setClientId(params.get("client"));
+    setProjectId(params.get("project"));
+    setUrlRead(true);
+  }, []);
+  useEffect(() => {
+    if (!urlRead) return;
+    const params = new URLSearchParams();
+    if (chosenTab) params.set("tab", chosenTab);
+    if (search.trim()) params.set("q", search);
+    if (clientId) params.set("client", clientId);
+    if (projectId) params.set("project", projectId);
+    const query = params.toString();
+    window.history.replaceState(null, "", query ? `?${query}` : window.location.pathname);
+  }, [urlRead, chosenTab, search, clientId, projectId]);
 
   // Пока счётчики не пришли, вкладку не выбираем: иначе список мигнёт не тем содержимым
   const tab: ListTab | null =

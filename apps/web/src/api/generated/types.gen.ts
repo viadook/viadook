@@ -27,6 +27,20 @@ export type AcceptInviteRequest = {
 };
 
 /**
+ * ChangePasswordRequest
+ */
+export type ChangePasswordRequest = {
+    /**
+     * Current Password
+     */
+    current_password: string;
+    /**
+     * New Password
+     */
+    new_password: string;
+};
+
+/**
  * ClientCreate
  */
 export type ClientCreate = {
@@ -38,6 +52,24 @@ export type ClientCreate = {
      * Description
      */
     description?: string | null;
+};
+
+/**
+ * ClientMemberOut
+ */
+export type ClientMemberOut = {
+    /**
+     * User Id
+     */
+    user_id: string;
+    /**
+     * Email
+     */
+    email: string;
+    /**
+     * Display Name
+     */
+    display_name: string;
 };
 
 /**
@@ -90,6 +122,30 @@ export type ClientPatch = {
      * Description
      */
     description?: string | null;
+};
+
+/**
+ * ClientRef
+ */
+export type ClientRef = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
+ * ClientTeamIn
+ */
+export type ClientTeamIn = {
+    /**
+     * User Ids
+     */
+    user_ids?: Array<string>;
 };
 
 /**
@@ -536,6 +592,66 @@ export type MeOut = {
      * Csrf Token
      */
     csrf_token: string;
+    /**
+     * Must Change Password
+     */
+    must_change_password?: boolean;
+};
+
+/**
+ * MemberCreate
+ */
+export type MemberCreate = {
+    /**
+     * Email
+     */
+    email: string;
+    /**
+     * Display Name
+     */
+    display_name: string;
+    role?: Role;
+    /**
+     * Client Ids
+     */
+    client_ids?: Array<string>;
+};
+
+/**
+ * MemberCreated
+ *
+ * Ответ на создание: временный пароль показывается только здесь.
+ */
+export type MemberCreated = {
+    /**
+     * User Id
+     */
+    user_id: string;
+    /**
+     * Email
+     */
+    email: string;
+    /**
+     * Display Name
+     */
+    display_name: string;
+    role: Role;
+    /**
+     * Joined At
+     */
+    joined_at: string;
+    /**
+     * Clients
+     */
+    clients?: Array<ClientRef>;
+    /**
+     * Must Change Password
+     */
+    must_change_password?: boolean;
+    /**
+     * Temporary Password
+     */
+    temporary_password: string;
 };
 
 /**
@@ -559,6 +675,14 @@ export type MemberOut = {
      * Joined At
      */
     joined_at: string;
+    /**
+     * Clients
+     */
+    clients?: Array<ClientRef>;
+    /**
+     * Must Change Password
+     */
+    must_change_password?: boolean;
 };
 
 /**
@@ -1108,6 +1232,16 @@ export type SubstageOut = {
 };
 
 /**
+ * TemporaryPassword
+ */
+export type TemporaryPassword = {
+    /**
+     * Temporary Password
+     */
+    temporary_password: string;
+};
+
+/**
  * TrackKind
  */
 export type TrackKind = 'video' | 'audio';
@@ -1245,6 +1379,31 @@ export type AuthLogoutResponses = {
 
 export type AuthLogoutResponse = AuthLogoutResponses[keyof AuthLogoutResponses];
 
+export type AuthChangePasswordData = {
+    body: ChangePasswordRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/change-password';
+};
+
+export type AuthChangePasswordErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AuthChangePasswordError = AuthChangePasswordErrors[keyof AuthChangePasswordErrors];
+
+export type AuthChangePasswordResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type AuthChangePasswordResponse = AuthChangePasswordResponses[keyof AuthChangePasswordResponses];
+
 export type AuthMeData = {
     body?: never;
     path?: never;
@@ -1333,6 +1492,61 @@ export type WorkspaceListMembersResponses = {
 };
 
 export type WorkspaceListMembersResponse = WorkspaceListMembersResponses[keyof WorkspaceListMembersResponses];
+
+export type WorkspaceCreateMemberData = {
+    body: MemberCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/workspace/members';
+};
+
+export type WorkspaceCreateMemberErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type WorkspaceCreateMemberError = WorkspaceCreateMemberErrors[keyof WorkspaceCreateMemberErrors];
+
+export type WorkspaceCreateMemberResponses = {
+    /**
+     * Successful Response
+     */
+    201: MemberCreated;
+};
+
+export type WorkspaceCreateMemberResponse = WorkspaceCreateMemberResponses[keyof WorkspaceCreateMemberResponses];
+
+export type WorkspaceResetPasswordData = {
+    body?: never;
+    path: {
+        /**
+         * User Id
+         */
+        user_id: string;
+    };
+    query?: never;
+    url: '/api/v1/workspace/members/{user_id}/reset-password';
+};
+
+export type WorkspaceResetPasswordErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type WorkspaceResetPasswordError = WorkspaceResetPasswordErrors[keyof WorkspaceResetPasswordErrors];
+
+export type WorkspaceResetPasswordResponses = {
+    /**
+     * Successful Response
+     */
+    200: TemporaryPassword;
+};
+
+export type WorkspaceResetPasswordResponse = WorkspaceResetPasswordResponses[keyof WorkspaceResetPasswordResponses];
 
 export type WorkspaceRemoveMemberData = {
     body?: never;
@@ -1589,6 +1803,70 @@ export type ClientsUpdateClientResponses = {
 };
 
 export type ClientsUpdateClientResponse = ClientsUpdateClientResponses[keyof ClientsUpdateClientResponses];
+
+export type ClientsListTeamData = {
+    body?: never;
+    path: {
+        /**
+         * Client Id
+         */
+        client_id: string;
+    };
+    query?: never;
+    url: '/api/v1/clients/{client_id}/members';
+};
+
+export type ClientsListTeamErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ClientsListTeamError = ClientsListTeamErrors[keyof ClientsListTeamErrors];
+
+export type ClientsListTeamResponses = {
+    /**
+     * Response Clients List Team
+     *
+     * Successful Response
+     */
+    200: Array<ClientMemberOut>;
+};
+
+export type ClientsListTeamResponse = ClientsListTeamResponses[keyof ClientsListTeamResponses];
+
+export type ClientsSetTeamData = {
+    body: ClientTeamIn;
+    path: {
+        /**
+         * Client Id
+         */
+        client_id: string;
+    };
+    query?: never;
+    url: '/api/v1/clients/{client_id}/members';
+};
+
+export type ClientsSetTeamErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ClientsSetTeamError = ClientsSetTeamErrors[keyof ClientsSetTeamErrors];
+
+export type ClientsSetTeamResponses = {
+    /**
+     * Response Clients Set Team
+     *
+     * Successful Response
+     */
+    200: Array<ClientMemberOut>;
+};
+
+export type ClientsSetTeamResponse = ClientsSetTeamResponses[keyof ClientsSetTeamResponses];
 
 export type ClientsArchiveClientData = {
     body?: never;

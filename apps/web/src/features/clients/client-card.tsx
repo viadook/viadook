@@ -22,6 +22,7 @@ import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/componen
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { useIsAdmin } from "@/features/auth/use-is-admin";
+import { ClientTeamCard } from "@/features/clients/client-team-card";
 import { clientsApi, clientsKey, useClient } from "@/features/clients/queries";
 import { projectsApi, projectsKey, useProjectsList } from "@/features/projects/queries";
 import { useFormatDate } from "@/lib/use-format-date";
@@ -176,6 +177,12 @@ export function ClientCard({ id }: { id: string }) {
           )}
         </CardContent>
       </Card>
+
+      {isAdmin && !archived && (
+        <div className="mt-4">
+          <ClientTeamCard clientId={id} clientName={data.name} />
+        </div>
+      )}
 
       <NameDescriptionDialog
         open={editing}

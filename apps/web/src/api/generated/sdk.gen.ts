@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AuthAcceptInviteData, AuthAcceptInviteErrors, AuthAcceptInviteResponses, AuthInviteInfoData, AuthInviteInfoErrors, AuthInviteInfoResponses, AuthLoginData, AuthLoginErrors, AuthLoginResponses, AuthLogoutData, AuthLogoutResponses, AuthMeData, AuthMeResponses, ClientsArchiveClientData, ClientsArchiveClientErrors, ClientsArchiveClientResponses, ClientsCreateClientData, ClientsCreateClientErrors, ClientsCreateClientResponses, ClientsGetClientData, ClientsGetClientErrors, ClientsGetClientResponses, ClientsListClientsData, ClientsListClientsErrors, ClientsListClientsResponses, ClientsUnarchiveClientData, ClientsUnarchiveClientErrors, ClientsUnarchiveClientResponses, ClientsUpdateClientData, ClientsUpdateClientErrors, ClientsUpdateClientResponses, HealthHealthData, HealthHealthResponses, InterviewsArchiveInterviewData, InterviewsArchiveInterviewErrors, InterviewsArchiveInterviewResponses, InterviewsCreateInterviewData, InterviewsCreateInterviewErrors, InterviewsCreateInterviewResponses, InterviewsDeviceProfilesData, InterviewsDeviceProfilesResponses, InterviewsGetInterviewData, InterviewsGetInterviewErrors, InterviewsGetInterviewResponses, InterviewsInterviewsSummaryData, InterviewsInterviewsSummaryResponses, InterviewsIssueRespondentLinkData, InterviewsIssueRespondentLinkErrors, InterviewsIssueRespondentLinkResponses, InterviewsListInterviewsData, InterviewsListInterviewsErrors, InterviewsListInterviewsResponses, InterviewsRevokeRespondentLinkData, InterviewsRevokeRespondentLinkErrors, InterviewsRevokeRespondentLinkResponses, InterviewsUnarchiveInterviewData, InterviewsUnarchiveInterviewErrors, InterviewsUnarchiveInterviewResponses, InterviewsUpdateInterviewData, InterviewsUpdateInterviewErrors, InterviewsUpdateInterviewResponses, ProjectsArchiveProjectData, ProjectsArchiveProjectErrors, ProjectsArchiveProjectResponses, ProjectsCreateProjectData, ProjectsCreateProjectErrors, ProjectsCreateProjectResponses, ProjectsGetProjectData, ProjectsGetProjectErrors, ProjectsGetProjectResponses, ProjectsListProjectsData, ProjectsListProjectsErrors, ProjectsListProjectsResponses, ProjectsUnarchiveProjectData, ProjectsUnarchiveProjectErrors, ProjectsUnarchiveProjectResponses, ProjectsUpdateProjectData, ProjectsUpdateProjectErrors, ProjectsUpdateProjectResponses, RespondentCreateSessionData, RespondentCreateSessionErrors, RespondentCreateSessionResponses, RespondentLinkInfoData, RespondentLinkInfoErrors, RespondentLinkInfoResponses, RespondentRoomTokenData, RespondentRoomTokenResponses, RespondentSourceReportData, RespondentSourceReportErrors, RespondentSourceReportResponses, RespondentStateData, RespondentStateErrors, RespondentStateResponses, ResultsGetArchiveData, ResultsGetArchiveErrors, ResultsGetArchiveResponses, ResultsGetFileData, ResultsGetFileErrors, ResultsGetFileResponses, ResultsGetManifestData, ResultsGetManifestErrors, ResultsGetManifestResponses, ResultsGetMarksCsvData, ResultsGetMarksCsvErrors, ResultsGetMarksCsvResponses, ResultsGetResultsData, ResultsGetResultsErrors, ResultsGetResultsResponses, RoomCreateMarkData, RoomCreateMarkErrors, RoomCreateMarkResponses, RoomEndMarkData, RoomEndMarkErrors, RoomEndMarkResponses, RoomFinishData, RoomFinishErrors, RoomFinishResponses, RoomListMarksData, RoomListMarksErrors, RoomListMarksResponses, RoomOpenRoomData, RoomOpenRoomErrors, RoomOpenRoomResponses, RoomPatchMarkData, RoomPatchMarkErrors, RoomPatchMarkResponses, RoomRoomTokenData, RoomRoomTokenErrors, RoomRoomTokenResponses, RoomStartData, RoomStartErrors, RoomStartResponses, RoomStateData, RoomStateErrors, RoomStateResponses, WebhooksLivekitWebhookData, WebhooksLivekitWebhookResponses, WorkspaceChangeRoleData, WorkspaceChangeRoleErrors, WorkspaceChangeRoleResponses, WorkspaceCreateInviteData, WorkspaceCreateInviteErrors, WorkspaceCreateInviteResponses, WorkspaceListInvitesData, WorkspaceListInvitesResponses, WorkspaceListMembersData, WorkspaceListMembersResponses, WorkspaceRemoveMemberData, WorkspaceRemoveMemberErrors, WorkspaceRemoveMemberResponses, WorkspaceRevokeInviteData, WorkspaceRevokeInviteErrors, WorkspaceRevokeInviteResponses } from './types.gen';
+import type { AuthAcceptInviteData, AuthAcceptInviteErrors, AuthAcceptInviteResponses, AuthChangePasswordData, AuthChangePasswordErrors, AuthChangePasswordResponses, AuthInviteInfoData, AuthInviteInfoErrors, AuthInviteInfoResponses, AuthLoginData, AuthLoginErrors, AuthLoginResponses, AuthLogoutData, AuthLogoutResponses, AuthMeData, AuthMeResponses, ClientsArchiveClientData, ClientsArchiveClientErrors, ClientsArchiveClientResponses, ClientsCreateClientData, ClientsCreateClientErrors, ClientsCreateClientResponses, ClientsGetClientData, ClientsGetClientErrors, ClientsGetClientResponses, ClientsListClientsData, ClientsListClientsErrors, ClientsListClientsResponses, ClientsListTeamData, ClientsListTeamErrors, ClientsListTeamResponses, ClientsSetTeamData, ClientsSetTeamErrors, ClientsSetTeamResponses, ClientsUnarchiveClientData, ClientsUnarchiveClientErrors, ClientsUnarchiveClientResponses, ClientsUpdateClientData, ClientsUpdateClientErrors, ClientsUpdateClientResponses, HealthHealthData, HealthHealthResponses, InterviewsArchiveInterviewData, InterviewsArchiveInterviewErrors, InterviewsArchiveInterviewResponses, InterviewsCreateInterviewData, InterviewsCreateInterviewErrors, InterviewsCreateInterviewResponses, InterviewsDeviceProfilesData, InterviewsDeviceProfilesResponses, InterviewsGetInterviewData, InterviewsGetInterviewErrors, InterviewsGetInterviewResponses, InterviewsInterviewsSummaryData, InterviewsInterviewsSummaryResponses, InterviewsIssueRespondentLinkData, InterviewsIssueRespondentLinkErrors, InterviewsIssueRespondentLinkResponses, InterviewsListInterviewsData, InterviewsListInterviewsErrors, InterviewsListInterviewsResponses, InterviewsRevokeRespondentLinkData, InterviewsRevokeRespondentLinkErrors, InterviewsRevokeRespondentLinkResponses, InterviewsUnarchiveInterviewData, InterviewsUnarchiveInterviewErrors, InterviewsUnarchiveInterviewResponses, InterviewsUpdateInterviewData, InterviewsUpdateInterviewErrors, InterviewsUpdateInterviewResponses, ProjectsArchiveProjectData, ProjectsArchiveProjectErrors, ProjectsArchiveProjectResponses, ProjectsCreateProjectData, ProjectsCreateProjectErrors, ProjectsCreateProjectResponses, ProjectsGetProjectData, ProjectsGetProjectErrors, ProjectsGetProjectResponses, ProjectsListProjectsData, ProjectsListProjectsErrors, ProjectsListProjectsResponses, ProjectsUnarchiveProjectData, ProjectsUnarchiveProjectErrors, ProjectsUnarchiveProjectResponses, ProjectsUpdateProjectData, ProjectsUpdateProjectErrors, ProjectsUpdateProjectResponses, RespondentCreateSessionData, RespondentCreateSessionErrors, RespondentCreateSessionResponses, RespondentLinkInfoData, RespondentLinkInfoErrors, RespondentLinkInfoResponses, RespondentRoomTokenData, RespondentRoomTokenResponses, RespondentSourceReportData, RespondentSourceReportErrors, RespondentSourceReportResponses, RespondentStateData, RespondentStateErrors, RespondentStateResponses, ResultsGetArchiveData, ResultsGetArchiveErrors, ResultsGetArchiveResponses, ResultsGetFileData, ResultsGetFileErrors, ResultsGetFileResponses, ResultsGetManifestData, ResultsGetManifestErrors, ResultsGetManifestResponses, ResultsGetMarksCsvData, ResultsGetMarksCsvErrors, ResultsGetMarksCsvResponses, ResultsGetResultsData, ResultsGetResultsErrors, ResultsGetResultsResponses, RoomCreateMarkData, RoomCreateMarkErrors, RoomCreateMarkResponses, RoomEndMarkData, RoomEndMarkErrors, RoomEndMarkResponses, RoomFinishData, RoomFinishErrors, RoomFinishResponses, RoomListMarksData, RoomListMarksErrors, RoomListMarksResponses, RoomOpenRoomData, RoomOpenRoomErrors, RoomOpenRoomResponses, RoomPatchMarkData, RoomPatchMarkErrors, RoomPatchMarkResponses, RoomRoomTokenData, RoomRoomTokenErrors, RoomRoomTokenResponses, RoomStartData, RoomStartErrors, RoomStartResponses, RoomStateData, RoomStateErrors, RoomStateResponses, WebhooksLivekitWebhookData, WebhooksLivekitWebhookResponses, WorkspaceChangeRoleData, WorkspaceChangeRoleErrors, WorkspaceChangeRoleResponses, WorkspaceCreateInviteData, WorkspaceCreateInviteErrors, WorkspaceCreateInviteResponses, WorkspaceCreateMemberData, WorkspaceCreateMemberErrors, WorkspaceCreateMemberResponses, WorkspaceListInvitesData, WorkspaceListInvitesResponses, WorkspaceListMembersData, WorkspaceListMembersResponses, WorkspaceRemoveMemberData, WorkspaceRemoveMemberErrors, WorkspaceRemoveMemberResponses, WorkspaceResetPasswordData, WorkspaceResetPasswordErrors, WorkspaceResetPasswordResponses, WorkspaceRevokeInviteData, WorkspaceRevokeInviteErrors, WorkspaceRevokeInviteResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -36,6 +36,18 @@ export const authLogin = <ThrowOnError extends boolean = false>(options: Options
 export const authLogout = <ThrowOnError extends boolean = false>(options?: Options<AuthLogoutData, ThrowOnError>): RequestResult<AuthLogoutResponses, unknown, ThrowOnError> => (options?.client ?? client).post<AuthLogoutResponses, unknown, ThrowOnError>({ url: '/api/v1/auth/logout', ...options });
 
 /**
+ * Change Password
+ */
+export const authChangePassword = <ThrowOnError extends boolean = false>(options: Options<AuthChangePasswordData, ThrowOnError>): RequestResult<AuthChangePasswordResponses, AuthChangePasswordErrors, ThrowOnError> => (options.client ?? client).post<AuthChangePasswordResponses, AuthChangePasswordErrors, ThrowOnError>({
+    url: '/api/v1/auth/change-password',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * Me
  */
 export const authMe = <ThrowOnError extends boolean = false>(options?: Options<AuthMeData, ThrowOnError>): RequestResult<AuthMeResponses, unknown, ThrowOnError> => (options?.client ?? client).get<AuthMeResponses, unknown, ThrowOnError>({ url: '/api/v1/auth/me', ...options });
@@ -61,6 +73,23 @@ export const authAcceptInvite = <ThrowOnError extends boolean = false>(options: 
  * List Members
  */
 export const workspaceListMembers = <ThrowOnError extends boolean = false>(options?: Options<WorkspaceListMembersData, ThrowOnError>): RequestResult<WorkspaceListMembersResponses, unknown, ThrowOnError> => (options?.client ?? client).get<WorkspaceListMembersResponses, unknown, ThrowOnError>({ url: '/api/v1/workspace/members', ...options });
+
+/**
+ * Create Member
+ */
+export const workspaceCreateMember = <ThrowOnError extends boolean = false>(options: Options<WorkspaceCreateMemberData, ThrowOnError>): RequestResult<WorkspaceCreateMemberResponses, WorkspaceCreateMemberErrors, ThrowOnError> => (options.client ?? client).post<WorkspaceCreateMemberResponses, WorkspaceCreateMemberErrors, ThrowOnError>({
+    url: '/api/v1/workspace/members',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Reset Password
+ */
+export const workspaceResetPassword = <ThrowOnError extends boolean = false>(options: Options<WorkspaceResetPasswordData, ThrowOnError>): RequestResult<WorkspaceResetPasswordResponses, WorkspaceResetPasswordErrors, ThrowOnError> => (options.client ?? client).post<WorkspaceResetPasswordResponses, WorkspaceResetPasswordErrors, ThrowOnError>({ url: '/api/v1/workspace/members/{user_id}/reset-password', ...options });
 
 /**
  * Remove Member
@@ -128,6 +157,23 @@ export const clientsGetClient = <ThrowOnError extends boolean = false>(options: 
  */
 export const clientsUpdateClient = <ThrowOnError extends boolean = false>(options: Options<ClientsUpdateClientData, ThrowOnError>): RequestResult<ClientsUpdateClientResponses, ClientsUpdateClientErrors, ThrowOnError> => (options.client ?? client).patch<ClientsUpdateClientResponses, ClientsUpdateClientErrors, ThrowOnError>({
     url: '/api/v1/clients/{client_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List Team
+ */
+export const clientsListTeam = <ThrowOnError extends boolean = false>(options: Options<ClientsListTeamData, ThrowOnError>): RequestResult<ClientsListTeamResponses, ClientsListTeamErrors, ThrowOnError> => (options.client ?? client).get<ClientsListTeamResponses, ClientsListTeamErrors, ThrowOnError>({ url: '/api/v1/clients/{client_id}/members', ...options });
+
+/**
+ * Set Team
+ */
+export const clientsSetTeam = <ThrowOnError extends boolean = false>(options: Options<ClientsSetTeamData, ThrowOnError>): RequestResult<ClientsSetTeamResponses, ClientsSetTeamErrors, ThrowOnError> => (options.client ?? client).put<ClientsSetTeamResponses, ClientsSetTeamErrors, ThrowOnError>({
+    url: '/api/v1/clients/{client_id}/members',
     ...options,
     headers: {
         'Content-Type': 'application/json',

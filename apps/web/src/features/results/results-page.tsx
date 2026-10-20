@@ -1,59 +1,55 @@
 "use client";
 
-import { ChevronDown, Download, FileJson, FileSpreadsheet } from "lucide-react";
+import { ArrowLeft, ChevronDown, Download, FileJson, FileSpreadsheet } from "lucide-react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import type { InterviewDetail, ResultFileOut, ResultsOut } from "@/api/generated/types.gen";
 import { EmptyState } from "@/components/empty-state";
-import { PageHeader } from "@/components/page-header";
 import { ErrorAlert, ListSkeleton } from "@/components/query-states";
 import { Timecode } from "@/components/timecode";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useInterview } from "@/features/interviews/queries";
 import { StatusBadge } from "@/features/interviews/status-badge";
 import { useFormatDateTime } from "@/lib/use-format-date";
-import { FilesTable } from "./files-table";
-import { buildMarks, buildPauses, stageTitles } from "./marks";
+import { FilesList } from "./files-table";
+import { buildMarks, buildPauses, stageDepths, stageTitles } from "./marks";
+import { AgendaList } from "./marks-timeline";
 import { resultUrls, useInterviewMarks, useResults } from "./queries";
 import { SyncPlayer } from "./sync-player";
 import { buildTracks, formatBytes, formatClock, timelineDuration, trackKey } from "./timeline";
 
-function StatTile({
+function Stat({
   label,
   value,
   hint,
-  hintLabel,
   testId,
 }: {
   label: string;
   value: string;
   hint?: string;
-  hintLabel?: string;
   testId?: string;
 }) {
   return (
-    <div className="flex flex-col gap-1 rounded-lg border bg-card px-4 py-3" data-testid={testId}>
-      <p className="text-sm text-muted-foreground">{label}</p>
-      <p className="flex items-baseline gap-1.5">
-        <Timecode className="text-2xl leading-tight font-semibold">{value}</Timecode>
-        {hint ? (
-          <span className="text-sm text-muted-foreground" title={hintLabel}>
-            {hint}
-          </span>
-        ) : null}
-      </p>
+    <div className="flex items-baseline gap-1.5" data-testid={testId}>
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="flex items-baseline gap-1">
+        <Timecode className="text-sm font-semibold">{value}</Timecode>
+        {hint ? <span className="text-xs text-muted-foreground">{hint}</span> : null}
+      </dd>
     </div>
   );
 }
 
+/** Узкая шапка: куда вернуться, что за интервью, главные цифры и скачивание — всё в одну-две строки. */
 function Header({ interview, results }: { interview: InterviewDetail; results: ResultsOut }) {
   const t = useTranslations("results");
   const formatDateTime = useFormatDateTime();
@@ -62,82 +58,82 @@ function Header({ interview, results }: { interview: InterviewDetail; results: R
     results.started_at && results.ended_at
       ? new Date(results.ended_at).getTime() - new Date(results.started_at).getTime()
       : null;
-  const description = [
-    results.started_at ? t("header.startedAt", { date: formatDateTime(results.started_at) }) : null,
+  const context = [
+    interview.client.name,
+    interview.project.name,
+    interview.title,
+    results.started_at ? formatDateTime(results.started_at) : null,
     interview.lead ? t("header.lead", { name: interview.lead.display_name }) : null,
   ]
     .filter(Boolean)
     .join(" · ");
 
   return (
-    <>
-      <PageHeader
-        title={t("title")}
-        breadcrumbs={[
-          { label: t("crumbs.clients"), href: "/clients" },
-          { label: interview.client.name, href: `/clients/${interview.client.id}` },
-          { label: interview.project.name, href: `/projects/${interview.project.id}` },
-          { label: interview.title, href: `/interviews/${id}` },
-        ]}
-        badge={<StatusBadge status={results.status} />}
-        description={description || undefined}
-        actions={
-          <>
-            <Button asChild>
-              <a href={resultUrls.archive(id)} download>
-                <Download aria-hidden="true" />
-                {t("downloads.zip")}
-              </a>
-            </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline">
-                  {t("downloads.menu")}
-                  <ChevronDown aria-hidden="true" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem asChild>
-                  <a href={resultUrls.manifest(id)} download="manifest.json">
-                    <FileJson aria-hidden="true" />
-                    {t("downloads.manifest")}
-                  </a>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <a href={resultUrls.marksCsv(id)} download="marks.csv">
-                    <FileSpreadsheet aria-hidden="true" />
-                    {t("downloads.marks")}
-                  </a>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </>
-        }
-      />
-      <section
-        aria-label={t("summary.title")}
-        className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
-      >
-        <StatTile
+    <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b bg-card px-4 py-2">
+      <Button asChild variant="ghost" size="sm" className="-ml-2">
+        <Link href={`/interviews/${id}`}>
+          <ArrowLeft aria-hidden="true" />
+          {t("back")}
+        </Link>
+      </Button>
+      <div className="min-w-0 flex-1 basis-64">
+        <div className="flex items-center gap-2">
+          <h1 className="text-base font-semibold">{t("title")}</h1>
+          <StatusBadge status={results.status} />
+        </div>
+        <p className="truncate text-xs text-muted-foreground" title={context}>
+          {context}
+        </p>
+      </div>
+      <dl aria-label={t("summary.title")} className="hidden flex-wrap items-baseline gap-x-4 gap-y-1 md:flex">
+        <Stat
           testId="files-summary"
           label={t("summary.files")}
           value={String(results.track_file_count)}
           hint={`+${Math.max(results.total_download_count - results.track_file_count, 0)}`}
-          hintLabel={t("summary.filesExtra")}
         />
-        <StatTile label={t("summary.size")} value={formatBytes(results.total_size_bytes)} />
-        <StatTile label={t("summary.duration")} value={durationMs !== null ? formatClock(durationMs) : "—"} />
-        <StatTile label={t("summary.marks")} value={String(results.marks_count)} />
-        <StatTile label={t("summary.pauses")} value={String(results.pauses.length)} />
-      </section>
-    </>
+        <Stat label={t("summary.size")} value={formatBytes(results.total_size_bytes)} />
+        <Stat label={t("summary.duration")} value={durationMs !== null ? formatClock(durationMs) : "—"} />
+        <Stat label={t("summary.marks")} value={String(results.marks_count)} />
+        <Stat label={t("summary.pauses")} value={String(results.pauses.length)} />
+      </dl>
+      <div className="flex items-center gap-2">
+        <Button asChild size="sm">
+          <a href={resultUrls.archive(id)} download>
+            <Download aria-hidden="true" />
+            {t("downloads.zip")}
+          </a>
+        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="sm">
+              {t("downloads.menu")}
+              <ChevronDown aria-hidden="true" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem asChild>
+              <a href={resultUrls.manifest(id)} download="manifest.json">
+                <FileJson aria-hidden="true" />
+                {t("downloads.manifest")}
+              </a>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <a href={resultUrls.marksCsv(id)} download="marks.csv">
+                <FileSpreadsheet aria-hidden="true" />
+                {t("downloads.marks")}
+              </a>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    </header>
   );
 }
 
 function ResultsBody({ interview, results }: { interview: InterviewDetail; results: ResultsOut }) {
   const t = useTranslations("results");
   const marksQuery = useInterviewMarks(interview.id);
-  const playerRef = useRef<HTMLDivElement>(null);
   const originIso = results.started_at;
 
   const tracks = useMemo(
@@ -145,7 +141,15 @@ function ResultsBody({ interview, results }: { interview: InterviewDetail; resul
     [results.files, originIso],
   );
   const timelineMarks = useMemo(
-    () => (originIso ? buildMarks(marksQuery.data ?? [], originIso, stageTitles(interview.stages)) : []),
+    () =>
+      originIso
+        ? buildMarks(
+            marksQuery.data ?? [],
+            originIso,
+            stageTitles(interview.stages),
+            stageDepths(interview.stages),
+          )
+        : [],
     [marksQuery.data, originIso, interview.stages],
   );
   const totalMs = useMemo(
@@ -166,61 +170,75 @@ function ResultsBody({ interview, results }: { interview: InterviewDetail; resul
   const videoTracks = tracks.filter((track) => track.kind === "video");
   const audioTracks = tracks.filter((track) => track.kind === "audio");
   const [mainChoice, setMainChoice] = useState<string | null>(null);
-  const [audioChoice, setAudioChoice] = useState<string | null>(null);
+  // По умолчанию слышно все голоса сразу; каждый можно выключить
+  const [audioChoice, setAudioChoice] = useState<string[] | null>(null);
   const mainKey =
     mainChoice ?? videoTracks.find((track) => track.source === "camera")?.key ?? videoTracks[0]?.key ?? null;
-  const audioKey = audioChoice ?? audioTracks[0]?.key ?? null;
+  const audioKeys = audioChoice ?? audioTracks.map((track) => track.key);
+
+  function toggleAudio(key: string) {
+    setAudioChoice(audioKeys.includes(key) ? audioKeys.filter((k) => k !== key) : [...audioKeys, key]);
+  }
 
   function watch(file: ResultFileOut) {
     const key = trackKey(file);
-    if (file.kind === "audio") setAudioChoice(key);
-    else setMainChoice(key);
-    playerRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+    if (file.kind === "audio") {
+      if (!audioKeys.includes(key)) setAudioChoice([...audioKeys, key]);
+    } else {
+      setMainChoice(key);
+    }
   }
 
   const notFinished = results.status !== "finished";
+  const hasFiles = results.files.length > 0;
 
   return (
-    <>
+    <div className="flex min-h-0 flex-1 flex-col">
       {notFinished && (
-        <Alert>
+        <Alert className="rounded-none border-x-0">
           <AlertDescription>{t("notFinished")}</AlertDescription>
         </Alert>
       )}
-      {results.files.length === 0 || results.track_file_count === 0 ? (
-        <EmptyState text={originIso ? t("empty") : t("notStarted")} />
+      {!hasFiles || results.track_file_count === 0 ? (
+        <div className="p-4">
+          <EmptyState text={originIso ? t("empty") : t("notStarted")} />
+        </div>
       ) : null}
-      {results.files.length > 0 && (
-        <>
-          <Card ref={playerRef} data-testid="sync-player" className="scroll-mt-4">
-            <CardHeader>
-              <CardTitle role="heading" aria-level={2}>
-                {t("player.title")}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <SyncPlayer
-                interviewId={interview.id}
-                tracks={tracks}
-                totalMs={totalMs}
-                pauses={timelinePauses}
-                marks={timelineMarks}
-                mainKey={mainKey}
-                onMainChange={setMainChoice}
-                audioKey={audioKey}
-                onAudioChange={setAudioChoice}
-              />
-            </CardContent>
-          </Card>
-          <FilesTable
+      {hasFiles && (
+        <div data-testid="sync-player" className="flex min-h-0 flex-1 flex-col">
+          <SyncPlayer
             interviewId={interview.id}
-            files={results.files}
-            startedAt={results.started_at}
-            onWatch={watch}
+            tracks={tracks}
+            totalMs={totalMs}
+            pauses={timelinePauses}
+            marks={timelineMarks}
+            mainKey={mainKey}
+            onMainChange={setMainChoice}
+            audioKeys={audioKeys}
+            onAudioToggle={toggleAudio}
+            side={({ timeMs, seek }) => (
+              <Tabs defaultValue="agenda" className="h-full min-h-0 gap-0">
+                <TabsList className="mx-3 mt-2 mb-1 w-auto self-stretch">
+                  <TabsTrigger value="agenda">{t("side.agenda")}</TabsTrigger>
+                  <TabsTrigger value="files">{t("side.files", { count: results.files.length })}</TabsTrigger>
+                </TabsList>
+                <TabsContent value="agenda" className="min-h-0 flex-1 overflow-y-auto">
+                  <AgendaList marks={timelineMarks} pauses={timelinePauses} timeMs={timeMs} onSeek={seek} />
+                </TabsContent>
+                <TabsContent value="files" className="min-h-0 flex-1 overflow-y-auto">
+                  <FilesList
+                    interviewId={interview.id}
+                    files={results.files}
+                    startedAt={results.started_at}
+                    onWatch={watch}
+                  />
+                </TabsContent>
+              </Tabs>
+            )}
           />
-        </>
+        </div>
       )}
-    </>
+    </div>
   );
 }
 
@@ -228,12 +246,30 @@ export function ResultsPage({ id }: { id: string }) {
   const interview = useInterview(id);
   const results = useResults(id);
 
-  if (interview.isPending || results.isPending) return <ListSkeleton rows={6} />;
-  if (interview.isError) return <ErrorAlert error={interview.error} onRetry={() => interview.refetch()} />;
-  if (results.isError) return <ErrorAlert error={results.error} onRetry={() => results.refetch()} />;
+  if (interview.isPending || results.isPending) {
+    return (
+      <div className="p-4">
+        <ListSkeleton rows={6} />
+      </div>
+    );
+  }
+  if (interview.isError) {
+    return (
+      <div className="p-4">
+        <ErrorAlert error={interview.error} onRetry={() => interview.refetch()} />
+      </div>
+    );
+  }
+  if (results.isError) {
+    return (
+      <div className="p-4">
+        <ErrorAlert error={results.error} onRetry={() => results.refetch()} />
+      </div>
+    );
+  }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-h-screen flex-col lg:h-screen">
       <Header interview={interview.data} results={results.data} />
       <ResultsBody interview={interview.data} results={results.data} />
     </div>
