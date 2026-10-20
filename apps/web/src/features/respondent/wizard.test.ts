@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { SourceOut } from "@/api/generated/types.gen";
 import {
+  activeStepIndex,
   isUnsupportedBrowser,
   pickDevice,
   selectRespondentView,
@@ -89,5 +90,22 @@ describe("sourcesToRestore", () => {
   it("возвращает только не live источники", () => {
     const sources = [live("camera"), lost("screen"), absent("microphone")];
     expect(sourcesToRestore(sources).map((s) => s.source)).toEqual(["screen", "microphone"]);
+  });
+});
+
+describe("activeStepIndex", () => {
+  it("текущий шаг — первый источник, который сервер ещё не видит", () => {
+    expect(activeStepIndex(["absent", "absent", "absent"])).toBe(0);
+    expect(activeStepIndex(["live", "absent", "absent"])).toBe(1);
+    expect(activeStepIndex(["live", "live", "lost"])).toBe(2);
+  });
+
+  it("если сервер видит всё — активного шага нет", () => {
+    expect(activeStepIndex(["live", "live", "live"])).toBe(-1);
+    expect(activeStepIndex([])).toBe(-1);
+  });
+
+  it("пропущенный раньше источник остаётся активным, даже если следующий уже включён", () => {
+    expect(activeStepIndex(["absent", "live", "absent"])).toBe(0);
   });
 });
