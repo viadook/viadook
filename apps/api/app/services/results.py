@@ -35,6 +35,10 @@ class ResultsData:
     marks: list[Mark]
     stages: dict[uuid.UUID, InterviewStage]
 
+    def number(self, seg: RecordingSegment) -> int:
+        """Порядковый номер сегмента для пользователя без «дыр» от неудавшихся стартов (в БД segment_no не меняется)."""
+        return _display_numbers(self.segments).get(seg.id, seg.segment_no)
+
 
 async def load(db: AsyncSession, principal: Principal, interview_id: uuid.UUID) -> ResultsData:
     interview = await db.scalar(
@@ -75,9 +79,25 @@ async def load(db: AsyncSession, principal: Principal, interview_id: uuid.UUID) 
     )
 
 
-def file_name(seg: RecordingSegment) -> str:
+def _is_hidden(seg: RecordingSegment) -> bool:
+    return seg.status == SegmentStatus.FAILED and not seg.size_bytes  # неудавшийся старт без данных
+
+
+def _display_numbers(segments: list[RecordingSegment]) -> dict[uuid.UUID, int]:
+    counters: dict[tuple[str, str, str], int] = {}
+    numbers: dict[uuid.UUID, int] = {}
+    for seg in sorted(segments, key=lambda s: (s.role, s.device_key, s.source.value, s.segment_no)):
+        if _is_hidden(seg):
+            continue
+        key = (seg.role, seg.device_key, seg.source.value)
+        counters[key] = counters.get(key, 0) + 1
+        numbers[seg.id] = counters[key]
+    return numbers
+
+
+def file_name(seg: RecordingSegment, number: int | None = None) -> str:
     ext = PurePosixPath(seg.storage_key).suffix if seg.storage_key else ""
-    return f"{seg.role}-{seg.device_key}-{seg.source.value}-{seg.segment_no}{ext}"
+    return f"{seg.role}-{seg.device_key}-{seg.source.value}-{number or seg.segment_no}{ext}"
 
 
 def pauses(data: ResultsData) -> list[PauseInterval]:
@@ -108,8 +128,8 @@ def build_results(data: ResultsData) -> ResultsOut:
             device=s.device_key,
             source=s.source,
             kind=s.kind,
-            segment_no=s.segment_no,
-            file_name=file_name(s),
+            segment_no=data.number(s),
+            file_name=file_name(s, data.number(s)),
             mime_type=s.mime_type,
             status=s.status,
             started_at=s.started_at,
@@ -119,7 +139,7 @@ def build_results(data: ResultsData) -> ResultsOut:
             available=_has_file(s),
         )
         for s in data.segments
-        if not (s.status == SegmentStatus.FAILED and not s.size_bytes)  # неудавшийся старт без данных не показываем
+        if not _is_hidden(s)  # неудавшийся старт без данных не показываем
     ]
     available = [f for f in files if f.available]
     return ResultsOut(
@@ -166,9 +186,9 @@ def build_manifest(data: ResultsData) -> dict[str, Any]:
                 "device": s.device_key,
                 "source": s.source.value,
                 "kind": s.kind.value,
-                "segment_no": s.segment_no,
+                "segment_no": data.number(s),
                 "origin": s.origin,
-                "file": file_name(s),
+                "file": file_name(s, data.number(s)),
                 "mime_type": s.mime_type,
                 "start_ms": to_ms(s.started_at) if s.started_at else None,
                 "end_ms": to_ms(s.ended_at) if s.ended_at else None,
@@ -272,7 +292,7 @@ def build_archive(data: ResultsData, storage: StorageBackend) -> Path:
         for seg in data.segments:
             path = storage.local_path(seg.storage_key) if seg.storage_key and _has_file(seg) else None
             if path is not None:
-                archive.write(path, arcname=file_name(seg))
+                archive.write(path, arcname=file_name(seg, data.number(seg)))
         archive.writestr("manifest.json", manifest_json(data))
         archive.writestr("marks.csv", marks_csv(data))
     return Path(tmp.name)

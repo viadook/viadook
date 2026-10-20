@@ -41,7 +41,10 @@ async def get_file(
     if seg is None or not seg.storage_key or await storage.stat(seg.storage_key) is None:
         raise NotFoundError("File not found", code="file_not_found")
     return storage.serve(
-        seg.storage_key, filename=results.file_name(seg), media_type=seg.mime_type, inline=not download
+        seg.storage_key,
+        filename=results.file_name(seg, data.number(seg)),
+        media_type=seg.mime_type,
+        inline=not download,
     )
 
 
