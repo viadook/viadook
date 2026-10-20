@@ -72,9 +72,9 @@ export function InviteForm({ token }: { token: string }) {
 
   if (invite.isError) {
     return (
-      <Card className="w-full max-w-sm">
+      <Card className="w-full max-w-sm border-0 bg-transparent py-0 shadow-none">
         <CardHeader>
-          <CardTitle className="text-xl">{t("title")}</CardTitle>
+          <CardTitle className="text-2xl tracking-tight">{t("title")}</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <Alert variant="destructive" role="alert">
@@ -89,9 +89,9 @@ export function InviteForm({ token }: { token: string }) {
   }
 
   return (
-    <Card className="w-full max-w-sm">
+    <Card className="w-full max-w-sm border-0 bg-transparent py-0 shadow-none">
       <CardHeader>
-        <CardTitle className="text-xl">{t("title")}</CardTitle>
+        <CardTitle className="text-2xl tracking-tight">{t("title")}</CardTitle>
         <CardDescription>{t("description", { workspace: invite.data.workspace_name })}</CardDescription>
       </CardHeader>
       <CardContent>

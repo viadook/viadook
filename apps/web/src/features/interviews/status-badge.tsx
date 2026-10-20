@@ -2,29 +2,36 @@
 
 import { useTranslations } from "next-intl";
 import type { InterviewStatus } from "@/api/generated/types.gen";
-import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
-/** Цвет точки по токенам `--status-*` (DESIGN.md); «запланировано» — только контур. */
-const DOT: Record<InterviewStatus, string | null> = {
-  planned: null,
-  waiting: "bg-status-waiting",
-  running: "bg-status-live",
-  paused: "bg-status-paused",
-  finished: "bg-status-finished",
+/** Плашка статуса: мягкий фон и точка по токенам `--status-*` (DESIGN.md). */
+const STYLE: Record<InterviewStatus, { pill: string; dot: string }> = {
+  planned: {
+    pill: "bg-status-planned-soft text-muted-foreground border-border",
+    dot: "border border-status-planned",
+  },
+  waiting: { pill: "bg-status-waiting-soft text-foreground border-transparent", dot: "bg-status-waiting" },
+  running: { pill: "bg-status-live-soft text-foreground border-transparent", dot: "bg-status-live" },
+  paused: { pill: "bg-status-paused-soft text-foreground border-transparent", dot: "bg-status-paused" },
+  finished: {
+    pill: "bg-status-finished-soft text-muted-foreground border-transparent",
+    dot: "bg-status-finished",
+  },
 };
 
-export function StatusBadge({ status }: { status: InterviewStatus }) {
+export function StatusBadge({ status, className }: { status: InterviewStatus; className?: string }) {
   const t = useTranslations("interviews.status");
-  const dot = DOT[status];
+  const style = STYLE[status];
   return (
-    <Badge variant="outline" className="gap-1.5">
-      {dot ? (
-        <span aria-hidden="true" className={cn("size-2 rounded-full", dot)} />
-      ) : (
-        <span aria-hidden="true" className="size-2 rounded-full border border-muted-foreground" />
+    <span
+      className={cn(
+        "inline-flex w-fit items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap",
+        style.pill,
+        className,
       )}
+    >
+      <span aria-hidden="true" className={cn("size-2 rounded-full", style.dot)} />
       {t(status)}
-    </Badge>
+    </span>
   );
 }
