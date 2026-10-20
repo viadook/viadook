@@ -1,5 +1,5 @@
 ﻿# Единая точка входа для Windows. Использование: powershell -ExecutionPolicy Bypass -File infra\dev.ps1 <команда>
-# Команды: setup | up | down | dev | migrate | seed | test | e2e | lint | api-client | logs
+# Команды: setup | up | down | dev | migrate | seed | reset-db | demo-data | test | e2e | lint | api-client | logs
 param([Parameter(Position = 0)][string]$Cmd = "help")
 # Ошибки нативных команд ловим по коду выхода (Invoke-In), а не по stderr: pnpm/uv пишут прогресс в stderr
 $ErrorActionPreference = "Continue"
@@ -31,6 +31,11 @@ switch ($Cmd) {
   }
   "migrate" { Invoke-In "apps\api" { uv run alembic upgrade head } }
   "seed" { Invoke-In "apps\api" { uv run python -m app.seed } }
+  "reset-db" {
+    docker compose -f $compose exec -T postgres psql -U ux -d postgres -c "DROP DATABASE IF EXISTS ux WITH (FORCE)" -c "CREATE DATABASE ux"
+    Invoke-In "apps\api" { uv run alembic upgrade head; uv run python -m app.seed }
+  }
+  "demo-data" { Invoke-In "apps\api" { uv run python scripts/livekit_flow.py } }
   "test" { Invoke-In "apps\api" { uv run pytest -q }; Invoke-In "apps\web" { pnpm test } }
   "e2e" { & $PSCommandPath up; Invoke-In "apps\web" { pnpm e2e } }
   "lint" {
@@ -39,5 +44,5 @@ switch ($Cmd) {
   }
   "api-client" { Invoke-In "apps\api" { uv run python -m app.export_openapi }; Invoke-In "apps\web" { pnpm api-client } }
   "logs" { docker compose -f $compose logs -f --tail 50 }
-  default { Write-Host "Команды: setup | up | down | dev | migrate | seed | test | e2e | lint | api-client | logs" }
+  default { Write-Host "Команды: setup | up | down | dev | migrate | seed | reset-db | demo-data | test | e2e | lint | api-client | logs" }
 }

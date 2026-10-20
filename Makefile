@@ -1,5 +1,5 @@
 # Единая точка входа (macOS / Linux). На Windows — infra\dev.ps1 с теми же командами.
-.PHONY: setup dev up down migrate seed test e2e lint format api-client logs
+.PHONY: setup dev up down migrate seed reset-db demo-data test e2e lint format api-client logs
 
 # Локальные адреса никогда не ходят через прокси
 export NO_PROXY := localhost,127.0.0.1,::1
@@ -28,6 +28,13 @@ migrate:
 
 seed:
 	cd apps/api && uv run python -m app.seed
+
+reset-db: ## пересоздать базу разработки и демо-данные (стирает данные!)
+	docker compose -f infra/docker-compose.yml exec -T postgres psql -U ux -d postgres -c 'DROP DATABASE IF EXISTS ux WITH (FORCE)' -c 'CREATE DATABASE ux'
+	cd apps/api && uv run alembic upgrade head && uv run python -m app.seed
+
+demo-data: ## записать настоящее демо-интервью с синтетическими дорожками (нужен запущенный make dev)
+	cd apps/api && uv run python scripts/livekit_flow.py
 
 test:
 	cd apps/api && uv run pytest -q
