@@ -19,7 +19,7 @@ services:
       timeout: 3s
       retries: 20
 
-  # Valkey (BSD-3) вместо Redis: лицензия, см. ADR 0003
+  # Valkey — Redis-совместимое хранилище для LiveKit
   valkey:
     image: valkey/valkey:9.0.6-alpine
     healthcheck:

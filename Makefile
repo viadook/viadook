@@ -1,5 +1,5 @@
 # Единая точка входа (macOS / Linux). На Windows — infra\dev.ps1 с теми же командами.
-.PHONY: setup dev up down migrate seed reset-db demo-data test e2e lint format api-client logs
+.PHONY: setup dev up down migrate seed reset-db demo-data test e2e lint format api-client logs prod-up prod-down prod-logs
 
 # Локальные адреса никогда не ходят через прокси
 export NO_PROXY := localhost,127.0.0.1,::1
@@ -57,3 +57,13 @@ api-client: ## выгрузить OpenAPI из API и перегенериров
 
 logs:
 	docker compose -f infra/docker-compose.yml logs -f --tail 50
+
+# --- сервер (docker-compose.prod.yml, подробности в docs/DEPLOY.md) ---
+prod-up: ## собрать и запустить всё на сервере (нужен .env из .env.prod.example)
+	docker compose -f docker-compose.prod.yml --env-file .env up -d --build
+
+prod-down:
+	docker compose -f docker-compose.prod.yml down
+
+prod-logs:
+	docker compose -f docker-compose.prod.yml logs -f --tail 100

@@ -1,0 +1,7 @@
+# LiveKit Egress для сервера: track egress пишет файлы дорожек в /out (общий том recordings)
+log_level: info
+ws_url: ws://127.0.0.1:7880
+insecure: true
+redis:
+  address: valkey:6379
+health_port: 8081

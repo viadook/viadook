@@ -1,0 +1,144 @@
+# Запуск всего сервиса на сервере одной командой:
+#   cp .env.prod.example .env && nano .env      # домены, пароли, ключи
+#   docker compose -f docker-compose.prod.yml --env-file .env up -d --build
+# Подробности — docs/DEPLOY.md.
+name: viadook
+
+x-restart: &restart
+  restart: unless-stopped
+
+services:
+  postgres:
+    <<: *restart
+    image: postgres:18.6-alpine3.24
+    environment:
+      POSTGRES_USER: ux
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?задайте POSTGRES_PASSWORD в .env}
+      POSTGRES_DB: ux
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ux -d ux"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  valkey:
+    <<: *restart
+    image: valkey/valkey:9.0.6-alpine
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  livekit:
+    <<: *restart
+    image: livekit/livekit-server:v1.13.10
+    depends_on:
+      valkey:
+        condition: service_healthy
+    environment:
+      LIVEKIT_KEYS: "${LIVEKIT_API_KEY:?задайте LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET:?задайте LIVEKIT_API_SECRET}"
+      # Настройки сервера одним блоком; сигнализация идёт через Caddy (wss://LIVEKIT_DOMAIN), медиа — напрямую на хост
+      LIVEKIT_CONFIG: |
+        port: 7880
+        log_level: info
+        rtc:
+          tcp_port: 7881
+          udp_port: 7882
+          use_external_ip: true
+        redis:
+          address: valkey:6379
+        webhook:
+          api_key: ${LIVEKIT_API_KEY}
+          urls:
+            - http://api:8000/api/v1/webhooks/livekit
+    ports:
+      - "7881:7881"        # WebRTC через TCP (запасной путь, если UDP закрыт)
+      - "7882:7882/udp"    # WebRTC через UDP — основной путь медиа
+
+  # Egress делит сеть с LiveKit (так он достучится до 127.0.0.1:7880) и пишет файлы в общий том recordings
+  egress:
+    <<: *restart
+    image: livekit/egress:v1.15.0
+    network_mode: "service:livekit"
+    depends_on:
+      - livekit
+    environment:
+      EGRESS_CONFIG_FILE: /etc/egress.yaml
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET}
+    cap_add:
+      - SYS_ADMIN
+    volumes:
+      - ./deploy/egress.prod.yaml:/etc/egress.yaml:ro
+      - recordings:/out
+
+  api:
+    <<: *restart
+    build: ./apps/api
+    image: viadook-api:local
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+      livekit:
+        condition: service_started
+    environment:
+      UX_DATABASE_URL: postgresql+asyncpg://ux:${POSTGRES_PASSWORD}@postgres:5432/ux
+      UX_ALLOWED_ORIGINS: '["https://${APP_DOMAIN}"]'
+      UX_WEB_BASE_URL: https://${APP_DOMAIN}
+      UX_COOKIE_SECURE: "true"
+      UX_LIVEKIT_PUBLIC_URL: wss://${LIVEKIT_DOMAIN}
+      UX_LIVEKIT_API_URL: http://livekit:7880
+      UX_LIVEKIT_API_KEY: ${LIVEKIT_API_KEY}
+      UX_LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET}
+      UX_MEDIA_BACKEND: livekit
+      UX_RECORDINGS_DIR: /data/recordings
+      UX_EGRESS_OUT_DIR: /out
+      # Первый администратор (создаётся один раз, если в базе ещё нет пользователей)
+      UX_BOOTSTRAP_ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      UX_BOOTSTRAP_ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      UX_BOOTSTRAP_ADMIN_NAME: ${ADMIN_NAME:-Администратор}
+      UX_BOOTSTRAP_WORKSPACE: ${WORKSPACE_NAME:-Рабочее пространство}
+    volumes:
+      - recordings:/data/recordings
+
+  web:
+    <<: *restart
+    build:
+      context: ./apps/web
+      args:
+        API_URL: http://api:8000
+    image: viadook-web:local
+    depends_on:
+      - api
+
+  # Единственная точка входа с автоматическим HTTPS (Let's Encrypt): сайт и API на одном домене, LiveKit на своём
+  caddy:
+    <<: *restart
+    image: caddy:2.10-alpine
+    depends_on:
+      - web
+      - api
+      - livekit
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN}
+      LIVEKIT_DOMAIN: ${LIVEKIT_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  pgdata:
+  recordings:
+  caddy_data:
+  caddy_config:

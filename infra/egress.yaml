@@ -1,4 +1,4 @@
-# LiveKit Egress: track egress пишет файлы в /out (локальный диск; S3 подключается блоком storage, ADR 0004)
+# LiveKit Egress: track egress пишет файлы в /out (локальный диск; S3 подключается блоком storage)
 log_level: info
 ws_url: ws://127.0.0.1:7880
 insecure: true

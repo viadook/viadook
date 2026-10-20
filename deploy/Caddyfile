@@ -1,0 +1,20 @@
+# Прокси с автоматическим HTTPS. Домены берутся из .env (APP_DOMAIN, LIVEKIT_DOMAIN).
+{
+	email {$ACME_EMAIL}
+}
+
+{$APP_DOMAIN} {
+	encode zstd gzip
+	# Запросы к API идут на тот же домен, поэтому cookie сессии и защита от CSRF работают без особых настроек
+	handle /api/v1/* {
+		reverse_proxy api:8000
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+}
+
+# Сигнализация LiveKit (WebSocket) по HTTPS; медиа идёт напрямую на порты 7881/7882 хоста
+{$LIVEKIT_DOMAIN} {
+	reverse_proxy livekit:7880
+}
