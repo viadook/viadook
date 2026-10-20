@@ -1,4 +1,4 @@
-"""Сборка ответов GET …/state для интервьюера и респондента (ADR 0014)."""
+"""Сборка ответов GET …/state для интервьюера и респондента."""
 
 import uuid
 from datetime import datetime

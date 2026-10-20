@@ -27,7 +27,7 @@ def operation_id(route: APIRoute) -> str:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    # Фоновая сверка состояний интервью (ADR 0008) подключается здесь
+    # Фоновая сверка состояний интервью подключается здесь
     from app.workers.reconciler import start_reconciler, stop_reconciler
 
     task = start_reconciler()

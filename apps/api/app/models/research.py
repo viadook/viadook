@@ -35,7 +35,7 @@ class Client(Base):
 
 
 class ClientMember(Base):
-    """Интервьюер в команде клиента: видит только проекты и интервью своих клиентов (ADR 0016)."""
+    """Интервьюер в команде клиента: видит только проекты и интервью своих клиентов."""
 
     __tablename__ = "client_members"
     __table_args__ = (
@@ -80,11 +80,11 @@ class Interview(Base):
     title: Mapped[str] = mapped_column(String(300))
     status: Mapped[InterviewStatus] = mapped_column(str_enum(InterviewStatus), default=InterviewStatus.PLANNED)
     device_profile_key: Mapped[str] = mapped_column(String(64))
-    # Снимок профиля на момент создания (ADR 0007): {"profile": "...", "devices": [{"device": "...", "sources": [...]}]}
+    # Снимок профиля на момент создания: {"profile": "...", "devices": [{"device": "...", "sources": [...]}]}
     required_sources: Mapped[dict[str, Any]] = mapped_column(JSON)
     lead_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     livekit_room: Mapped[str | None] = mapped_column(String(100), unique=True)
-    # Счётчик событий интервью: растёт под блокировкой строки (ADR 0008, 0014)
+    # Счётчик событий интервью: растёт под блокировкой строки
     event_seq: Mapped[int] = mapped_column(Integer, default=0)
     created_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = created_col()

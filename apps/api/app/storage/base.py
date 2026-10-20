@@ -1,4 +1,4 @@
-"""Интерфейс хранилища файлов записи (ADR 0004)."""
+"""Интерфейс хранилища файлов записи."""
 
 from dataclasses import dataclass
 from pathlib import Path

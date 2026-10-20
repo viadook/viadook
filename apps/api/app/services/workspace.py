@@ -72,7 +72,7 @@ async def list_members(db: AsyncSession, principal: Principal) -> list[MemberOut
 
 
 async def create_member(db: AsyncSession, principal: Principal, data: MemberCreate) -> MemberCreated:
-    """Администратор заводит интервьюера сам: почта, имя, клиенты и временный пароль (ADR 0016)."""
+    """Администратор заводит интервьюера сам: почта, имя, клиенты и временный пароль."""
     require_admin(principal)
     email = data.email.strip().lower()
     if await db.scalar(select(User.id).where(User.email == email)):

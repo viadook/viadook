@@ -76,7 +76,7 @@ async def client_counts(
 
 
 async def create_client(db: AsyncSession, principal: Principal, data: ClientCreate) -> Client:
-    require_admin(principal)  # клиентов заводит администратор, интервьюеров к ним он назначает (ADR 0016)
+    require_admin(principal)  # клиентов заводит администратор, интервьюеров к ним он назначает
     if await _name_taken(db, principal.workspace_id, data.name):
         raise _taken()
     now = utcnow()

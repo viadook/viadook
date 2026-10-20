@@ -71,7 +71,7 @@ async def _user(db: AsyncSession, ws: Workspace, email: str, name: str, role: Ro
 
 
 async def _join_team(db: AsyncSession, client: Client, who: Principal) -> None:
-    """Интервьюер входит в команду клиента и видит его проекты и интервью (ADR 0016)."""
+    """Интервьюер входит в команду клиента и видит его проекты и интервью."""
     exists = await db.scalar(
         select(ClientMember.id).where(ClientMember.client_id == client.id, ClientMember.user_id == who.user_id)
     )
@@ -160,7 +160,8 @@ async def seed(reissue: bool = False) -> None:
         await _join_team(db, school, school_interviewer)
 
     print(
-        f"Готово. Входы: admin@demo.local, researcher@demo.local, school@demo.local, outsider@demo.local; пароль: {DEMO_PASSWORD}"
+        "Готово. Входы: admin@demo.local, researcher@demo.local, school@demo.local, outsider@demo.local; "
+        f"пароль: {DEMO_PASSWORD}"
     )
 
 

@@ -23,7 +23,7 @@ from app.models.enums import Actor, EventType, MarkKind, SegmentStatus, Source, 
 
 
 def _interview_fk() -> ForeignKeyConstraint:
-    # Составной ключ: строка не может указать на интервью другого пространства (ADR 0005)
+    # Составной ключ: строка не может указать на интервью другого пространства
     return ForeignKeyConstraint(["workspace_id", "interview_id"], ["interviews.workspace_id", "interviews.id"])
 
 
@@ -58,7 +58,7 @@ class RespondentSession(Base):
 
 
 class InterviewSource(Base):
-    """Обязательный источник интервью и его текущее состояние (считает сервер, ADR 0008)."""
+    """Обязательный источник интервью и его текущее состояние (считает сервер)."""
 
     __tablename__ = "interview_sources"
     __table_args__ = (_interview_fk(), UniqueConstraint("interview_id", "device_key", "source"))
@@ -69,7 +69,7 @@ class InterviewSource(Base):
     source: Mapped[Source] = mapped_column(str_enum(Source))
     state: Mapped[SourceState] = mapped_column(str_enum(SourceState), default=SourceState.ABSENT)
     reason: Mapped[str | None] = mapped_column(String(32))
-    # Для гашения дребезга (ADR 0008): сколько сверок подряд источник не виден
+    # Для гашения дребезга: сколько сверок подряд источник не виден
     missing_checks: Mapped[int] = mapped_column(Integer, default=0)
     track_sid: Mapped[str | None] = mapped_column(String(64))
     updated_at: Mapped[datetime] = created_col()

@@ -1,7 +1,7 @@
 # Модель данных
 
 PostgreSQL. Идентификаторы — UUID. Все времена — `timestamptz` в UTC (серверные часы). Таблицы, принадлежащие
-пространству, содержат `workspace_id` (защита в глубину, см. ADR 0005). Жёсткого удаления нет: `archived_at` / `revoked_at`.
+пространству, содержат `workspace_id` (защита в глубину). Жёсткого удаления нет: `archived_at` / `revoked_at`.
 Изменил схему → миграция Alembic + модель + этот файл.
 
 ```mermaid
@@ -28,12 +28,13 @@ erDiagram
 | Таблица | Назначение | Ключевые поля |
 |---|---|---|
 | `workspaces` | пространство (арендатор) | name, archived_at |
-| `users` | исследователи | email (уникален, нижний регистр), password_hash (argon2id), display_name |
+| `users` | интервьюеры и администраторы | email (уникален, нижний регистр), password_hash (argon2id), display_name, must_change_password (временный пароль) |
 | `memberships` | роль пользователя в пространстве | workspace_id, user_id, role (`admin`/`researcher`), removed_at |
 | `workspace_invites` | ссылка-приглашение коллеги | token_hash, role, expires_at, revoked_at, accepted_at/by |
 | `auth_sessions` | серверные сессии | token_hash, user_id, workspace_id, csrf_token, expires_at, revoked_at |
 | `login_attempts` | лимит попыток входа | email, ip, at, success |
-| `clients` | клиент | name, description, archived_at |
+| `clients` | клиент (организация-заказчик) | name, description, archived_at |
+| `client_members` | команда клиента: какие интервьюеры его видят  | workspace_id, client_id, user_id; уникальна пара (client_id, user_id) |
 | `projects` | проект клиента | client_id, name, description, `script_template` (jsonb: этапы и подэтапы), archived_at |
 | `interviews` | интервью | project_id, title, **status**, device_profile_key, `required_sources` (jsonb, снимок профиля), lead_user_id, livekit_room, opened_at, started_at, ended_at, event_seq, archived_at |
 | `interview_stages` | копия сценария интервью | interview_id, parent_id, position, title |
@@ -53,11 +54,11 @@ erDiagram
 (payload: device, source, reason), `interview_paused`, `interview_resumed`, `recording_started`,
 `recording_stopped`, `sync_beep` (P1), `mark_created`, `mark_updated`.
 Каждое событие: `seq` растёт на 1 под блокировкой строки интервью, поэтому клиент запрашивает «всё после seq N» и
-не теряет события (ADR 0014).
+не теряет события.
 
 ### Причины потери источника (`reason`)
 `user_stopped` (респондент остановил показ/камеру), `muted`, `device_error`, `disconnected` (обрыв), `left`,
-`permission_revoked`. Причины от клиента — подсказка, решающее слово у сервера (данные медиасервера, ADR 0008).
+`permission_revoked`. Причины от клиента — подсказка, решающее слово у сервера (данные медиасервера).
 
 ### Профиль устройств (`required_sources`)
 Каталог профилей — в коде (`device_profiles`), интервью хранит снимок на момент создания (смена каталога прошлое не ломает):

@@ -1,4 +1,4 @@
-"""Аккаунты исследователей, пространство, приглашения коллег, серверные сессии (ADR 0005, 0006)."""
+"""Аккаунты исследователей, пространство, приглашения коллег, серверные сессии."""
 
 import uuid
 from datetime import datetime
@@ -26,7 +26,7 @@ class User(Base):
     display_name: Mapped[str] = mapped_column(String(200))
     created_at: Mapped[datetime] = created_col()
     disabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    # Администратор выдал временный пароль: до его смены сервис ничего другого не разрешает (ADR 0016)
+    # Администратор выдал временный пароль: до его смены сервис ничего другого не разрешает
     must_change_password: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
 
 

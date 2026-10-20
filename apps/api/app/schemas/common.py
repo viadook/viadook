@@ -9,7 +9,7 @@ class ApiModel(BaseModel):
 
 
 class Problem(BaseModel):
-    """Тело ошибки (application/problem+json), ADR 0013."""
+    """Тело ошибки (application/problem+json)."""
 
     type: str
     title: str

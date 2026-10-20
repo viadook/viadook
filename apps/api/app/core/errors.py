@@ -1,4 +1,4 @@
-"""Ошибки API: application/problem+json (RFC 9457) со стабильным английским `code` (ADR 0013)."""
+"""Ошибки API: application/problem+json (RFC 9457) со стабильным английским `code`."""
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -30,7 +30,7 @@ class ForbiddenError(AppError):
 
 
 class NotFoundError(AppError):
-    """Чужое и несуществующее неразличимы (ADR 0005)."""
+    """Чужое и несуществующее неразличимы."""
 
     status, code, title = 404, "not_found", "Not found"
 

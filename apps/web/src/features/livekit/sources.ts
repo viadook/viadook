@@ -23,7 +23,7 @@ export function toInterviewSource(source: Track.Source): Source | null {
   }
 }
 
-/** Включает (публикует или снимает с mute) один источник респондента с параметрами ADR 0010. */
+/** Включает (публикует или снимает с mute) один источник респондента с параметрами. */
 export async function enableSource(participant: LocalParticipant, source: Source): Promise<void> {
   switch (source) {
     case "camera":

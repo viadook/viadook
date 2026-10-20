@@ -15,7 +15,7 @@ def require_admin(principal: Principal) -> None:
 
 
 def client_scope(principal: Principal, client_id_column) -> ColumnElement[bool]:
-    """Условие «клиент доступен»: администратору все клиенты, интервьюеру только его команды (ADR 0016)."""
+    """Условие «клиент доступен»: администратору все клиенты, интервьюеру только его команды."""
     if principal.client_ids is None:
         return true()
     return client_id_column.in_(principal.client_ids)

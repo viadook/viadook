@@ -1,4 +1,4 @@
-"""Вход, выход, приглашения коллег (ADR 0006, BR-3, BR-29, BR-30)."""
+"""Вход, выход, приглашения коллег (BR-3, BR-29, BR-30)."""
 
 import uuid
 from dataclasses import dataclass

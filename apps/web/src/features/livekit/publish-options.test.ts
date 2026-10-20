@@ -8,7 +8,7 @@ import {
 } from "./publish-options";
 import { classifyEnableError } from "./sources";
 
-describe("параметры публикации (ADR 0010)", () => {
+describe("параметры публикации", () => {
   it("камера: без simulcast, VP8, высокий битрейт, разрешение важнее частоты кадров", () => {
     expect(CAMERA_PUBLISH).toMatchObject({
       simulcast: false,

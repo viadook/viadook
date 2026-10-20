@@ -2,9 +2,9 @@
 
 Источник правды контракта — OpenAPI: `http://localhost:8000/openapi.json` (интерактивно `/docs`), копия схемы для генерации
 клиента — `apps/api/openapi.json`. Ниже — карта эндпоинтов. Префикс `/api/v1`, формат JSON, время ISO-8601 UTC.
-Ошибки — `application/problem+json` с полем `code` (ADR 0013). Изменяющие запросы исследователя требуют `X-CSRF-Token`.
+Ошибки — `application/problem+json` с полем `code`. Изменяющие запросы интервьюера требуют `X-CSRF-Token`.
 
-## Аутентификация исследователя
+## Аутентификация интервьюера
 | Метод и путь | Назначение |
 |---|---|
 | `POST /auth/login` | вход (почта, пароль) → cookie `ux_session`, ответ как `/auth/me` |
@@ -12,9 +12,10 @@
 | `GET /auth/me` | пользователь, пространство, роль, `csrf_token` |
 | `GET /auth/invites/{token}` | проверка приглашения (имя пространства, роль) |
 | `POST /auth/accept-invite` | создать аккаунт по приглашению и войти |
+| `POST /auth/change-password` | смена своего пароля `{current_password, new_password ≥ 10}` → 204; 409 `wrong_password` / `same_password`; до смены временного пароля — единственное, что работает, кроме `/auth/me` и `/auth/logout` |
 
 ## Пространство (admin)
-`GET /workspace/members` · `PATCH /workspace/members/{user_id}` (`{role}`; последнего админа понизить нельзя — 409 `last_admin`) ·
+`GET /workspace/members` (с клиентами человека) · `POST /workspace/members` (`{email, display_name, role, client_ids}` → 201, в ответе `temporary_password`, виден один раз; 409 `email_taken`, 404 `client_not_found`) · `POST /workspace/members/{user_id}/reset-password` (новый временный пароль, сессии человека завершаются; себе нельзя — 409 `cannot_reset_self`) · `PATCH /workspace/members/{user_id}` (`{role}`; последнего админа понизить нельзя — 409 `last_admin`) ·
 `DELETE /workspace/members/{user_id}` (мягко, сессии участника в пространстве отзываются; себя убрать нельзя — 409
 `cannot_remove_self`) · `GET/POST /workspace/invites` (POST `{role}` → `token` и `url` `{web_base_url}/invite/{token}`,
 показываются только в этом ответе; в списке статус `pending|accepted|expired`, отозванные не выдаются) ·
@@ -23,10 +24,11 @@
 ## Клиенты, проекты, интервью
 | Ресурс | Эндпоинты |
 |---|---|
-| Клиенты | `GET/POST /clients`, `GET/PATCH /clients/{id}`, `POST /clients/{id}/archive` и `/unarchive` (admin) |
+| Клиенты | `GET /clients`, `POST /clients` (admin), `GET/PATCH /clients/{id}`, `POST /clients/{id}/archive` и `/unarchive` (admin); интервьюер видит только клиентов своей команды |
+| Команда клиента (admin) | `GET/PUT /clients/{id}/members` (`PUT {user_ids}` заменяет состав; только интервьюеры пространства) |
 | Проекты | `GET/POST /projects`, `GET/PATCH /projects/{id}` (шаблон сценария в `script_template`), `archive`/`unarchive` |
 | Интервью | `GET/POST /interviews`, `GET/PATCH /interviews/{id}` (PATCH — только `planned`), `archive`/`unarchive` |
-| Профили | `GET /device-profiles` (каталог, ADR 0007) |
+| Профили | `GET /device-profiles` (каталог) |
 | Ссылка респондента | `POST /interviews/{id}/respondent-link` (выпуск/перевыпуск), `DELETE …` (отзыв) |
 
 Списки (клиенты, проекты, интервью) возвращают `{items, next_cursor}`: `?limit=` (1…200, по умолчанию 50), `?cursor=`
@@ -50,7 +52,7 @@
 | Эндпоинт | Назначение |
 |---|---|
 | `POST /interviews/{id}/open` | открыть комнату: `planned → waiting`, пользователь становится ведущим |
-| `POST /interviews/{id}/room-token` | токен LiveKit интервьюера + URL сервера; `?observe=true` — токен наблюдателя другого исследователя (только просмотр, скрытый участник; P1) |
+| `POST /interviews/{id}/room-token` | токен LiveKit интервьюера + URL сервера; `?observe=true` — токен наблюдателя другого интервьюера (только просмотр, скрытый участник; P1) |
 | `POST /interviews/{id}/start` | `waiting → running` (только когда все источники live, иначе 409 `source_missing`) |
 | `POST /interviews/{id}/finish` | завершить, остановить запись |
 | `GET /interviews/{id}/state?after=<seq>` | статус, ведущий, источники (state, reason), пауза, события после `seq` |

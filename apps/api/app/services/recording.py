@@ -1,4 +1,4 @@
-"""Запись: track egress на каждую обязательную дорожку, сегменты после обрывов (RECORDING_AND_SYNC.md, ADR 0009)."""
+"""Запись: track egress на каждую обязательную дорожку, сегменты после обрывов (RECORDING_AND_SYNC.md)."""
 
 import logging
 import mimetypes
@@ -17,7 +17,7 @@ from app.storage.base import StorageBackend
 log = logging.getLogger(__name__)
 
 RESPONDENT, INTERVIEWER = "respondent", "interviewer"
-# Источники интервьюера, которые пишем обычным потоком (Вопрос 4)
+# Источники интервьюера, которые пишем обычным потоком
 INTERVIEWER_SOURCES = (Source.CAMERA, Source.MICROPHONE)
 
 

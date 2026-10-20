@@ -1,7 +1,7 @@
 # AGENTS.md — правила для разработчиков и ИИ-ассистентов
 
 ## Что за проект
-Сервис для проведения и записи UX-интервью. Исследователь (аккаунт) ведёт интервью, респондент (без аккаунта, по ссылке)
+Сервис для проведения и записи UX-интервью. Интервьюер (аккаунт) ведёт интервью, респондент (без аккаунта, по ссылке)
 включает камеру, микрофон и экран; каждая дорожка пишется отдельным файлом на сервере, метки интервьюера привязаны к
 серверному времени. Результаты можно смотреть и скачивать. Анализа эмоций в MVP нет (место оставлено).
 Иерархия: пространство → клиенты → проекты → интервью. Язык документов и интерфейса — русский.
@@ -11,7 +11,9 @@
 apps/api    Python 3.13, FastAPI, SQLAlchemy 2 async, Alembic, pytest   (см. apps/api/AGENTS.md)
 apps/web    Next.js (App Router), TypeScript, Tailwind, shadcn/ui       (см. apps/web/AGENTS.md)
 infra       docker compose (Postgres, Valkey, LiveKit, Egress), скрипты, конфиги LiveKit
-docs        product/ architecture/ adr/ comparisons/ review/ owner/ history/
+docs        product/ architecture/ DEPLOY.md LICENSES.md
+brand       логотип viadook: SVG и PNG-варианты (см. brand/README.md)
+docker-compose.prod.yml, deploy/   запуск на сервере (docs/DEPLOY.md)
 ```
 
 ## Команды
@@ -26,13 +28,15 @@ make migrate      Alembic upgrade head                     make seed  демо-�
 ## Что читать под задачу
 | Задача | Читай |
 |---|---|
-| Право, роль, изоляция | docs/architecture/ACCESS.md, docs/adr/0005 |
+| Право, роль, изоляция, команды клиентов | docs/architecture/ACCESS.md |
 | Сущности, схема БД | docs/architecture/DOMAIN_MODEL.md |
-| Статусы, пауза, события | docs/architecture/ARCHITECTURE.md §3, docs/adr/0008, docs/product/BUSINESS_RULES.md |
-| Запись, файлы, манифест | docs/architecture/RECORDING_AND_SYNC.md, docs/adr/0004, 0009, 0010 |
-| API, ошибки | docs/architecture/API.md, docs/adr/0013 |
+| Статусы, пауза, события, таймеры этапов | docs/architecture/ARCHITECTURE.md §3, docs/product/BUSINESS_RULES.md |
+| Запись, файлы, манифест | docs/architecture/RECORDING_AND_SYNC.md, docs/architecture/DATA_EXPORT.md |
+| API, ошибки | docs/architecture/API.md |
 | Интерфейс | DESIGN.md, apps/web/AGENTS.md |
-| Продуктовое правило не ясно | docs/product/DECISIONS.md (не выдумывай: добавь вопрос) |
+| Логотип и фирменный цвет | brand/README.md |
+| Запуск на сервере | docs/DEPLOY.md |
+| Продуктовое правило не ясно | docs/product/BUSINESS_RULES.md (не выдумывай: спроси владельца продукта) |
 
 ## Жёсткие правила
 1. **Права проверяются только в сервисном слое** (`apps/api/app/services`), не в роутерах; фронтенд лишь прячет кнопки.
@@ -48,7 +52,7 @@ make migrate      Alembic upgrade head                     make seed  демо-�
 11. Файлы дорожек после записи не изменяются. Путь файла берётся только из записи в БД, не из запроса.
 12. Секретов в репозитории нет; настройки через переменные окружения (`.env.example` — шаблон).
 13. Только свободные лицензии (MIT/Apache-2.0/BSD/ISC/PostgreSQL; MPL-2.0 допустима). Перед новой зависимостью проверь
-    LICENSE и добавь строку в `docs/comparisons/LICENSES.md`. Версии закрепляй точно.
+    LICENSE и добавь строку в `docs/LICENSES.md`. Версии закрепляй точно.
 14. Знания о библиотеках устаревают: сверяйся с актуальной документацией (в `node_modules/<пакет>`, офсайт).
 
 ## Навыки для интерфейса (необязательно, локально)
@@ -56,6 +60,6 @@ make migrate      Alembic upgrade head                     make seed  демо-�
 (в локальную папку навыков ассистента, в git не попадают). Перед сдачей интерфейса сверяйте код с Web Interface Guidelines (`web-design-guidelines`) и `DESIGN.md`.
 
 ## Стиль кода
-Модули по смыслу, ясные имена, короткие комментарии «почему», без магии. Не добавляй функции сверх `docs/product/PRODUCT_SPEC.md`.
+Модули по смыслу, ясные имена, короткие комментарии «почему», без магии. Не добавляй функции, о которых не договорились с владельцем продукта.
 Коммиты — на английском, conventional commits (`feat(api): …`); для решений в теле строка `Why: …`.
 Перед коммитом зелёное: api — `ruff check`, `ruff format --check`, `basedpyright`, `pytest`; web — `pnpm lint`, `typecheck`, `test`, `build`.

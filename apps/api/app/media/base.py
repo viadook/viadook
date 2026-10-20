@@ -1,4 +1,4 @@
-"""Интерфейс медиасервера (ADR 0002). Реализации: LiveKitMediaServer и FakeMediaServer (тесты, работа без Docker)."""
+"""Интерфейс медиасервера. Реализации: LiveKitMediaServer и FakeMediaServer (тесты, работа без Docker)."""
 
 from dataclasses import dataclass, field
 from datetime import datetime

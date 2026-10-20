@@ -29,7 +29,7 @@ class Settings(BaseSettings):
     livekit_token_ttl_minutes: int = 10
     # "livekit" — настоящий сервер, "fake" — заглушка для тестов и работы без Docker
     media_backend: str = "livekit"
-    # Выключайте на дополнительных копиях API, подключённых к общей БД (иначе две сверки спорят, ADR 0008)
+    # Выключайте на дополнительных копиях API, подключённых к общей БД (иначе две сверки спорят)
     reconciler_enabled: bool = True
     reconcile_interval_seconds: float = 2.0
     # Через сколько секунд после завершения интервью закрывать комнату (дать Egress дописать файлы)
