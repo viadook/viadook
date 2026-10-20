@@ -45,6 +45,14 @@ API и его документация: <http://localhost:8000/docs>. Остан
 
 Для проверки с этого же компьютера HTTPS не нужен (`localhost`). Для телефона нужен HTTPS (туннель) — в MVP не требуется.
 
+## Полезные команды
+
+| Что | macOS / Linux | Windows |
+|---|---|---|
+| Пересоздать базу и демо-данные (стирает данные!) | `make reset-db` | `infra\dev.ps1 reset-db` |
+| Записать настоящее демо-интервью с синтетическими дорожками (нужен запущенный `dev`) | `make demo-data` | `infra\dev.ps1 demo-data` |
+| Перегенерировать TypeScript-клиент из OpenAPI | `make api-client` | `infra\dev.ps1 api-client` |
+
 ## Проверки
 
 ```
