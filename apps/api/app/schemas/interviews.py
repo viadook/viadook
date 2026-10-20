@@ -56,6 +56,14 @@ class InterviewItem(ApiModel):
     archived_at: datetime | None
 
 
+class InterviewSummary(ApiModel):
+    """Счётчики для вкладок списка интервью (без архивных)."""
+
+    active: int  # waiting + running + paused
+    planned: int
+    finished: int
+
+
 class SubstageOut(ApiModel):
     id: uuid.UUID
     title: str

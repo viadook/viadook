@@ -49,6 +49,31 @@ async def list_clients(
     return [r[0] for r in rows], next_cursor
 
 
+async def client_counts(
+    db: AsyncSession, principal: Principal, client_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, tuple[int, int]]:
+    """client_id -> (число неархивных проектов, число интервью). Для списка клиентов."""
+    if not client_ids:
+        return {}
+    rows = await db.execute(
+        select(Project.client_id, func.count(func.distinct(Project.id)), func.count(Interview.id))
+        .select_from(Project)
+        .outerjoin(
+            Interview,
+            (Interview.workspace_id == Project.workspace_id)
+            & (Interview.project_id == Project.id)
+            & Interview.archived_at.is_(None),
+        )
+        .where(
+            Project.workspace_id == principal.workspace_id,
+            Project.client_id.in_(client_ids),
+            Project.archived_at.is_(None),
+        )
+        .group_by(Project.client_id)
+    )
+    return {cid: (int(p), int(i)) for cid, p, i in rows.all()}
+
+
 async def create_client(db: AsyncSession, principal: Principal, data: ClientCreate) -> Client:
     if await _name_taken(db, principal.workspace_id, data.name):
         raise _taken()

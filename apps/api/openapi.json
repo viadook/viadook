@@ -1001,6 +1001,28 @@
     }
    }
   },
+  "/api/v1/interviews/summary": {
+   "get": {
+    "tags": [
+     "interviews"
+    ],
+    "summary": "Interviews Summary",
+    "description": "Счётчики для вкладок списка (идут сейчас / запланированы / завершены).",
+    "operationId": "interviews_interviews_summary",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/InterviewSummary"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/interviews": {
    "get": {
     "tags": [
@@ -1050,14 +1072,38 @@
       "schema": {
        "anyOf": [
         {
-         "$ref": "#/components/schemas/InterviewStatus"
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/InterviewStatus"
+         }
         },
         {
          "type": "null"
         }
        ],
+       "description": "можно повторять: status=waiting&status=paused",
        "title": "Status"
-      }
+      },
+      "description": "можно повторять: status=waiting&status=paused"
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 100
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "поиск по названию интервью, проекта, клиента",
+       "title": "Q"
+      },
+      "description": "поиск по названию интервью, проекта, клиента"
      },
      {
       "name": "include_archived",
@@ -1478,6 +1524,18 @@
        "format": "uuid",
        "title": "Interview Id"
       }
+     },
+     {
+      "name": "observe",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean",
+       "description": "true — войти наблюдателем (только просмотр, P1)",
+       "default": false,
+       "title": "Observe"
+      },
+      "description": "true — войти наблюдателем (только просмотр, P1)"
      }
     ],
     "responses": {
@@ -2219,6 +2277,48 @@
     }
    }
   },
+  "/api/v1/interviews/{interview_id}/archive.zip": {
+   "get": {
+    "tags": [
+     "results"
+    ],
+    "summary": "Get Archive",
+    "description": "«Скачать всё» одним архивом (P1).",
+    "operationId": "results_get_archive",
+    "parameters": [
+     {
+      "name": "interview_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Interview Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/webhooks/livekit": {
    "post": {
     "tags": [
@@ -2364,6 +2464,28 @@
        }
       ],
       "title": "Archived At"
+     },
+     "projects_count": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Projects Count"
+     },
+     "interviews_count": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Interviews Count"
      }
     },
     "type": "object",
@@ -2843,6 +2965,30 @@
      "finished"
     ],
     "title": "InterviewStatus"
+   },
+   "InterviewSummary": {
+    "properties": {
+     "active": {
+      "type": "integer",
+      "title": "Active"
+     },
+     "planned": {
+      "type": "integer",
+      "title": "Planned"
+     },
+     "finished": {
+      "type": "integer",
+      "title": "Finished"
+     }
+    },
+    "type": "object",
+    "required": [
+     "active",
+     "planned",
+     "finished"
+    ],
+    "title": "InterviewSummary",
+    "description": "Счётчики для вкладок списка интервью (без архивных)."
    },
    "InterviewerStateOut": {
     "properties": {
@@ -3576,6 +3722,17 @@
        }
       ],
       "title": "Archived At"
+     },
+     "interviews_count": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Interviews Count"
      }
     },
     "type": "object",

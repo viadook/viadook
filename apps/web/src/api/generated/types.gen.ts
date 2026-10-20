@@ -68,6 +68,14 @@ export type ClientOut = {
      * Archived At
      */
     archived_at: string | null;
+    /**
+     * Projects Count
+     */
+    projects_count?: number | null;
+    /**
+     * Interviews Count
+     */
+    interviews_count?: number | null;
 };
 
 /**
@@ -293,6 +301,26 @@ export type InterviewPatch = {
  * InterviewStatus
  */
 export type InterviewStatus = 'planned' | 'waiting' | 'running' | 'paused' | 'finished';
+
+/**
+ * InterviewSummary
+ *
+ * Счётчики для вкладок списка интервью (без архивных).
+ */
+export type InterviewSummary = {
+    /**
+     * Active
+     */
+    active: number;
+    /**
+     * Planned
+     */
+    planned: number;
+    /**
+     * Finished
+     */
+    finished: number;
+};
 
 /**
  * InterviewerStateOut
@@ -678,6 +706,10 @@ export type ProjectOut = {
      * Archived At
      */
     archived_at: string | null;
+    /**
+     * Interviews Count
+     */
+    interviews_count?: number | null;
 };
 
 /**
@@ -1823,6 +1855,22 @@ export type InterviewsDeviceProfilesResponses = {
 
 export type InterviewsDeviceProfilesResponse = InterviewsDeviceProfilesResponses[keyof InterviewsDeviceProfilesResponses];
 
+export type InterviewsInterviewsSummaryData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/interviews/summary';
+};
+
+export type InterviewsInterviewsSummaryResponses = {
+    /**
+     * Successful Response
+     */
+    200: InterviewSummary;
+};
+
+export type InterviewsInterviewsSummaryResponse = InterviewsInterviewsSummaryResponses[keyof InterviewsInterviewsSummaryResponses];
+
 export type InterviewsListInterviewsData = {
     body?: never;
     path?: never;
@@ -1837,8 +1885,16 @@ export type InterviewsListInterviewsData = {
         client_id?: string | null;
         /**
          * Status
+         *
+         * можно повторять: status=waiting&status=paused
          */
-        status?: InterviewStatus | null;
+        status?: Array<InterviewStatus> | null;
+        /**
+         * Q
+         *
+         * поиск по названию интервью, проекта, клиента
+         */
+        q?: string | null;
         /**
          * Include Archived
          */
@@ -2116,7 +2172,14 @@ export type RoomRoomTokenData = {
          */
         interview_id: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * Observe
+         *
+         * true — войти наблюдателем (только просмотр, P1)
+         */
+        observe?: boolean;
+    };
     url: '/api/v1/interviews/{interview_id}/room-token';
 };
 
@@ -2605,6 +2668,34 @@ export type ResultsGetMarksCsvErrors = {
 export type ResultsGetMarksCsvError = ResultsGetMarksCsvErrors[keyof ResultsGetMarksCsvErrors];
 
 export type ResultsGetMarksCsvResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ResultsGetArchiveData = {
+    body?: never;
+    path: {
+        /**
+         * Interview Id
+         */
+        interview_id: string;
+    };
+    query?: never;
+    url: '/api/v1/interviews/{interview_id}/archive.zip';
+};
+
+export type ResultsGetArchiveErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ResultsGetArchiveError = ResultsGetArchiveErrors[keyof ResultsGetArchiveErrors];
+
+export type ResultsGetArchiveResponses = {
     /**
      * Successful Response
      */

@@ -6,7 +6,7 @@
 import uuid
 from datetime import timedelta
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.clock import utcnow
@@ -23,6 +23,7 @@ from app.schemas.interviews import (
     InterviewDetail,
     InterviewItem,
     InterviewPatch,
+    InterviewSummary,
     LeadOut,
     RefOut,
     RespondentLinkInfo,
@@ -83,7 +84,8 @@ async def list_interviews(
     *,
     project_id: uuid.UUID | None,
     client_id: uuid.UUID | None,
-    status: InterviewStatus | None,
+    status: list[InterviewStatus] | None,
+    q: str | None,
     include_archived: bool,
     limit: int,
     cursor: str | None,
@@ -94,11 +96,43 @@ async def list_interviews(
     if client_id:
         stmt = stmt.where(Project.client_id == client_id)
     if status:
-        stmt = stmt.where(Interview.status == status)
+        stmt = stmt.where(Interview.status.in_(status))
+    if q and q.strip():
+        # Поиск по названию интервью, клиента и проекта; спецсимволы LIKE экранируем
+        escaped = q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        pattern = f"%{escaped}%"
+        stmt = stmt.where(
+            or_(
+                Interview.title.ilike(pattern, escape="\\"),
+                Project.name.ilike(pattern, escape="\\"),
+                Client.name.ilike(pattern, escape="\\"),
+            )
+        )
     if not include_archived:
         stmt = stmt.where(Interview.archived_at.is_(None), Project.archived_at.is_(None), Client.archived_at.is_(None))
     rows, next_cursor = await paginate(db, stmt, Interview, limit=limit, cursor=cursor)
     return [InterviewItem(**_item_fields(i, p, c, u)) for i, p, c, u in rows], next_cursor
+
+
+async def interview_summary(db: AsyncSession, principal: Principal) -> InterviewSummary:
+    rows = await db.execute(
+        select(Interview.status, func.count(Interview.id))
+        .join(Project, (Project.workspace_id == Interview.workspace_id) & (Project.id == Interview.project_id))
+        .join(Client, (Client.workspace_id == Project.workspace_id) & (Client.id == Project.client_id))
+        .where(
+            Interview.workspace_id == principal.workspace_id,
+            Interview.archived_at.is_(None),
+            Project.archived_at.is_(None),
+            Client.archived_at.is_(None),
+        )
+        .group_by(Interview.status)
+    )
+    by_status = {s: int(n) for s, n in rows.all()}
+    return InterviewSummary(
+        active=sum(by_status.get(s, 0) for s in ACTIVE_STATUSES),
+        planned=by_status.get(InterviewStatus.PLANNED, 0),
+        finished=by_status.get(InterviewStatus.FINISHED, 0),
+    )
 
 
 async def _stages_tree(db: AsyncSession, interview: Interview) -> list[StageOut]:

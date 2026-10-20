@@ -23,7 +23,14 @@ async def list_clients(
     items, next_cursor = await service.list_clients(
         db, principal, include_archived=include_archived, limit=limit, cursor=cursor
     )
-    return Page[ClientOut](items=[ClientOut.model_validate(c) for c in items], next_cursor=next_cursor)
+    counts = await service.client_counts(db, principal, [c.id for c in items])
+    out = []
+    for c in items:
+        projects, interviews = counts.get(c.id, (0, 0))
+        item = ClientOut.model_validate(c)
+        item.projects_count, item.interviews_count = projects, interviews
+        out.append(item)
+    return Page[ClientOut](items=out, next_cursor=next_cursor)
 
 
 @router.post("", response_model=ClientOut, status_code=201)

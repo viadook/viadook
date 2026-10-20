@@ -45,3 +45,4 @@ class ProjectOut(ApiModel):
     created_at: datetime
     updated_at: datetime
     archived_at: datetime | None
+    interviews_count: int | None = None  # только в списке

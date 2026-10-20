@@ -12,6 +12,7 @@ from app.schemas.interviews import (
     InterviewDetail,
     InterviewItem,
     InterviewPatch,
+    InterviewSummary,
     RespondentLinkIssued,
 )
 from app.services import interviews as service
@@ -25,13 +26,22 @@ async def device_profiles(_: CurrentPrincipal):
     return service.list_device_profiles()
 
 
+@router.get("/interviews/summary", response_model=InterviewSummary)
+async def interviews_summary(principal: CurrentPrincipal, db: DbSession):
+    """Счётчики для вкладок списка (идут сейчас / запланированы / завершены)."""
+    return await service.interview_summary(db, principal)
+
+
 @router.get("/interviews", response_model=Page[InterviewItem])
 async def list_interviews(
     principal: CurrentPrincipal,
     db: DbSession,
     project_id: uuid.UUID | None = None,
     client_id: uuid.UUID | None = None,
-    status: InterviewStatus | None = None,
+    status: Annotated[
+        list[InterviewStatus] | None, Query(description="можно повторять: status=waiting&status=paused")
+    ] = None,
+    q: Annotated[str | None, Query(max_length=100, description="поиск по названию интервью, проекта, клиента")] = None,
     include_archived: bool = False,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
     cursor: str | None = None,
@@ -42,6 +52,7 @@ async def list_interviews(
         project_id=project_id,
         client_id=client_id,
         status=status,
+        q=q,
         include_archived=include_archived,
         limit=limit,
         cursor=cursor,

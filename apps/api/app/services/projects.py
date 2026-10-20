@@ -88,7 +88,24 @@ async def list_projects(
     if not include_archived:
         stmt = stmt.where(Project.archived_at.is_(None), Client.archived_at.is_(None))
     rows, next_cursor = await paginate(db, stmt, Project, limit=limit, cursor=cursor)
-    return [project_out(p, c) for p, c in rows], next_cursor
+    counts: dict[uuid.UUID, int] = {}
+    if rows:
+        counted = await db.execute(
+            select(Interview.project_id, func.count(Interview.id))
+            .where(
+                Interview.workspace_id == principal.workspace_id,
+                Interview.project_id.in_([p.id for p, _ in rows]),
+                Interview.archived_at.is_(None),
+            )
+            .group_by(Interview.project_id)
+        )
+        counts = {pid: int(n) for pid, n in counted.all()}
+    items = []
+    for p, c in rows:
+        out = project_out(p, c)
+        out.interviews_count = counts.get(p.id, 0)
+        items.append(out)
+    return items, next_cursor
 
 
 async def create_project(db: AsyncSession, principal: Principal, data: ProjectCreate) -> ProjectOut:
