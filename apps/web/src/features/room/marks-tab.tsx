@@ -332,7 +332,7 @@ function QuickMarkForm({
             <FormItem>
               <FormLabel>{t("comment")}</FormLabel>
               <FormControl>
-                <Textarea rows={2} disabled={disabled} {...field} />
+                <Textarea rows={2} disabled={disabled} autoComplete="off" {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>

@@ -176,6 +176,7 @@ function MarkComment({
         <Textarea
           rows={2}
           autoFocus
+          autoComplete="off"
           aria-label={t("editComment")}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}

@@ -101,7 +101,11 @@ export function RoomTopBar({
               <Tooltip>
                 <TooltipTrigger asChild>
                   {/* aria-disabled вместо disabled: выключенная кнопка не получает наведения и фокуса, а подсказка нужна */}
-                  <Button aria-disabled="true" aria-describedby="start-hint" className="opacity-50">
+                  <Button
+                    aria-disabled="true"
+                    aria-describedby="start-hint"
+                    className="cursor-not-allowed opacity-50"
+                  >
                     {t("actions.start")}
                   </Button>
                 </TooltipTrigger>
