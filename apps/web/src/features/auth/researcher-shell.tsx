@@ -15,6 +15,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useMe } from "@/features/auth/queries";
 import { useApiErrorMessage } from "@/features/auth/use-api-error-message";
 import { ApiError } from "@/lib/api";
+import { initials } from "@/lib/initials";
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
@@ -31,15 +32,6 @@ function isActive(pathname: string, href: string) {
 /** Комната ведётся на весь экран: без боковой панели, чтобы всё помещалось без прокрутки страницы. */
 function isFocusRoute(pathname: string) {
   return /^\/interviews\/[^/]+\/room\/?$/.test(pathname);
-}
-
-function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join("");
 }
 
 /** Защищённый макет исследователя: тёмная боковая панель, меню пользователя, редирект на /login при 401. */

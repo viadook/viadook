@@ -7,14 +7,17 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 import type { ProjectOut } from "@/api/generated/types.gen";
-import { ArchiveButton } from "@/components/archive-button";
-import { EmptyState, PageHeader } from "@/components/empty-state";
-import { NameDescriptionDialog } from "@/components/name-description-dialog";
+import { useArchiveAction } from "@/components/archive-action";
+import { EmptyState } from "@/components/empty-state";
+import { LineTabsList, LineTabsTrigger } from "@/components/line-tabs";
+import { NameDescriptionForm } from "@/components/name-description-form";
+import { PageHeader } from "@/components/page-header";
 import { ErrorAlert, ListSkeleton, LoadMore } from "@/components/query-states";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useMe } from "@/features/auth/queries";
 import { useApiErrorMessage } from "@/features/auth/use-api-error-message";
 import { useIsAdmin } from "@/features/auth/use-is-admin";
@@ -85,46 +88,92 @@ function ProjectInterviews({ project }: { project: ProjectOut }) {
   const items = list.data?.pages.flatMap((page) => page.items) ?? [];
   const archived = project.archived_at !== null;
 
-  return (
-    <section className="flex flex-col gap-4" aria-labelledby="project-interviews-heading">
-      <div className="flex items-center justify-between gap-4">
-        <h2 id="project-interviews-heading" className="text-lg font-semibold">
-          {t("title")}
-        </h2>
+  if (list.isPending) return <ListSkeleton rows={3} rowClassName="h-14" />;
+  if (list.isError) return <ErrorAlert error={list.error} onRetry={() => list.refetch()} />;
+  if (items.length === 0) {
+    return (
+      <EmptyState text={t("empty")}>
         {!archived && (
-          <Button asChild>
-            <Link href={`/interviews/new?project_id=${project.id}`}>
-              <Plus aria-hidden="true" />
-              {t("create")}
-            </Link>
+          <Button asChild variant="outline" size="sm">
+            <Link href={`/interviews/new?project_id=${project.id}`}>{t("create")}</Link>
           </Button>
         )}
-      </div>
-      {list.isPending ? (
-        <ListSkeleton rows={3} />
-      ) : list.isError ? (
-        <ErrorAlert error={list.error} onRetry={() => list.refetch()} />
-      ) : items.length === 0 ? (
-        <EmptyState text={t("empty")} />
-      ) : (
-        <>
-          <InterviewsTable items={items} meId={me.data?.user.id} />
-          <LoadMore
-            hasNextPage={list.hasNextPage}
-            isFetching={list.isFetchingNextPage}
-            onClick={() => list.fetchNextPage()}
+      </EmptyState>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-4">
+      <InterviewsTable items={items} meId={me.data?.user.id} variant="project" />
+      <LoadMore
+        hasNextPage={list.hasNextPage}
+        isFetching={list.isFetchingNextPage}
+        onClick={() => list.fetchNextPage()}
+      />
+    </div>
+  );
+}
+
+/** Вкладка «Настройки»: название, описание и (администратору) архив. */
+function ProjectSettings({ project }: { project: ProjectOut }) {
+  const t = useTranslations("projects.settings");
+  const queryClient = useQueryClient();
+  const isAdmin = useIsAdmin();
+  const archived = project.archived_at !== null;
+  const archive = useArchiveAction({
+    archived,
+    archive: () => projectsApi.archive(project.id),
+    unarchive: () => projectsApi.unarchive(project.id),
+    invalidate: [projectsKey, interviewsKey],
+    namespace: "projects.archive",
+  });
+
+  return (
+    <div className="flex flex-col gap-4">
+      <Card>
+        <CardHeader>
+          <CardTitle role="heading" aria-level={2}>
+            {t("title")}
+          </CardTitle>
+          {archived && <CardDescription>{t("archivedHint")}</CardDescription>}
+        </CardHeader>
+        <CardContent className="max-w-xl">
+          {/* key: после сохранения форма пересоздаётся с актуальными значениями и снова «без изменений» */}
+          <NameDescriptionForm
+            key={project.updated_at}
+            initial={project}
+            disabled={archived}
+            submitLabel={t("save")}
+            onSubmit={async (values) => {
+              await projectsApi.update(project.id, values);
+              await queryClient.invalidateQueries({ queryKey: projectsKey });
+              toast.success(t("saved"));
+            }}
           />
-        </>
+        </CardContent>
+      </Card>
+      {isAdmin && (
+        <Card>
+          <CardHeader>
+            <CardTitle role="heading" aria-level={2}>
+              {t("archiveTitle")}
+            </CardTitle>
+            <CardDescription>{t("archiveDescription")}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button variant="outline" onClick={archive.start} disabled={archive.pending}>
+              {archive.label}
+            </Button>
+            {archive.dialog}
+          </CardContent>
+        </Card>
       )}
-    </section>
+    </div>
   );
 }
 
 export function ProjectCard({ id }: { id: string }) {
   const t = useTranslations("projects");
-  const queryClient = useQueryClient();
-  const isAdmin = useIsAdmin();
-  const [editing, setEditing] = useState(false);
+  const tc = useTranslations("clients");
   const project = useProject(id);
 
   if (project.isPending) return <ListSkeleton rows={4} />;
@@ -134,51 +183,43 @@ export function ProjectCard({ id }: { id: string }) {
   const archived = data.archived_at !== null;
 
   return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <Link
-          href={`/clients/${data.client_id}`}
-          className="w-fit text-sm text-muted-foreground hover:underline"
-        >
-          {t("backToClient", { name: data.client_name })}
-        </Link>
-        <div className="flex flex-wrap items-center gap-3">
-          <PageHeader title={data.name} />
-          {archived && <Badge variant="secondary">{t("archived")}</Badge>}
-        </div>
-        <p className="text-sm text-muted-foreground">{data.description ?? t("noDescription")}</p>
-        <div className="flex flex-wrap items-center gap-2">
-          {!archived && (
-            <Button variant="outline" onClick={() => setEditing(true)}>
-              {t("edit")}
+    <div>
+      <PageHeader
+        title={data.name}
+        breadcrumbs={[
+          { label: tc("title"), href: "/clients" },
+          { label: data.client_name, href: `/clients/${data.client_id}` },
+        ]}
+        badge={archived ? <Badge variant="secondary">{t("archived")}</Badge> : undefined}
+        description={data.description ?? undefined}
+        actions={
+          !archived && (
+            <Button asChild>
+              <Link href={`/interviews/new?project_id=${data.id}`}>
+                <Plus aria-hidden="true" />
+                {t("interviews.create")}
+              </Link>
             </Button>
-          )}
-          {isAdmin && (
-            <ArchiveButton
-              archived={archived}
-              archive={() => projectsApi.archive(id)}
-              unarchive={() => projectsApi.unarchive(id)}
-              invalidate={[projectsKey, interviewsKey]}
-              namespace="projects.archive"
-            />
-          )}
-        </div>
-      </div>
-
-      <TemplateSection key={data.id} project={data} />
-      <ProjectInterviews project={data} />
-
-      <NameDescriptionDialog
-        open={editing}
-        onOpenChange={setEditing}
-        title={t("editTitle")}
-        submitLabel={t("editSubmit")}
-        initial={data}
-        onSubmit={async (values) => {
-          await projectsApi.update(id, values);
-          await queryClient.invalidateQueries({ queryKey: projectsKey });
-        }}
+          )
+        }
       />
+
+      <Tabs defaultValue="interviews" className="gap-4">
+        <LineTabsList aria-label={t("tabs.label")}>
+          <LineTabsTrigger value="interviews">{t("tabs.interviews")}</LineTabsTrigger>
+          <LineTabsTrigger value="script">{t("tabs.script")}</LineTabsTrigger>
+          <LineTabsTrigger value="settings">{t("tabs.settings")}</LineTabsTrigger>
+        </LineTabsList>
+        <TabsContent value="interviews">
+          <ProjectInterviews project={data} />
+        </TabsContent>
+        <TabsContent value="script" forceMount className="data-[state=inactive]:hidden">
+          <TemplateSection key={data.id} project={data} />
+        </TabsContent>
+        <TabsContent value="settings">
+          <ProjectSettings project={data} />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

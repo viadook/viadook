@@ -14,7 +14,20 @@ test("вход и выход", async ({ page }) => {
   await page.getByLabel("Пароль").fill(password ?? "");
   await page.getByRole("button", { name: "Войти" }).click();
 
-  await expect(page.getByRole("heading", { name: "Интервью" })).toBeVisible();
+  // После входа — список интервью с вкладками и главным действием
+  await expect(page.getByRole("heading", { name: "Интервью", level: 1 })).toBeVisible();
+  await expect(page.getByRole("tab", { name: /Запланированы/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Создать интервью" })).toBeVisible();
+
   await page.getByRole("button", { name: "Выйти" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+});
+
+test("неверный пароль: сообщение по коду ошибки", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByLabel("Почта").fill(email ?? "");
+  await page.getByLabel("Пароль").fill("wrong-password-1");
+  await page.getByRole("button", { name: "Войти" }).click();
+  await expect(page.getByText("Неверная почта или пароль")).toBeVisible();
   await expect(page).toHaveURL(/\/login$/);
 });

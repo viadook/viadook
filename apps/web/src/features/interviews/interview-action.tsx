@@ -14,7 +14,7 @@ type Props = {
   /** Текущий пользователь; нужен, чтобы отличить «моё» ведение от чужого. */
   meId: string | undefined;
   size?: "default" | "sm";
-  /** На карточке «Открыть» не нужно (мы уже там): для planned ведём в комнату. */
+  /** На карточке: «Открыть» не нужно (мы уже там), для planned ведём в комнату, «Результаты» — главное действие. */
   onCard?: boolean;
 };
 
@@ -28,7 +28,7 @@ export function InterviewAction({ interview, meId, size = "sm", onCard = false }
 
   if (status === "finished") {
     return (
-      <Button asChild variant="outline" size={size}>
+      <Button asChild variant={onCard ? "default" : "outline"} size={size}>
         <Link href={`/interviews/${id}/results`}>{t("results")}</Link>
       </Button>
     );
@@ -54,5 +54,10 @@ export function InterviewAction({ interview, meId, size = "sm", onCard = false }
       </Button>
     );
   }
-  return <span className="text-sm text-muted-foreground">{t("ledBy", { name: lead.display_name })}</span>;
+  const ledBy = t("ledBy", { name: lead.display_name });
+  return (
+    <span className="block truncate text-sm text-muted-foreground" title={ledBy}>
+      {ledBy}
+    </span>
+  );
 }

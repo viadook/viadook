@@ -1,58 +1,22 @@
 "use client";
 
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
-import { toast } from "sonner";
-import type { InterviewDetail, RespondentLinkIssued } from "@/api/generated/types.gen";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { CopyField } from "@/components/copy-field";
+import { StatusPill } from "@/components/status-pill";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useApiErrorMessage } from "@/features/auth/use-api-error-message";
-import { interviewsApi, interviewsKey } from "@/features/interviews/queries";
+import type { RespondentLinkController } from "@/features/interviews/use-respondent-link";
 import { useFormatDateTime } from "@/lib/use-format-date";
 
-type Confirm = "reissue" | "revoke" | null;
-
-export function RespondentLinkSection({ interview }: { interview: InterviewDetail }) {
+/** Карточка «Ссылка для респондента»: выпуск, перевыпуск, отзыв; URL виден один раз после выпуска. */
+export function RespondentLinkSection({ link }: { link: RespondentLinkController }) {
   const t = useTranslations("interviews.link");
-  const queryClient = useQueryClient();
   const errorMessage = useApiErrorMessage();
   const formatDateTime = useFormatDateTime();
-  const [issued, setIssued] = useState<RespondentLinkIssued | null>(null);
-  const [confirm, setConfirm] = useState<Confirm>(null);
-
-  const link = interview.respondent_link;
-  const closed = interview.status === "finished" || interview.archived_at !== null;
-
-  const refresh = () => queryClient.invalidateQueries({ queryKey: interviewsKey });
-
-  const issue = useMutation({
-    mutationFn: () => interviewsApi.issueLink(interview.id),
-    onSuccess: async (result) => {
-      setIssued(result);
-      setConfirm(null);
-      await refresh();
-    },
-  });
-  const revoke = useMutation({
-    mutationFn: () => interviewsApi.revokeLink(interview.id),
-    onSuccess: async () => {
-      setIssued(null);
-      setConfirm(null);
-      toast.success(t("revoked"));
-      await refresh();
-    },
-  });
-
-  const closeConfirm = () => {
-    setConfirm(null);
-    issue.reset();
-    revoke.reset();
-  };
+  const { info, issued, issue, revoke, confirm, openConfirm, closeConfirm, closed } = link;
 
   return (
     <Card>
@@ -69,38 +33,39 @@ export function RespondentLinkSection({ interview }: { interview: InterviewDetai
           </Alert>
         )}
         {issued && (
-          <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
-            <p className="text-sm font-medium">{t("issuedOnce")}</p>
+          <div className="flex flex-col gap-3 rounded-lg border border-border bg-muted/40 p-4">
+            <div>
+              <p className="text-sm font-medium">{t("shownOnce")}</p>
+              <p className="mt-0.5 text-sm text-muted-foreground">{t("copyHint")}</p>
+            </div>
             <CopyField label={t("urlLabel")} value={issued.url} />
             <p className="text-sm text-muted-foreground">
               {t("expiresAt", { date: formatDateTime(issued.expires_at) })}
             </p>
           </div>
         )}
-        {!issued && link && (
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            {link.expired ? (
-              <Badge variant="destructive">{t("expired")}</Badge>
-            ) : (
-              <Badge variant="secondary">{t("active")}</Badge>
-            )}
+        {!issued && info && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+            <StatusPill tone={info.expired ? "paused" : "live"}>
+              {info.expired ? t("expired") : t("active")}
+            </StatusPill>
             <span className="text-muted-foreground">
-              {t("expiresAt", { date: formatDateTime(link.expires_at) })}
+              {t("expiresAt", { date: formatDateTime(info.expires_at) })}
             </span>
-            <span className="text-muted-foreground">{t("hiddenHint")}</span>
+            <span className="basis-full text-muted-foreground">{t("hiddenHint")}</span>
           </div>
         )}
-        {!link && !issued && <p className="text-sm text-muted-foreground">{t("none")}</p>}
+        {!info && !issued && <p className="text-sm text-muted-foreground">{t("none")}</p>}
         {closed ? (
           <p className="text-sm text-muted-foreground">{t("closed")}</p>
         ) : (
           <div className="flex flex-wrap gap-2">
-            {link ? (
+            {info ? (
               <>
-                <Button variant="outline" onClick={() => setConfirm("reissue")}>
+                <Button variant="outline" onClick={() => openConfirm("reissue")}>
                   {t("reissue")}
                 </Button>
-                <Button variant="outline" onClick={() => setConfirm("revoke")}>
+                <Button variant="outline" onClick={() => openConfirm("revoke")}>
                   {t("revoke")}
                 </Button>
               </>

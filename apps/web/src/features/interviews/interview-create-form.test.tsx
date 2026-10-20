@@ -16,13 +16,18 @@ const project = {
   client_name: "Клиент",
   name: "Проект",
   description: null,
-  script_template: [],
+  script_template: [{ title: "Введение" }, { title: "Задачи" }],
   created_at: "2026-01-01T00:00:00Z",
   updated_at: "2026-01-01T00:00:00Z",
   archived_at: null,
 };
 const profiles = [
-  { key: "computer", title: "Компьютер", available: true, devices: [] },
+  {
+    key: "computer",
+    title: "Компьютер",
+    available: true,
+    devices: [{ device: "computer", sources: ["camera", "microphone", "screen"] }],
+  },
   { key: "mobile_app", title: "Мобильное приложение", available: false, devices: [] },
 ];
 
@@ -58,6 +63,27 @@ afterEach(() => {
 });
 
 describe("InterviewCreateForm", () => {
+  it("профиль — радиокарточка со строкой источников; недоступный выключен и помечен «Скоро»", async () => {
+    stubApi(() => json({}, 201));
+    renderForm();
+
+    const computer = await screen.findByRole("radio", { name: /Компьютер/ });
+    expect(computer).toBeChecked();
+    expect(screen.getAllByText("Компьютер: камера, микрофон, экран").length).toBeGreaterThan(0);
+
+    const soon = screen.getByRole("radio", { name: /Мобильное приложение/ });
+    expect(soon).toBeDisabled();
+    expect(screen.getByText("Скоро")).toBeInTheDocument();
+  });
+
+  it("сводка справа: клиент → проект и число этапов шаблона", async () => {
+    stubApi(() => json({}, 201));
+    renderForm();
+
+    expect(await screen.findByText("Клиент → Проект")).toBeInTheDocument();
+    expect(screen.getByText("Сценарий скопируется из шаблона проекта: 2 этапа")).toBeInTheDocument();
+  });
+
   it("показывает текст ошибки по code ответа API", async () => {
     stubApi(() => json({ code: "profile_unavailable", detail: "n/a" }, 422, "application/problem+json"));
     const user = userEvent.setup();

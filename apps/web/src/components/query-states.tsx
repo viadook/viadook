@@ -5,16 +5,17 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useApiErrorMessage } from "@/features/auth/use-api-error-message";
+import { cn } from "@/lib/utils";
 
 /** Заглушка таблицы или карточки, пока грузятся данные. */
-export function ListSkeleton({ rows = 4 }: { rows?: number }) {
+export function ListSkeleton({ rows = 4, rowClassName = "h-10" }: { rows?: number; rowClassName?: string }) {
   const t = useTranslations("common");
   return (
     <div className="flex flex-col gap-2" role="status" aria-busy="true">
       <span className="sr-only">{t("loading")}</span>
       {Array.from({ length: rows }, (_, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: статичная заглушка
-        <Skeleton key={i} className="h-10 w-full" />
+        <Skeleton key={i} className={cn("w-full", rowClassName)} />
       ))}
     </div>
   );

@@ -21,8 +21,8 @@ import {
   validateScript,
 } from "@/features/script/script-ops";
 
-/** Название и сценарий интервью: правка только в `planned`, иначе чтение с пояснением. */
-export function InterviewScriptSection({ interview }: { interview: InterviewDetail }) {
+/** Название и сценарий планируемого интервью: «Сохранить» доступна только при правках. */
+export function InterviewScriptEditor({ interview }: { interview: InterviewDetail }) {
   const t = useTranslations("interviews.script");
   const tv = useTranslations("validation");
   const queryClient = useQueryClient();
@@ -36,7 +36,6 @@ export function InterviewScriptSection({ interview }: { interview: InterviewDeta
   const [title, setTitle] = useState(saved.title);
   const [script, setScript] = useState(saved.script);
 
-  const editable = interview.status === "planned" && interview.archived_at === null;
   const trimmedTitle = title.trim();
   const titleError =
     trimmedTitle.length === 0
@@ -65,7 +64,7 @@ export function InterviewScriptSection({ interview }: { interview: InterviewDeta
         <CardTitle role="heading" aria-level={2}>
           {t("title")}
         </CardTitle>
-        <CardDescription>{editable ? t("descriptionEditable") : t("readOnlyHint")}</CardDescription>
+        <CardDescription>{t("descriptionEditable")}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {save.isError && (
@@ -77,24 +76,40 @@ export function InterviewScriptSection({ interview }: { interview: InterviewDeta
           <Label htmlFor={titleId}>{t("name")}</Label>
           <Input
             id={titleId}
-            value={editable ? title : saved.title}
+            value={title}
             onChange={(event) => setTitle(event.target.value)}
-            readOnly={!editable}
-            aria-invalid={editable && titleError !== null ? true : undefined}
+            autoComplete="off"
+            aria-invalid={titleError !== null ? true : undefined}
           />
-          {editable && titleError && <p className="text-sm text-destructive">{titleError}</p>}
+          {titleError && <p className="text-sm text-destructive">{titleError}</p>}
         </div>
         <div className="flex flex-col gap-2">
           <h3 className="text-sm font-medium">{t("stages")}</h3>
-          <ScriptEditor value={editable ? script : saved.script} onChange={setScript} readOnly={!editable} />
+          <ScriptEditor value={script} onChange={setScript} />
         </div>
-        {editable && (
-          <div>
-            <Button onClick={() => save.mutate()} disabled={!dirty || !valid || save.isPending}>
-              {save.isPending ? t("saving") : t("save")}
-            </Button>
-          </div>
-        )}
+        <div>
+          <Button onClick={() => save.mutate()} disabled={!dirty || !valid || save.isPending}>
+            {save.isPending ? t("saving") : t("save")}
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Сценарий интервью, которое уже не планируется: только чтение. */
+export function InterviewScriptReadOnly({ interview }: { interview: InterviewDetail }) {
+  const t = useTranslations("interviews.script");
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle role="heading" aria-level={2}>
+          {t("readTitle")}
+        </CardTitle>
+        <CardDescription>{t("readOnlyHint")}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <ScriptEditor value={scriptFromStages(interview.stages)} onChange={() => {}} readOnly />
       </CardContent>
     </Card>
   );

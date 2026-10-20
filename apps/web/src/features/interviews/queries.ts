@@ -1,9 +1,10 @@
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import {
   interviewsArchiveInterview,
   interviewsCreateInterview,
   interviewsDeviceProfiles,
   interviewsGetInterview,
+  interviewsInterviewsSummary,
   interviewsIssueRespondentLink,
   interviewsListInterviews,
   interviewsRevokeRespondentLink,
@@ -16,21 +17,35 @@ import { LIST_PAGE_SIZE } from "@/features/clients/queries";
 export const interviewsKey = ["interviews"] as const;
 
 export type InterviewFilters = {
-  status?: InterviewStatus | null;
+  /** Любой из статусов; `null` — без фильтра. */
+  statuses?: InterviewStatus[] | null;
+  /** Поиск по названию интервью, проекта, клиента. */
+  q?: string;
   clientId?: string | null;
   projectId?: string | null;
   includeArchived?: boolean;
 };
 
+/** Счётчики вкладок списка (без архивных). */
+export function useInterviewsSummary() {
+  return useQuery({
+    queryKey: [...interviewsKey, "summary"],
+    queryFn: async () => (await interviewsInterviewsSummary({ throwOnError: true })).data,
+  });
+}
+
 export function useInterviewsList(filters: InterviewFilters) {
   return useInfiniteQuery({
     queryKey: [...interviewsKey, "list", filters],
     initialPageParam: null as string | null,
+    // При смене вкладки или поиска показываем прежний список, пока грузится новый, — без мерцания скелетона
+    placeholderData: keepPreviousData,
     queryFn: async ({ pageParam }) =>
       (
         await interviewsListInterviews({
           query: {
-            status: filters.status ? [filters.status] : null,
+            status: filters.statuses ?? null,
+            q: filters.q?.trim() || null,
             client_id: filters.clientId ?? null,
             project_id: filters.projectId ?? null,
             include_archived: filters.includeArchived ?? false,
