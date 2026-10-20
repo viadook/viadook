@@ -3,32 +3,33 @@
 import { RoomContext } from "@livekit/components-react";
 import { useMutation } from "@tanstack/react-query";
 import { ConnectionState } from "livekit-client";
-import Link from "next/link";
+import { Pause } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { roomFinish, roomStart } from "@/api/generated/sdk.gen";
 import type { InterviewDetail, InterviewerStateOut } from "@/api/generated/types.gen";
+import { Timecode } from "@/components/timecode";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
 import { useLivekitRoom } from "@/features/livekit/use-livekit-room";
 import { ApiError } from "@/lib/api";
-import { AudioPicker, Gallery } from "./gallery";
+import { PrepCard } from "./prep-card";
 import { useRefreshRoom, useRoomToken } from "./room-api";
-import { SourceChips, useReasonText } from "./source-chips";
-import { canStartInterview, formatElapsed, missingSources, roomActions } from "./timeline";
+import { RoomTopBar } from "./room-top-bar";
+import { useReasonText } from "./source-chips";
+import { Stage } from "./stage";
+import {
+  canStartInterview,
+  formatElapsed,
+  lowerFirst,
+  missingSources,
+  pauseReasonItems,
+  roomActions,
+  uniqueTexts,
+} from "./timeline";
 import { TimelinePanel } from "./timeline-panel";
 import { useRoomErrorMessage } from "./use-room-error";
+import { useServerNow } from "./use-server-now";
 
 interface RoomViewProps {
   interviewId: string;
@@ -36,13 +37,14 @@ interface RoomViewProps {
   state: InterviewerStateOut;
 }
 
-/** Рабочая комната ведущего: таймлайн слева, галерея потоков справа. */
+/** Рабочая комната ведущего: верхняя панель, метки и лента слева, сцена потоков справа — всё в одном экране. */
 export function RoomView({ interviewId, interview, state }: RoomViewProps) {
   const t = useTranslations("room");
   const router = useRouter();
   const errorMessage = useRoomErrorMessage();
   const refresh = useRefreshRoom(interviewId);
   const actions = roomActions(state.status);
+  const nowMs = useServerNow(state.server_time);
 
   const tokenQuery = useRoomToken(interviewId, actions.canConnect);
   const token = tokenQuery.data;
@@ -95,6 +97,11 @@ export function RoomView({ interviewId, interview, state }: RoomViewProps) {
   const missing = missingSources(state.sources);
   const canStart = canStartInterview(state.status, state.sources);
   const missingNames = missing.map((s) => t(`sourceNameLower.${s}`)).join(", ");
+  const startHint =
+    state.sources.length === 0 || missing.length === state.sources.length
+      ? t("actions.startWaiting")
+      : t("actions.startBlocked", { missing: missingNames });
+  const allLive = state.sources.length > 0 && missing.length === 0;
 
   const connectionNote = (() => {
     if (tokenQuery.isError) return t("connection.failed");
@@ -103,19 +110,8 @@ export function RoomView({ interviewId, interview, state }: RoomViewProps) {
     return null;
   })();
 
-  const media = room ? (
-    <RoomContext.Provider value={room}>
-      <div className="flex flex-col gap-4">
-        <Gallery sources={state.sources} />
-        <AudioPicker />
-      </div>
-    </RoomContext.Provider>
-  ) : null;
-
-  return (
-    <div className="flex flex-col gap-4" data-testid="room">
-      <RoomHeader state={state} title={interview.title} interviewId={interviewId} />
-      {state.status === "paused" ? <PauseBanner state={state} /> : null}
+  const notices = (
+    <>
       {connectionNote ? (
         <Alert role="status">
           <AlertDescription>{connectionNote}</AlertDescription>
@@ -126,138 +122,108 @@ export function RoomView({ interviewId, interview, state }: RoomViewProps) {
           <AlertDescription>{t("connection.devices")}</AlertDescription>
         </Alert>
       ) : null}
+      {start.isError ? (
+        <Alert variant="destructive" role="alert">
+          <AlertDescription>
+            {start.error instanceof ApiError && start.error.code === "source_missing" && missingNames
+              ? t("actions.startMissing", { missing: missingNames })
+              : errorMessage(start.error)}
+          </AlertDescription>
+        </Alert>
+      ) : null}
+      {finish.isError ? (
+        <Alert variant="destructive" role="alert">
+          <AlertDescription>{errorMessage(finish.error)}</AlertDescription>
+        </Alert>
+      ) : null}
+    </>
+  );
+  const hasNotices = Boolean(connectionNote) || devicesFailed || start.isError || finish.isError;
 
-      <div className="flex flex-col gap-6 lg:flex-row">
-        <aside className="flex w-full shrink-0 flex-col gap-4 lg:w-90">
+  const waiting = state.status === "waiting";
+  const pauseBanner = state.status === "paused" ? <PauseBanner state={state} /> : null;
+
+  return (
+    <div className="flex h-full flex-col" data-testid="room">
+      <RoomTopBar
+        interviewId={interviewId}
+        title={interview.title}
+        status={state.status}
+        startedAt={state.started_at}
+        nowMs={nowMs}
+        sources={state.sources}
+        actions={actions}
+        canStart={canStart}
+        startHint={startHint}
+        starting={start.isPending}
+        finishing={finish.isPending}
+        onStart={() => start.mutate()}
+        onFinish={() => finish.mutate()}
+      />
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(340px,400px)_1fr]">
+        <aside className="min-h-0 border-r bg-card" aria-label={t("timeline.title")}>
           <TimelinePanel
             interviewId={interviewId}
             stages={interview.stages}
             marks={state.marks}
             events={state.events}
             startedAt={state.started_at}
+            nowMs={nowMs}
             canMark={actions.canMark}
             onChanged={refresh}
           />
         </aside>
-
-        <section className="flex min-w-0 flex-1 flex-col gap-4" aria-label={t("gallery.title")}>
-          <SourceChips sources={state.sources} />
-          <div className="flex flex-wrap items-center gap-3">
-            {actions.canStart ? (
-              <Button onClick={() => start.mutate()} disabled={!canStart || start.isPending}>
-                {start.isPending ? t("actions.starting") : t("actions.start")}
-              </Button>
-            ) : null}
-            {actions.canFinish ? (
-              <Dialog>
-                <DialogTrigger asChild>
-                  <Button variant="outline" disabled={finish.isPending}>
-                    {finish.isPending ? t("actions.finishing") : t("actions.finish")}
-                  </Button>
-                </DialogTrigger>
-                <DialogContent>
-                  <DialogHeader>
-                    <DialogTitle>{t("finishDialog.title")}</DialogTitle>
-                    <DialogDescription>{t("finishDialog.description")}</DialogDescription>
-                  </DialogHeader>
-                  <DialogFooter>
-                    <DialogClose asChild>
-                      <Button variant="outline">{t("finishDialog.cancel")}</Button>
-                    </DialogClose>
-                    <DialogClose asChild>
-                      <Button variant="destructive" onClick={() => finish.mutate()}>
-                        {t("finishDialog.confirm")}
-                      </Button>
-                    </DialogClose>
-                  </DialogFooter>
-                </DialogContent>
-              </Dialog>
-            ) : null}
-            {actions.canStart && !canStart ? (
-              <span className="text-sm text-muted-foreground" data-testid="start-hint">
-                {state.sources.length === 0 || missing.length === state.sources.length
-                  ? t("actions.startWaiting")
-                  : t("actions.startBlocked", { missing: missingNames })}
-              </span>
-            ) : null}
-          </div>
-          {start.isError ? (
-            <Alert variant="destructive" role="alert">
-              <AlertDescription>
-                {start.error instanceof ApiError && start.error.code === "source_missing" && missingNames
-                  ? t("actions.startMissing", { missing: missingNames })
-                  : errorMessage(start.error)}
-              </AlertDescription>
-            </Alert>
-          ) : null}
-          {finish.isError ? (
-            <Alert variant="destructive" role="alert">
-              <AlertDescription>{errorMessage(finish.error)}</AlertDescription>
-            </Alert>
-          ) : null}
-          {media}
-        </section>
+        <div className="flex min-h-0 min-w-0 flex-col">
+          {hasNotices ? <div className="flex flex-col gap-2 px-4 pt-4">{notices}</div> : null}
+          {room ? (
+            <RoomContext.Provider value={room}>
+              {waiting ? (
+                <PrepCard interviewId={interviewId} sources={state.sources} allLive={allLive} hasRoom />
+              ) : (
+                <Stage sources={state.sources} overlay={pauseBanner} />
+              )}
+            </RoomContext.Provider>
+          ) : waiting ? (
+            <PrepCard interviewId={interviewId} sources={state.sources} allLive={allLive} hasRoom={false} />
+          ) : (
+            <div className="relative flex min-h-0 flex-1 p-4">
+              {pauseBanner ? <div className="absolute inset-x-4 top-4">{pauseBanner}</div> : null}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
 }
 
-function RoomHeader({
-  state,
-  title,
-  interviewId,
-}: {
-  state: InterviewerStateOut;
-  title: string;
-  interviewId: string;
-}) {
-  const t = useTranslations("room");
-  const actions = roomActions(state.status);
-  return (
-    <header className="flex flex-wrap items-center justify-between gap-3">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold">{title}</h1>
-        <p className="text-sm text-muted-foreground">
-          {t("title")} · {t(`status.${state.status}`)}
-        </p>
-      </div>
-      <div className="flex items-center gap-4">
-        {actions.recording ? (
-          <span
-            className="inline-flex items-center gap-2 text-sm font-medium"
-            data-testid="recording-indicator"
-          >
-            <span aria-hidden="true" className="size-2.5 rounded-full bg-destructive" />
-            {t("recording")}
-          </span>
-        ) : null}
-        <Link className="text-sm underline-offset-4 hover:underline" href={`/interviews/${interviewId}`}>
-          {t("back")}
-        </Link>
-      </div>
-    </header>
-  );
-}
-
 function PauseBanner({ state }: { state: InterviewerStateOut }) {
-  const t = useTranslations("room");
+  const t = useTranslations("room.pause");
   const reasonText = useReasonText();
-  const lost = state.pause?.lost.length ? state.pause.lost : state.sources.filter((s) => s.state !== "live");
-  const reason = lost.map((item) => reasonText(item)).join("; ");
+  const items = pauseReasonItems(state.pause, state.sources);
+  const reason = uniqueTexts(items.map((item) => lowerFirst(reasonText(item)))).join("; ");
   const since = state.pause?.since ? formatElapsed(state.pause.since, state.started_at) : null;
   return (
-    <Alert
+    <div
       role="alert"
-      className="border-2 border-status-paused bg-status-paused/10"
       data-testid="pause-banner"
+      className="flex items-start gap-3 rounded-lg border-2 border-status-paused bg-status-paused-soft px-4 py-3 text-foreground"
     >
-      <AlertDescription className="text-foreground">
-        <p className="text-base font-semibold">{t("pause.banner", { reason })}</p>
-        <p className="text-sm text-muted-foreground">
-          {since ? `${t("pause.since", { time: since })}. ` : ""}
-          {t("pause.hint")}
+      <Pause aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
+      <div className="flex flex-col gap-0.5">
+        <p className="text-base font-semibold">
+          {t("banner", { reason })}
+          {since ? (
+            <>
+              {" · "}
+              {t.rich("since", {
+                time: since,
+                tc: (chunks) => <Timecode className="text-sm">{chunks}</Timecode>,
+              })}
+            </>
+          ) : null}
         </p>
-      </AlertDescription>
-    </Alert>
+        <p className="text-sm text-muted-foreground">{t("hint")}</p>
+      </div>
+    </div>
   );
 }

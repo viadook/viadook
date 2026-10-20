@@ -4,12 +4,20 @@ import {
   buildFeed,
   canStartInterview,
   formatElapsed,
+  type HotkeyEventLike,
+  isMarkHotkey,
+  lostFromPayload,
+  lowerFirst,
   mergeEvents,
   missingSources,
   openIntervalFor,
   pauseIntervals,
+  pauseReasonItems,
   roomActions,
+  runningTime,
+  serverNowMs,
   stageTitles,
+  uniqueTexts,
 } from "./timeline";
 
 const START = "2026-10-20T10:00:00Z";
@@ -110,9 +118,17 @@ describe("паузы и лента", () => {
 
   it("собирает интервалы паузы, последняя может быть незакрытой", () => {
     expect(pauseIntervals(events)).toEqual([
-      { start: "2026-10-20T10:01:00Z", end: "2026-10-20T10:02:30Z" },
-      { start: "2026-10-20T10:04:00Z", end: null },
+      { start: "2026-10-20T10:01:00Z", end: "2026-10-20T10:02:30Z", lost: [] },
+      { start: "2026-10-20T10:04:00Z", end: null, lost: [] },
     ]);
+  });
+
+  it("причина паузы берётся из payload события и пропускает незнакомое", () => {
+    const paused = event(7, "interview_paused", "2026-10-20T10:05:00Z", {
+      lost: [{ device: "computer", source: "screen", reason: "user_stopped" }, { source: "tv" }, null],
+    });
+    expect(pauseIntervals([paused])[0]?.lost).toEqual([{ source: "screen", reason: "user_stopped" }]);
+    expect(lostFromPayload({})).toEqual([]);
   });
 
   it("лента: новые сверху, метки и события вместе, паузы одной строкой", () => {
@@ -164,5 +180,83 @@ describe("этапы", () => {
     ];
     expect(openIntervalFor(marks, "s1")?.id).toBe("b");
     expect(openIntervalFor(marks, "s2")).toBeUndefined();
+  });
+});
+
+const src = (source: SourceOut["source"], state: SourceOut["state"], reason?: string): SourceOut => ({
+  device: "computer",
+  source,
+  state,
+  reason: reason ?? null,
+});
+
+describe("serverNowMs / runningTime", () => {
+  it("время сервера плюс прошедшее по часам браузера с получения ответа", () => {
+    const received = 1_000_000;
+    expect(serverNowMs("2026-10-20T10:00:10Z", received, received + 2500)).toBe(
+      Date.parse("2026-10-20T10:00:12.500Z"),
+    );
+  });
+
+  it("часы браузера, ушедшие назад, не отматывают время", () => {
+    expect(serverNowMs("2026-10-20T10:00:10Z", 5000, 4000)).toBe(Date.parse("2026-10-20T10:00:10Z"));
+  });
+
+  it("длительность активного интервала мм:сс", () => {
+    const now = Date.parse("2026-10-20T10:02:05Z");
+    expect(runningTime("2026-10-20T10:00:00Z", now)).toBe("02:05");
+    expect(runningTime("2026-10-20T10:03:00Z", now)).toBe("00:00");
+  });
+});
+
+describe("горячая клавиша M", () => {
+  const key = (patch: Partial<HotkeyEventLike> = {}): HotkeyEventLike => ({
+    code: "KeyM",
+    key: "m",
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+    shiftKey: false,
+    repeat: false,
+    defaultPrevented: false,
+    ...patch,
+  });
+
+  it("срабатывает на странице и на любой раскладке", () => {
+    expect(isMarkHotkey(key(), document.body)).toBe(true);
+    expect(isMarkHotkey(key({ code: "", key: "ь" }), document.body)).toBe(true);
+  });
+
+  it("не срабатывает при вводе в поле, в диалоге и с модификаторами", () => {
+    const input = document.createElement("input");
+    const area = document.createElement("textarea");
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    const inside = document.createElement("button");
+    dialog.append(inside);
+    document.body.append(input, area, dialog);
+    expect(isMarkHotkey(key(), input)).toBe(false);
+    expect(isMarkHotkey(key(), area)).toBe(false);
+    expect(isMarkHotkey(key(), inside)).toBe(false);
+    expect(isMarkHotkey(key({ ctrlKey: true }), document.body)).toBe(false);
+    expect(isMarkHotkey(key({ repeat: true }), document.body)).toBe(false);
+    expect(isMarkHotkey(key({ defaultPrevented: true }), document.body)).toBe(false);
+    expect(isMarkHotkey(key({ code: "KeyN", key: "n" }), document.body)).toBe(false);
+  });
+});
+
+describe("текст причины паузы", () => {
+  it("берёт потерянные источники из паузы, иначе — все не live", () => {
+    const sources = [src("camera", "live"), src("screen", "lost", "user_stopped")];
+    expect(pauseReasonItems(null, sources)).toEqual([{ source: "screen", reason: "user_stopped" }]);
+    expect(pauseReasonItems({ since: null, lost: [src("microphone", "lost", "muted")] }, sources)).toEqual([
+      { source: "microphone", reason: "muted" },
+    ]);
+  });
+
+  it("первая буква строчная, повторы убираются", () => {
+    expect(lowerFirst("Респондент остановил показ экрана")).toBe("респондент остановил показ экрана");
+    expect(lowerFirst("")).toBe("");
+    expect(uniqueTexts(["а", "б", "а"])).toEqual(["а", "б"]);
   });
 });
