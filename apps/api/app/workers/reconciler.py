@@ -54,6 +54,8 @@ async def _loop() -> None:
 
 
 def start_reconciler() -> asyncio.Task | None:
+    if not get_settings().reconciler_enabled:
+        return None
     return asyncio.create_task(_loop(), name="reconciler")
 
 
