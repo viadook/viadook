@@ -9,6 +9,7 @@ const ALL = "__all__";
 type Option = { value: string; label: string };
 
 type Props = {
+  /** Подпись для скринридеров; визуально поле подписано пунктом «Все …». */
   label: string;
   allLabel: string;
   value: string | null;
@@ -17,18 +18,20 @@ type Props = {
   disabled?: boolean;
 };
 
-/** Фильтр-список с пунктом «Все»: подпись над полем, пустое значение = `null`. */
+/** Компактный фильтр-список с пунктом «Все»: пустое значение = `null`. */
 export function FilterSelect({ label, allLabel, value, onChange, options, disabled }: Props) {
   const id = useId();
   return (
-    <div className="flex flex-col gap-1.5">
-      <Label htmlFor={id}>{label}</Label>
+    <div>
+      <Label htmlFor={id} className="sr-only">
+        {label}
+      </Label>
       <Select
         value={value ?? ALL}
         onValueChange={(next) => onChange(next === ALL ? null : next)}
         disabled={disabled}
       >
-        <SelectTrigger id={id} className="w-52">
+        <SelectTrigger id={id} size="sm" className="w-44">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

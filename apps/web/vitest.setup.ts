@@ -9,3 +9,10 @@ afterEach(() => {
 
 // В Node Request не понимает относительные URL (в браузере они разрешаются сами).
 client.setConfig({ baseUrl: "http://localhost" });
+
+// jsdom не знает ResizeObserver, а Radix (радиокнопки, меню) его использует
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
