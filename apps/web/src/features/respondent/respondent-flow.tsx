@@ -1,21 +1,21 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { CircleCheck, Clock, Laptop, Link2Off } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api";
+import { ConsentScreen } from "./consent-screen";
 import { createSession, fetchLinkInfo, linkInfoQueryKey } from "./respondent-api";
 import { MessageScreen } from "./screens";
 import { clearSessionToken, readSessionToken, saveSessionToken } from "./session-store";
 import { SessionView } from "./session-view";
+import { RespondentShell } from "./shell";
 import { useRespondentErrorMessage } from "./use-respondent-error";
-import { isUnsupportedBrowser, pickDevice, readBrowserEnvironment } from "./wizard";
+import { isUnsupportedBrowser, pickDevice, readBrowserEnvironment, wizardSteps } from "./wizard";
 
 /** Весь путь респондента по ссылке: ссылка → согласие → сессия → мастер → интервью. */
 export function RespondentFlow({ linkToken }: { linkToken: string }) {
@@ -62,35 +62,64 @@ export function RespondentFlow({ linkToken }: { linkToken: string }) {
   if (linkQuery.isError) {
     const error = linkQuery.error;
     if (error instanceof ApiError && error.code === "link_expired") {
-      return <MessageScreen title={t("linkExpired.title")} description={t("linkExpired.description")} />;
+      return (
+        <RespondentShell>
+          <MessageScreen
+            icon={Clock}
+            title={t("linkExpired.title")}
+            description={t("linkExpired.description")}
+          />
+        </RespondentShell>
+      );
     }
     if (error instanceof ApiError && error.code === "link_invalid") {
-      return <MessageScreen title={t("linkInvalid.title")} description={t("linkInvalid.description")} />;
+      return (
+        <RespondentShell>
+          <MessageScreen
+            icon={Link2Off}
+            title={t("linkInvalid.title")}
+            description={t("linkInvalid.description")}
+          />
+        </RespondentShell>
+      );
     }
     return (
-      <Alert variant="destructive" role="alert">
-        <AlertDescription className="flex flex-col gap-3">
-          {errorMessage(error)}
-          <Button variant="outline" size="sm" className="w-fit" onClick={() => linkQuery.refetch()}>
-            {tc("retry")}
-          </Button>
-        </AlertDescription>
-      </Alert>
+      <RespondentShell>
+        <Alert variant="destructive" role="alert">
+          <AlertDescription className="flex flex-col gap-3">
+            {errorMessage(error)}
+            <Button variant="outline" size="sm" className="w-fit" onClick={() => linkQuery.refetch()}>
+              {tc("retry")}
+            </Button>
+          </AlertDescription>
+        </Alert>
+      </RespondentShell>
     );
   }
 
   if (!info || sessionToken === undefined) {
     return (
-      <div className="flex flex-col gap-4" aria-busy="true">
-        <p className="sr-only">{t("loading")}</p>
-        <Skeleton className="h-8 w-2/3" />
-        <Skeleton className="h-40 w-full" />
-      </div>
+      <RespondentShell>
+        <div className="flex flex-col gap-4" aria-busy="true">
+          <p className="sr-only">{t("loading")}</p>
+          <Skeleton className="h-8 w-2/3" />
+          <Skeleton className="h-40 w-full" />
+        </div>
+      </RespondentShell>
     );
   }
 
   if (info.status === "finished") {
-    return <MessageScreen title={t("finished.title")} description={t("finished.description")} />;
+    return (
+      <RespondentShell title={info.interview_title}>
+        <MessageScreen
+          icon={CircleCheck}
+          tone="success"
+          title={t("finished.title")}
+          description={t("finished.description")}
+        />
+      </RespondentShell>
+    );
   }
 
   if (sessionToken) {
@@ -99,45 +128,30 @@ export function RespondentFlow({ linkToken }: { linkToken: string }) {
 
   const needsScreen = info.devices.some((d) => d.sources.includes("screen"));
   if (unsupported || isUnsupportedBrowser(readBrowserEnvironment(), needsScreen)) {
-    return <MessageScreen title={t("unsupported.title")} description={t("unsupported.description")} />;
+    return (
+      <RespondentShell title={info.interview_title}>
+        <MessageScreen
+          icon={Laptop}
+          tone="attention"
+          title={t("unsupported.title")}
+          description={t("unsupported.description")}
+        />
+      </RespondentShell>
+    );
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-xl" role="heading" aria-level={1}>
-          {t("consent.title")}
-        </CardTitle>
-        <CardDescription>{t("consent.intro", { title: info.interview_title })}</CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        <p className="text-sm leading-relaxed">{t("consent.text")}</p>
-        <p className="text-xs text-muted-foreground">
-          {t("consent.version", { version: info.consent_version })}
-        </p>
-        <div className="flex items-start gap-3">
-          <Checkbox
-            id="consent"
-            checked={consentChecked}
-            onCheckedChange={(value) => setConsentChecked(value === true)}
-          />
-          <Label htmlFor="consent" className="leading-snug">
-            {t("consent.checkbox")}
-          </Label>
-        </div>
-        {start.isError && !unsupported ? (
-          <Alert variant="destructive" role="alert">
-            <AlertDescription>{errorMessage(start.error)}</AlertDescription>
-          </Alert>
-        ) : null}
-        <Button
-          className="w-fit"
-          disabled={!consentChecked || start.isPending}
-          onClick={() => start.mutate()}
-        >
-          {start.isPending ? t("consent.submitting") : t("consent.submit")}
-        </Button>
-      </CardContent>
-    </Card>
+    <RespondentShell title={info.interview_title} step="consent">
+      <ConsentScreen
+        interviewTitle={info.interview_title}
+        consentVersion={info.consent_version}
+        sources={wizardSteps(info.devices).map((step) => step.source)}
+        checked={consentChecked}
+        onCheckedChange={setConsentChecked}
+        submitting={start.isPending}
+        error={start.isError && !unsupported ? errorMessage(start.error) : null}
+        onSubmit={() => start.mutate()}
+      />
+    </RespondentShell>
   );
 }

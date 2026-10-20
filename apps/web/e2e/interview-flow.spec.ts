@@ -62,27 +62,50 @@ async function prepareInterview(request: APIRequestContext, origin: string) {
   return { id: interview.id as string, linkToken: (await link.json()).token as string };
 }
 
-/** Снимки шагов для ручной проверки: включаются переменной E2E_SHOTS=<папка>. */
+/** Снимки шагов для ручной проверки: включаются переменной E2E_SHOTS=<папка>; светлая и тёмная темы. */
 async function shot(page: Page, name: string) {
   const dir = process.env.E2E_SHOTS;
-  if (dir) await page.screenshot({ path: `${dir}/${name}.png` });
+  if (!dir) return;
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.screenshot({ path: `${dir}/${name}.png` });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${dir}/${name}-dark.png` });
+  await page.emulateMedia({ colorScheme: "light" });
 }
+
+/** Комната занимает экран целиком: страница не прокручивается. */
+async function expectNoPageScroll(page: Page) {
+  const overflow = await page.evaluate(() => ({
+    y: document.documentElement.scrollHeight - window.innerHeight,
+    x: document.documentElement.scrollWidth - window.innerWidth,
+  }));
+  expect(overflow.y).toBeLessThanOrEqual(0);
+  expect(overflow.x).toBeLessThanOrEqual(0);
+}
+
+const ENABLE_BUTTON = {
+  camera: "Включить камеру",
+  microphone: "Включить микрофон",
+  screen: "Показать экран",
+} as const;
 
 async function newPage(browser: Browser, baseURL: string) {
   const context = await browser.newContext({ baseURL, permissions: ["camera", "microphone"] });
   return { context, page: await context.newPage() };
 }
 
-test("интервью целиком: комната, мастер респондента, метка, пауза, продолжение, завершение", async ({
+test("интервью целиком: комната, мастер респондента, метки, пауза, продолжение, завершение", async ({
   browser,
 }, testInfo) => {
   test.skip(!email || !password, "E2E_EMAIL / E2E_PASSWORD не заданы");
-  test.setTimeout(120_000);
+  test.setTimeout(150_000);
   const baseURL = String(testInfo.project.use.baseURL);
 
   const interviewer = await newPage(browser, baseURL);
   const respondent = await newPage(browser, baseURL);
   await interviewer.page.setViewportSize({ width: 1440, height: 900 });
+  await respondent.page.setViewportSize({ width: 1100, height: 800 });
   await recordDisplayCapture(respondent.page);
   try {
     const { id, linkToken } = await prepareInterview(interviewer.context.request, baseURL);
@@ -103,65 +126,101 @@ test("интервью целиком: комната, мастер респон
     await guest.getByLabel("Согласен на запись видео, звука и экрана").click();
     await proceed.click();
 
-    // Мастер: три источника, «Включено» только после подтверждения сервером.
-    await expect(guest.getByText("Шаг 1: Включите камеру")).toBeVisible();
-    for (const source of ["camera", "microphone", "screen"]) {
+    // Проверка: по одному шагу, «Включено» только после подтверждения сервером.
+    await expect(guest.getByText("Шаг 1 из 3: Включите камеру")).toBeVisible();
+    await expect(guest.getByRole("button", { name: ENABLE_BUTTON.camera })).toBeEnabled();
+    await shot(guest, "02-respondent-check");
+    for (const source of ["camera", "microphone", "screen"] as const) {
       const card = guest.getByTestId(`source-card-${source}`);
-      await card.getByRole("button", { name: "Включить", exact: true }).click();
+      await card.getByRole("button", { name: ENABLE_BUTTON[source] }).click();
       await expect(card).toHaveAttribute("data-state", "live", { timeout: 20_000 });
       await expect(card.getByText("Включено")).toBeVisible();
     }
-    await expect(guest.getByText("Всё готово, ждите начала")).toBeVisible();
-    await shot(guest, "02-respondent-ready");
+    await expect(guest.getByRole("heading", { name: "Всё готово" })).toBeVisible();
+    await shot(guest, "03-respondent-ready");
 
-    // Интервьюер видит потоки и запускает интервью.
+    // Интервьюер видит источники и свою камеру в карточке подготовки, затем запускает интервью.
     for (const source of ["camera", "microphone", "screen"]) {
       await expect(room.getByTestId(`source-chip-${source}`)).toHaveAttribute("data-state", "live");
     }
-    await expect(room.locator("video").first()).toBeVisible();
-    await shot(room, "03-room-before-start");
+    await expect(room.getByTestId("prep-ready")).toHaveText("Всё готово — можно начинать");
+    await expect(room.getByTestId("prep-card").locator("video").first()).toBeVisible();
+    await expectNoPageScroll(room);
+    await shot(room, "04-room-before-start");
     await room.getByRole("button", { name: "Начать интервью" }).click();
     await expect(room.getByTestId("recording-indicator")).toBeVisible();
     await expect(guest.getByRole("heading", { name: "Идёт интервью" })).toBeVisible();
-    await shot(guest, "06-respondent-running");
+    await expect(room.getByTestId("tile-main").locator("video")).toBeVisible();
+    await shot(guest, "07-respondent-running");
 
-    // Метки: свободная и интервал по этапу.
+    // Метки: быстрая метка, интервал по этапу, клавиша M.
+    const feedTab = room.getByRole("tab", { name: "Лента" });
+    const marksTab = room.getByRole("tab", { name: "Метки" });
     await room.getByLabel("Название").fill("Метка e2e");
-    await room.getByRole("button", { name: "Добавить метку" }).click();
+    await room.getByRole("button", { name: "Добавить", exact: true }).click();
+    await feedTab.click();
     await expect(room.getByTestId("feed-mark").filter({ hasText: "Метка e2e" })).toBeVisible();
+    await marksTab.click();
     const firstStage = room.locator('[data-testid^="stage-"]').first();
-    await firstStage.getByRole("button", { name: "Начать (интервал)" }).click();
-    await expect(firstStage.getByRole("button", { name: "Закончить" })).toBeEnabled();
-    await firstStage.getByRole("button", { name: "Закончить" }).click();
-    await expect(firstStage.getByRole("button", { name: "Начать (интервал)" })).toBeEnabled();
+    await firstStage.getByRole("button", { name: "Начать интервал" }).click();
+    await expect(firstStage).toHaveAttribute("data-open", "true");
+    await expect(firstStage.getByTestId("interval-running")).toBeVisible();
+    await firstStage.getByRole("button", { name: "Закончить интервал" }).click();
+    await expect(firstStage.getByRole("button", { name: "Начать интервал" })).toBeEnabled();
+
+    // M в поле ввода не ставит метку; вне поля — ставит и сразу открывает комментарий.
+    await room.getByLabel("Название").pressSequentially("m");
+    await expect(room.getByTestId("just-marked")).toHaveCount(0);
+    await room.getByLabel("Название").clear();
+    await room.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await room.keyboard.press("m");
+    const justMarked = room.getByTestId("just-marked");
+    await expect(justMarked).toBeVisible();
+    await expect(justMarked.getByLabel("Комментарий к метке")).toBeFocused();
+    await room.keyboard.type("Комментарий с клавиши");
+    await room.keyboard.press("Enter");
+    await expect(justMarked).toHaveCount(0);
+    await feedTab.click();
+    await expect(room.getByTestId("feed-mark").filter({ hasText: "Комментарий с клавиши" })).toBeVisible();
+    await shot(room, "05-room-running");
+    await marksTab.click();
 
     // Респондент останавливает показ экрана — пауза у обоих.
     await stopScreenShare(guest);
-    await expect(room.getByTestId("pause-banner")).toContainText("Респондент остановил показ экрана", {
+    await expect(room.getByTestId("pause-banner")).toContainText("остановил показ экрана", {
       timeout: 20_000,
     });
     await expect(guest.getByTestId("pause-banner")).toContainText("Вы остановили показ экрана");
-    await expect(room.getByTestId("feed-pause")).toBeVisible();
-    await shot(room, "04-room-paused");
-    await shot(guest, "05-respondent-paused");
+    await shot(room, "06-room-paused");
+    await shot(guest, "08-respondent-paused");
 
-    // Метки на паузе доступны.
+    // Метки на паузе доступны; пауза с причиной видна в ленте.
     await room.getByLabel("Название").fill("Метка на паузе");
-    await room.getByRole("button", { name: "Добавить метку" }).click();
+    await room.getByRole("button", { name: "Добавить", exact: true }).click();
+    await feedTab.click();
     await expect(room.getByTestId("feed-mark").filter({ hasText: "Метка на паузе" })).toBeVisible();
+    await expect(room.getByTestId("feed-pause")).toContainText("остановил показ экрана");
+    await marksTab.click();
 
     // Включить снова — интервью продолжается.
     await guest.getByRole("button", { name: "Включить снова: Экран" }).click();
     await expect(room.getByTestId("pause-banner")).toBeHidden({ timeout: 20_000 });
     await expect(guest.getByRole("heading", { name: "Идёт интервью" })).toBeVisible();
 
-    await shot(room, "07-room-running-after-resume");
+    // Меньший экран: ничего не обрезается, страница не прокручивается, панель меток работает.
+    await room.setViewportSize({ width: 1024, height: 768 });
+    await expectNoPageScroll(room);
+    await expect(room.getByRole("button", { name: "Завершить интервью" })).toBeVisible();
+    await expect(room.getByLabel("Название")).toBeVisible();
+    await shot(room, "09-room-1024");
+    await room.setViewportSize({ width: 1440, height: 900 });
 
     // Завершение.
     await room.getByRole("button", { name: "Завершить интервью" }).click();
     await room.getByRole("dialog").getByRole("button", { name: "Завершить" }).click();
     await expect(room).toHaveURL(new RegExp(`/interviews/${id}/results$`));
     await expect(guest.getByText("Спасибо, интервью завершено")).toBeVisible({ timeout: 10_000 });
+    await shot(guest, "10-respondent-thanks");
   } finally {
     await interviewer.context.close();
     await respondent.context.close();

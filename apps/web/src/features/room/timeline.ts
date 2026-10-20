@@ -2,6 +2,7 @@ import type {
   EventOut,
   InterviewStatus,
   MarkOut,
+  PauseOut,
   Source,
   SourceOut,
   StageOut,
@@ -17,7 +18,12 @@ export function formatElapsed(at: string, startedAt: string | null | undefined):
   if (!startedAt) return null;
   const ms = Date.parse(at) - Date.parse(startedAt);
   if (Number.isNaN(ms) || ms < 0) return null;
-  const total = Math.floor(ms / 1000);
+  return formatClockMs(ms);
+}
+
+/** «мм:сс» для длительности в миллисекундах; от часа — `ч:мм:сс`. */
+export function formatClockMs(ms: number): string {
+  const total = Math.floor(Math.max(ms, 0) / 1000);
   const hours = Math.floor(total / 3600);
   const minutes = Math.floor((total % 3600) / 60);
   const seconds = total % 60;
@@ -59,10 +65,32 @@ export function canStartInterview(status: InterviewStatus, sources: SourceOut[])
   return roomActions(status).canStart && sources.length > 0 && missingSources(sources).length === 0;
 }
 
+/** Источник, из-за которого встало интервью, с кодом причины. */
+export interface LostSource {
+  source: Source;
+  reason: string | null;
+}
+
 export interface PauseInterval {
   start: string;
   /** `null` — пауза ещё идёт. */
   end: string | null;
+  /** Что потерялось к моменту паузы (из события `interview_paused`). */
+  lost: LostSource[];
+}
+
+const SOURCES: readonly Source[] = ["camera", "microphone", "screen"];
+
+/** Потерянные источники из `payload.lost` события паузы; незнакомые записи пропускаем. */
+export function lostFromPayload(payload: EventOut["payload"]): LostSource[] {
+  const raw = payload?.lost;
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((item): LostSource[] => {
+    const record = item as { source?: unknown; reason?: unknown } | null;
+    const source = SOURCES.find((known) => known === record?.source);
+    if (!source) return [];
+    return [{ source, reason: typeof record?.reason === "string" ? record.reason : null }];
+  });
 }
 
 /** Интервалы паузы по событиям `interview_paused` / `interview_resumed`. */
@@ -70,7 +98,7 @@ export function pauseIntervals(events: EventOut[]): PauseInterval[] {
   const result: PauseInterval[] = [];
   for (const event of [...events].sort((a, b) => a.seq - b.seq)) {
     if (event.type === "interview_paused") {
-      result.push({ start: event.at, end: null });
+      result.push({ start: event.at, end: null, lost: lostFromPayload(event.payload) });
     } else if (event.type === "interview_resumed") {
       const open = result[result.length - 1];
       if (open && open.end === null) open.end = event.at;
@@ -82,7 +110,7 @@ export function pauseIntervals(events: EventOut[]): PauseInterval[] {
 export type FeedItem =
   | { kind: "mark"; key: string; at: string; mark: MarkOut }
   | { kind: "event"; key: string; at: string; event: EventOut }
-  | { kind: "pause"; key: string; at: string; end: string | null };
+  | { kind: "pause"; key: string; at: string; end: string | null; lost: LostSource[] };
 
 /** События, которые лента показывает не отдельной строкой (метки видны сами, паузы собираются в интервалы). */
 const HIDDEN_EVENTS = new Set<EventOut["type"]>([
@@ -101,7 +129,13 @@ export function buildFeed(marks: MarkOut[], events: EventOut[]): FeedItem[] {
       .filter((event) => !HIDDEN_EVENTS.has(event.type))
       .map((event): FeedItem => ({ kind: "event", key: `event:${event.seq}`, at: event.at, event })),
     ...pauseIntervals(events).map(
-      (pause): FeedItem => ({ kind: "pause", key: `pause:${pause.start}`, at: pause.start, end: pause.end }),
+      (pause): FeedItem => ({
+        kind: "pause",
+        key: `pause:${pause.start}`,
+        at: pause.start,
+        end: pause.end,
+        lost: pause.lost,
+      }),
     ),
   ];
   return items.sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || b.key.localeCompare(a.key));
@@ -128,4 +162,63 @@ export function stageTitles(stages: StageOut[]): Map<string, string> {
 /** Незакрытый интервал по этапу — для переключения «Начать» / «Закончить». */
 export function openIntervalFor(marks: MarkOut[], stageId: string): MarkOut | undefined {
   return marks.find((m) => m.kind === "interval" && m.stage_id === stageId && m.ended_at === null);
+}
+
+/** Серверное «сейчас»: время сервера из ответа плюс то, сколько прошло по часам браузера с его получения. */
+export function serverNowMs(serverTime: string, receivedAtMs: number, nowMs: number): number {
+  const server = Date.parse(serverTime);
+  return (Number.isNaN(server) ? receivedAtMs : server) + Math.max(0, nowMs - receivedAtMs);
+}
+
+/** Сколько идёт интервал по этапу: «мм:сс» от его начала до серверного «сейчас». */
+export function runningTime(startedAt: string, nowMs: number): string {
+  const ms = nowMs - Date.parse(startedAt);
+  return formatClockMs(Number.isNaN(ms) ? 0 : ms);
+}
+
+/** Откуда нельзя ловить горячие клавиши: поля ввода, редактируемый текст, диалоги и меню. */
+export function isHotkeyBlocked(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+  if (target.isContentEditable) return true;
+  return target.closest('[role="dialog"], [role="alertdialog"], [role="menu"], [role="textbox"]') !== null;
+}
+
+export interface HotkeyEventLike {
+  code: string;
+  key: string;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  altKey: boolean;
+  shiftKey: boolean;
+  repeat: boolean;
+  defaultPrevented: boolean;
+}
+
+/** Горячая клавиша «M» (на любой раскладке — по физической клавише); не срабатывает в полях и с модификаторами. */
+export function isMarkHotkey(event: HotkeyEventLike, target: EventTarget | null): boolean {
+  if (event.defaultPrevented || event.repeat) return false;
+  if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return false;
+  const pressed = event.code === "KeyM" || ["m", "ь"].includes(event.key.toLowerCase());
+  return pressed && !isHotkeyBlocked(target);
+}
+
+/** Причины паузы: потерянные источники из состояния паузы, а если их нет — все источники не в `live`. */
+export function pauseReasonItems(
+  pause: PauseOut | null,
+  sources: SourceOut[],
+): Pick<SourceOut, "source" | "reason">[] {
+  const lost = pause?.lost.length ? pause.lost : sources.filter((item) => item.state !== "live");
+  return lost.map(({ source, reason }) => ({ source, reason }));
+}
+
+/** «Респондент остановил…» → «респондент остановил…»: фраза встраивается после двоеточия. */
+export function lowerFirst(text: string): string {
+  return text.charAt(0).toLowerCase() + text.slice(1);
+}
+
+/** Одинаковые причины (два источника по одной причине) в тексте паузы называем один раз. */
+export function uniqueTexts(texts: string[]): string[] {
+  return texts.filter((text, index) => texts.indexOf(text) === index);
 }

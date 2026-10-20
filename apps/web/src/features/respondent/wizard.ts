@@ -67,3 +67,8 @@ export function sourceStateOf(sources: SourceOut[], source: Source): SourceOut {
 export function sourcesToRestore(sources: SourceOut[]): SourceOut[] {
   return sources.filter((s) => s.state !== "live");
 }
+
+/** Номер (с нуля) текущего шага проверки: первый источник, который сервер ещё не видит; `-1`, если все включены. */
+export function activeStepIndex(states: SourceOut["state"][]): number {
+  return states.findIndex((state) => state !== "live");
+}

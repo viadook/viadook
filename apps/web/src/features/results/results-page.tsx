@@ -1,15 +1,22 @@
 "use client";
 
-import { Download } from "lucide-react";
-import Link from "next/link";
+import { ChevronDown, Download, FileJson, FileSpreadsheet } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, useRef, useState } from "react";
 import type { InterviewDetail, ResultFileOut, ResultsOut } from "@/api/generated/types.gen";
-import { EmptyState, PageHeader } from "@/components/empty-state";
+import { EmptyState } from "@/components/empty-state";
+import { PageHeader } from "@/components/page-header";
 import { ErrorAlert, ListSkeleton } from "@/components/query-states";
+import { Timecode } from "@/components/timecode";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useInterview } from "@/features/interviews/queries";
 import { StatusBadge } from "@/features/interviews/status-badge";
 import { useFormatDateTime } from "@/lib/use-format-date";
@@ -19,6 +26,34 @@ import { resultUrls, useInterviewMarks, useResults } from "./queries";
 import { SyncPlayer } from "./sync-player";
 import { buildTracks, formatBytes, formatClock, timelineDuration, trackKey } from "./timeline";
 
+function StatTile({
+  label,
+  value,
+  hint,
+  hintLabel,
+  testId,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+  hintLabel?: string;
+  testId?: string;
+}) {
+  return (
+    <div className="flex flex-col gap-1 rounded-lg border bg-card px-4 py-3" data-testid={testId}>
+      <p className="text-sm text-muted-foreground">{label}</p>
+      <p className="flex items-baseline gap-1.5">
+        <Timecode className="text-2xl leading-tight font-semibold">{value}</Timecode>
+        {hint ? (
+          <span className="text-sm text-muted-foreground" title={hintLabel}>
+            {hint}
+          </span>
+        ) : null}
+      </p>
+    </div>
+  );
+}
+
 function Header({ interview, results }: { interview: InterviewDetail; results: ResultsOut }) {
   const t = useTranslations("results");
   const formatDateTime = useFormatDateTime();
@@ -27,70 +62,75 @@ function Header({ interview, results }: { interview: InterviewDetail; results: R
     results.started_at && results.ended_at
       ? new Date(results.ended_at).getTime() - new Date(results.started_at).getTime()
       : null;
+  const description = [
+    results.started_at ? t("header.startedAt", { date: formatDateTime(results.started_at) }) : null,
+    interview.lead ? t("header.lead", { name: interview.lead.display_name }) : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-2">
-        <Link href={`/interviews/${id}`} className="text-sm text-muted-foreground hover:underline">
-          {t("back")}
-        </Link>
-        <PageHeader title={interview.title} />
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
-          <StatusBadge status={results.status} />
-          <span>
-            <Link href={`/clients/${interview.client.id}`} className="hover:underline">
-              {interview.client.name}
-            </Link>
-            {" → "}
-            <Link href={`/projects/${interview.project.id}`} className="hover:underline">
-              {interview.project.name}
-            </Link>
-          </span>
-          {results.started_at && (
-            <span>{t("header.startedAt", { date: formatDateTime(results.started_at) })}</span>
-          )}
-          {durationMs !== null && <span>{t("header.duration", { duration: formatClock(durationMs) })}</span>}
-        </div>
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle role="heading" aria-level={2}>
-            {t("summary.title")}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3 text-sm">
-          <p data-testid="files-summary">
-            {t("summary.files", { tracks: results.track_file_count, total: results.total_download_count })}
-          </p>
-          <p className="flex flex-wrap gap-x-4 text-muted-foreground">
-            <span>{t("summary.size", { size: formatBytes(results.total_size_bytes) })}</span>
-            <span>{t("summary.marks", { count: results.marks_count })}</span>
-            <span>{t("summary.pauses", { count: results.pauses.length })}</span>
-          </p>
-          <div className="flex flex-wrap gap-2">
+    <>
+      <PageHeader
+        title={t("title")}
+        breadcrumbs={[
+          { label: t("crumbs.clients"), href: "/clients" },
+          { label: interview.client.name, href: `/clients/${interview.client.id}` },
+          { label: interview.project.name, href: `/projects/${interview.project.id}` },
+          { label: interview.title, href: `/interviews/${id}` },
+        ]}
+        badge={<StatusBadge status={results.status} />}
+        description={description || undefined}
+        actions={
+          <>
             <Button asChild>
               <a href={resultUrls.archive(id)} download>
                 <Download aria-hidden="true" />
                 {t("downloads.zip")}
               </a>
             </Button>
-            <Button asChild variant="outline">
-              <a href={resultUrls.manifest(id)} download="manifest.json">
-                <Download aria-hidden="true" />
-                {t("downloads.manifest")}
-              </a>
-            </Button>
-            <Button asChild variant="outline">
-              <a href={resultUrls.marksCsv(id)} download="marks.csv">
-                <Download aria-hidden="true" />
-                {t("downloads.marks")}
-              </a>
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline">
+                  {t("downloads.menu")}
+                  <ChevronDown aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem asChild>
+                  <a href={resultUrls.manifest(id)} download="manifest.json">
+                    <FileJson aria-hidden="true" />
+                    {t("downloads.manifest")}
+                  </a>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <a href={resultUrls.marksCsv(id)} download="marks.csv">
+                    <FileSpreadsheet aria-hidden="true" />
+                    {t("downloads.marks")}
+                  </a>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </>
+        }
+      />
+      <section
+        aria-label={t("summary.title")}
+        className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
+      >
+        <StatTile
+          testId="files-summary"
+          label={t("summary.files")}
+          value={String(results.track_file_count)}
+          hint={`+${Math.max(results.total_download_count - results.track_file_count, 0)}`}
+          hintLabel={t("summary.filesExtra")}
+        />
+        <StatTile label={t("summary.size")} value={formatBytes(results.total_size_bytes)} />
+        <StatTile label={t("summary.duration")} value={durationMs !== null ? formatClock(durationMs) : "—"} />
+        <StatTile label={t("summary.marks")} value={String(results.marks_count)} />
+        <StatTile label={t("summary.pauses")} value={String(results.pauses.length)} />
+      </section>
+    </>
   );
 }
 
@@ -193,7 +233,7 @@ export function ResultsPage({ id }: { id: string }) {
   if (results.isError) return <ErrorAlert error={results.error} onRetry={() => results.refetch()} />;
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <Header interview={interview.data} results={results.data} />
       <ResultsBody interview={interview.data} results={results.data} />
     </div>

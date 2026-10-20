@@ -81,3 +81,28 @@ test("комната не открыта: ждём исследователя; �
     await admin.close();
   }
 });
+
+test("узкий экран 360 px: согласие помещается без горизонтальной прокрутки", async ({
+  browser,
+}, testInfo) => {
+  test.skip(!email || !password, "E2E_EMAIL / E2E_PASSWORD не заданы");
+  const baseURL = String(testInfo.project.use.baseURL);
+  const admin = await browser.newContext({ baseURL });
+  const token = await issueLink(admin.request, baseURL);
+  const narrow = await browser.newContext({ baseURL, viewport: { width: 360, height: 740 } });
+  try {
+    const page = await narrow.newPage();
+    await page.goto(`/r/${token}`);
+    await expect(page.getByRole("heading", { name: "Согласие на запись" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Продолжить" })).toBeVisible();
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+    const dir = process.env.E2E_SHOTS;
+    if (dir) await page.screenshot({ path: `${dir}/12-respondent-360.png`, fullPage: true });
+  } finally {
+    await narrow.close();
+    await admin.close();
+  }
+});

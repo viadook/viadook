@@ -4,6 +4,7 @@ import { useMutation } from "@tanstack/react-query";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { roomOpenRoom } from "@/api/generated/sdk.gen";
+import { PageHeader } from "@/components/page-header";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -23,10 +24,11 @@ function Notice({
   children?: React.ReactNode;
 }) {
   return (
-    <div className="flex max-w-xl flex-col gap-4">
-      <h1 className="text-2xl font-semibold">{title}</h1>
-      {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
-      {children}
+    <div className="h-full overflow-y-auto">
+      <div className="mx-auto flex max-w-xl flex-col gap-4 px-6 py-10">
+        <PageHeader title={title} description={description} className="mb-0" />
+        {children}
+      </div>
     </div>
   );
 }
@@ -55,20 +57,25 @@ export function RoomPage({ interviewId }: { interviewId: string }) {
   const failure = interview.error ?? state.error;
   if (failure && !state.data) {
     return (
-      <Alert variant="destructive" role="alert" className="max-w-xl">
-        <AlertDescription className="flex flex-col gap-3">
-          {errorMessage(failure)}
-          {backLink}
-        </AlertDescription>
-      </Alert>
+      <div className="mx-auto max-w-xl px-6 py-10">
+        <Alert variant="destructive" role="alert">
+          <AlertDescription className="flex flex-col gap-3">
+            {errorMessage(failure)}
+            {backLink}
+          </AlertDescription>
+        </Alert>
+      </div>
     );
   }
 
   if (!state.data || !interview.data || !me.data) {
     return (
-      <div className="flex flex-col gap-4" aria-busy="true">
-        <Skeleton className="h-8 w-64" />
-        <Skeleton className="h-96 w-full" />
+      <div className="flex h-full flex-col" aria-busy="true">
+        <Skeleton className="h-14 w-full rounded-none" />
+        <div className="grid min-h-0 flex-1 grid-cols-[minmax(340px,400px)_1fr] gap-4 p-4">
+          <Skeleton className="h-full w-full" />
+          <Skeleton className="h-full w-full" />
+        </div>
       </div>
     );
   }
@@ -97,7 +104,7 @@ export function RoomPage({ interviewId }: { interviewId: string }) {
             <AlertDescription>{errorMessage(open.error)}</AlertDescription>
           </Alert>
         ) : null}
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           <Button onClick={() => open.mutate()} disabled={open.isPending}>
             {open.isPending ? t("opening") : t("open")}
           </Button>

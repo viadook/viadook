@@ -3,16 +3,17 @@
 import { RoomContext } from "@livekit/components-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ConnectionState } from "livekit-client";
+import { CircleCheck, Hourglass, Link2Off } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { RespondentLinkInfoOut, Source } from "@/api/generated/types.gen";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { lossReasonKey } from "@/features/livekit/reasons";
+import { Skeleton } from "@/components/ui/skeleton";
 import { classifyEnableError, type EnableFailure, enableSource } from "@/features/livekit/sources";
 import { useLivekitRoom } from "@/features/livekit/use-livekit-room";
 import { useSourceWatch } from "@/features/livekit/use-source-watch";
 import { ApiError } from "@/lib/api";
+import { CheckSteps } from "./check-steps";
 import { InterviewerAudio, LocalCameraPreview } from "./local-preview";
 import {
   fetchRoomToken,
@@ -22,8 +23,9 @@ import {
   stateQueryKey,
 } from "./respondent-api";
 import { MessageScreen } from "./screens";
-import { SourceCard } from "./source-card";
-import { selectRespondentView, sourceStateOf, sourcesToRestore, wizardSteps } from "./wizard";
+import { RespondentShell } from "./shell";
+import { PausePanel, ReadyCard, RunningCard } from "./status-screens";
+import { selectRespondentView, sourceStateOf, wizardSteps } from "./wizard";
 
 const STATE_POLL_MS = 1000;
 const ROOM_POLL_MS = 2000;
@@ -108,13 +110,45 @@ export function SessionView({ info, sessionToken, onSessionLost }: SessionViewPr
     [room],
   );
 
-  if (superseded)
-    return <MessageScreen title={t("superseded.title")} description={t("superseded.description")} />;
-  if (finished) return <MessageScreen title={t("thanks.title")} description={t("thanks.description")} />;
-  if (!state) return <p className="text-sm text-muted-foreground">{t("loading")}</p>;
+  const title = info.interview_title;
+  if (superseded) {
+    return (
+      <RespondentShell title={title}>
+        <MessageScreen
+          icon={Link2Off}
+          title={t("superseded.title")}
+          description={t("superseded.description")}
+        />
+      </RespondentShell>
+    );
+  }
+  if (finished) {
+    return (
+      <RespondentShell title={title}>
+        <MessageScreen
+          icon={CircleCheck}
+          tone="success"
+          title={t("thanks.title")}
+          description={t("thanks.description")}
+        />
+      </RespondentShell>
+    );
+  }
+  if (!state) {
+    return (
+      <RespondentShell title={title}>
+        <div aria-busy="true" className="flex flex-col gap-3">
+          <p className="sr-only">{t("loading")}</p>
+          <Skeleton className="h-40 w-full" />
+        </div>
+      </RespondentShell>
+    );
+  }
 
   const view = selectRespondentView(state.status, state.sources);
   const steps = wizardSteps(info.devices);
+  const sourceList = steps.map((step) => step.source);
+  const sourceOf = (source: Source) => sourceStateOf(state.sources, source);
   const reconnecting = connectionState === ConnectionState.Reconnecting;
 
   const preview = room ? <LocalCameraPreview /> : null;
@@ -124,111 +158,77 @@ export function SessionView({ info, sessionToken, onSessionLost }: SessionViewPr
     switch (view) {
       case "waiting_researcher":
         return (
-          <MessageScreen
-            title={t("waitingResearcher.title")}
-            description={t("waitingResearcher.description")}
-          />
+          <RespondentShell title={title} step="check">
+            <MessageScreen
+              icon={Hourglass}
+              title={t("waitingResearcher.title")}
+              description={t("waitingResearcher.description")}
+            />
+          </RespondentShell>
         );
       case "wizard":
+        return (
+          <RespondentShell title={title} step="check">
+            <header className="flex flex-col gap-1">
+              <h1 className="text-xl font-semibold">{t("wizard.title")}</h1>
+              <p className="text-sm text-muted-foreground">{t("wizard.description")}</p>
+            </header>
+            {!connected && !reconnecting ? (
+              <p role="status" className="text-sm text-muted-foreground">
+                {t("wizard.connecting")}
+              </p>
+            ) : null}
+            <CheckSteps
+              steps={steps}
+              sourceOf={sourceOf}
+              pending={pending}
+              failures={failures}
+              tried={tried}
+              disabled={!connected}
+              onEnable={enable}
+            />
+          </RespondentShell>
+        );
       case "ready":
         return (
-          <div className="flex flex-col gap-4">
-            {view === "ready" ? (
-              <MessageScreen title={t("wizard.ready.title")} description={t("wizard.ready.description")}>
-                {preview}
-                {audio}
-              </MessageScreen>
-            ) : (
-              <header className="flex flex-col gap-1">
-                <h1 className="text-xl font-semibold">{t("wizard.title")}</h1>
-                <p className="text-sm text-muted-foreground">{t("wizard.description")}</p>
-              </header>
-            )}
-            {!connected && !reconnecting ? (
-              <p className="text-sm text-muted-foreground">{t("wizard.connecting")}</p>
-            ) : null}
-            {steps.map((step) => (
-              <SourceCard
-                key={step.source}
-                number={step.number}
-                source={step.source}
-                server={sourceStateOf(state.sources, step.source)}
-                pending={Boolean(pending[step.source])}
-                failure={failures[step.source]}
-                published={Boolean(tried[step.source])}
-                disabled={!connected}
-                onEnable={() => enable(step.source)}
-              />
-            ))}
-          </div>
+          <RespondentShell title={title} step="ready">
+            <ReadyCard sources={sourceList} sourceOf={sourceOf} preview={preview} audio={audio} />
+          </RespondentShell>
         );
       case "running":
         return (
-          <MessageScreen title={t("running.title")} description={t("running.description")}>
-            {preview}
-            {audio}
-          </MessageScreen>
+          <RespondentShell title={title} step="ready" done>
+            <RunningCard sources={sourceList} sourceOf={sourceOf} preview={preview} audio={audio} />
+          </RespondentShell>
         );
-      case "paused": {
-        const lost = sourcesToRestore(state.sources);
+      case "paused":
         return (
-          <div className="flex flex-col gap-4">
-            <Alert
-              role="alert"
-              className="border-2 border-status-paused bg-status-paused/10 text-foreground"
-              data-testid="pause-banner"
-            >
-              <AlertDescription className="flex flex-col gap-3 text-foreground">
-                <h1 className="text-2xl font-semibold">{t("paused.title")}</h1>
-                <p>{t("paused.description")}</p>
-                <ul className="flex flex-col gap-3">
-                  {lost.map((item) => {
-                    const reason = lossReasonKey(
-                      item.reason ?? state.pause?.lost.find((l) => l.source === item.source)?.reason,
-                    );
-                    const failure = failures[item.source];
-                    return (
-                      <li key={item.source} className="flex flex-wrap items-center justify-between gap-3">
-                        <span className="text-base font-medium">
-                          {t(`sourceName.${item.source}`)}: {t(`reason.${reason}`, { source: item.source })}
-                        </span>
-                        <Button
-                          onClick={() => enable(item.source)}
-                          disabled={!connected || Boolean(pending[item.source])}
-                          aria-label={`${t("paused.resume")}: ${t(`sourceName.${item.source}`)}`}
-                        >
-                          {t("paused.resume")}
-                        </Button>
-                        {failure ? (
-                          <span role="alert" className="w-full text-sm text-destructive">
-                            {t(`enableError.${failure}`)}
-                          </span>
-                        ) : null}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </AlertDescription>
-            </Alert>
-            {preview}
-            {audio}
-          </div>
+          <RespondentShell title={title} step="ready" done>
+            <PausePanel
+              sources={state.sources}
+              lostFromPause={state.pause?.lost ?? []}
+              connected={connected}
+              pending={pending}
+              failures={failures}
+              onEnable={enable}
+              audio={audio}
+            />
+          </RespondentShell>
         );
-      }
       default:
         return null;
     }
   })();
 
   const content = (
-    <div className="flex flex-col gap-4">
+    <>
       {reconnecting ? (
         <Alert role="status" data-testid="reconnecting">
           <AlertDescription>{t("reconnecting")}</AlertDescription>
         </Alert>
       ) : null}
       {body}
-    </div>
+    </>
   );
   return room ? <RoomContext.Provider value={room}>{content}</RoomContext.Provider> : content;
 }
