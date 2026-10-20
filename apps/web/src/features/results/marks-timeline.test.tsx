@@ -58,10 +58,7 @@ describe("MarksTimeline", () => {
     expect(onSeek).toHaveBeenCalledWith(30_000);
   });
 
-  it("щелчок по полосе перематывает по положению курсора", () => {
-    const onSeek = vi.fn();
-    wrap(<MarksTimeline totalMs={120_000} timeMs={0} pauses={[]} marks={[]} onSeek={onSeek} />);
-    const strip = screen.getByTestId("marks-timeline");
+  const stubRect = (strip: HTMLElement) => {
     strip.getBoundingClientRect = () => ({
       left: 100,
       width: 400,
@@ -73,8 +70,48 @@ describe("MarksTimeline", () => {
       y: 0,
       toJSON: () => ({}),
     });
-    fireEvent.click(strip, { clientX: 300 });
+  };
+
+  it("нажатие на полосу перематывает по положению курсора", () => {
+    const onSeek = vi.fn();
+    wrap(<MarksTimeline totalMs={120_000} timeMs={0} pauses={[]} marks={[]} onSeek={onSeek} />);
+    const strip = screen.getByTestId("marks-timeline");
+    stubRect(strip);
+    fireEvent.pointerDown(strip, { clientX: 300, pointerId: 1 });
     expect(onSeek).toHaveBeenCalledWith(60_000);
+  });
+
+  it("перетаскивание перематывает, пока кнопка нажата; наведение показывает время", () => {
+    const onSeek = vi.fn();
+    wrap(<MarksTimeline totalMs={120_000} timeMs={0} pauses={[]} marks={[]} onSeek={onSeek} />);
+    const strip = screen.getByTestId("marks-timeline");
+    stubRect(strip);
+    fireEvent.pointerMove(strip, { clientX: 200, pointerId: 1 });
+    expect(onSeek).not.toHaveBeenCalled();
+    expect(screen.getByText("00:30", { selector: "span.rounded" })).toBeInTheDocument();
+
+    fireEvent.pointerDown(strip, { clientX: 200, pointerId: 1 });
+    fireEvent.pointerMove(strip, { clientX: 400, pointerId: 1 });
+    expect(onSeek).toHaveBeenLastCalledWith(90_000);
+    fireEvent.pointerUp(strip, { clientX: 400, pointerId: 1 });
+    onSeek.mockClear();
+    fireEvent.pointerMove(strip, { clientX: 300, pointerId: 1 });
+    expect(onSeek).not.toHaveBeenCalled();
+  });
+
+  it("рисует линейку с подписями и маркер текущего времени", () => {
+    wrap(<MarksTimeline totalMs={120_000} timeMs={60_000} pauses={[]} marks={[]} onSeek={vi.fn()} />);
+    expect(screen.getByText("01:30")).toBeInTheDocument();
+    expect(screen.getByTestId("timeline-cursor")).toHaveStyle({ left: "50%" });
+  });
+
+  it("ползунок для клавиатуры перематывает", () => {
+    const onSeek = vi.fn();
+    wrap(<MarksTimeline totalMs={120_000} timeMs={0} pauses={[]} marks={[]} onSeek={onSeek} />);
+    fireEvent.change(screen.getByRole("slider", { name: "Положение на общей шкале" }), {
+      target: { value: "5000" },
+    });
+    expect(onSeek).toHaveBeenCalledWith(5000);
   });
 });
 

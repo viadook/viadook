@@ -12,6 +12,7 @@ type ResultsDto = {
 };
 
 test("результаты готового интервью: файлы, скачивание, воспроизведение", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/login");
   await page.getByLabel("Почта").fill(researcherEmail);
   await page.getByLabel("Пароль").fill(password);
@@ -36,17 +37,22 @@ test("результаты готового интервью: файлы, ска
   const { id, results } = found;
 
   await page.goto(`/interviews/${id}/results`);
-  await expect(page.getByTestId("files-summary")).toHaveText(
-    `Файлов дорожек: ${results.track_file_count}, плюс manifest.json и marks.csv — всего ${results.total_download_count}`,
-  );
+  await expect(page.getByRole("heading", { name: "Результаты", level: 1 })).toBeVisible();
+  // Плитки показателей: файлов дорожек и «+2» (manifest.json и marks.csv)
+  const filesTile = page.getByTestId("files-summary");
+  await expect(filesTile).toContainText("Файлов дорожек");
+  await expect(filesTile).toContainText(String(results.track_file_count));
+  await expect(filesTile).toContainText(`+${results.total_download_count - results.track_file_count}`);
   await expect(page.getByTestId("file-row")).toHaveCount(results.files.length);
 
-  // Ссылки скачивания: manifest.json и marks.csv отдаются, у каждого доступного файла есть ссылка
+  // Ссылки скачивания: manifest.json и marks.csv (в меню «Скачать») отдаются, у каждого доступного файла есть ссылка
   for (const name of ["manifest.json", "marks.csv"]) {
-    const href = await page.getByRole("link", { name }).getAttribute("href");
+    await page.getByRole("button", { name: "Скачать", exact: true }).click();
+    const href = await page.getByRole("menuitem", { name }).getAttribute("href");
     expect(href).toBe(`/api/v1/interviews/${id}/${name}`);
     const response = await page.request.get(href ?? "");
     expect(response.status()).toBe(200);
+    await page.keyboard.press("Escape");
   }
   await expect(page.getByRole("link", { name: "Скачать всё (ZIP)" })).toHaveAttribute(
     "href",
@@ -64,4 +70,26 @@ test("результаты готового интервью: файлы, ска
     .poll(() => main.evaluate((video: HTMLVideoElement) => video.currentTime), { timeout: 20_000 })
     .toBeGreaterThan(0.5);
   await page.getByRole("button", { name: "Пауза" }).first().click();
+
+  // Полоса времени: клик по ней перематывает плеер
+  const strip = page.getByTestId("marks-timeline");
+  await strip.scrollIntoViewIfNeeded();
+  const box = await strip.boundingBox();
+  expect(box).not.toBeNull();
+  if (!box) return;
+  expect(box.height).toBeGreaterThanOrEqual(52);
+  await page.mouse.click(box.x + box.width * 0.9, box.y + box.height * 0.8);
+  const shown = await page.getByTestId("player-time").textContent();
+  expect(shown?.split(" / ")[0]).not.toBe("00:00");
+
+  const dir = process.env.E2E_SHOTS;
+  if (dir) {
+    await page.evaluate(() => window.scrollTo(0, 0));
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: `${dir}/11-results-${scheme}.png`, fullPage: true });
+    }
+    await page.emulateMedia({ colorScheme: "light" });
+  }
 });

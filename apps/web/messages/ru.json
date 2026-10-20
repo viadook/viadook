@@ -609,18 +609,20 @@
     "empty": "У этого интервью нет файлов записи. Файлы появятся после того, как респондент и ведущий начнут запись.",
     "header": {
       "startedAt": "Начало: {date}",
-      "duration": "Длительность: {duration}",
       "lead": "Ведущий: {name}"
     },
     "summary": {
-      "title": "Сколько файлов",
-      "files": "Файлов дорожек: {tracks}, плюс manifest.json и marks.csv — всего {total}",
-      "size": "Общий размер: {size}",
-      "marks": "Меток: {count}",
-      "pauses": "Пауз: {count}"
+      "title": "Показатели",
+      "files": "Файлов дорожек",
+      "filesExtra": "Плюс manifest.json и marks.csv",
+      "size": "Размер",
+      "duration": "Длительность",
+      "marks": "Меток",
+      "pauses": "Пауз"
     },
     "downloads": {
       "zip": "Скачать всё (ZIP)",
+      "menu": "Скачать",
       "manifest": "manifest.json",
       "marks": "marks.csv"
     },
@@ -671,7 +673,7 @@
       "noRecording": "Нет записи (пауза)",
       "mainTile": "Главная дорожка: {name}",
       "makeMain": "Сделать главной: {name}",
-      "audioTitle": "Звук",
+      "audioTitle": "Какую дорожку слушать",
       "play": "Воспроизвести",
       "pause": "Пауза",
       "back": "Назад на 5 секунд",
@@ -681,21 +683,28 @@
       "speed": "Скорость воспроизведения",
       "rate": "{rate}×",
       "time": "{current} / {total}",
-      "hint": "Пробел — воспроизведение и пауза, стрелки влево и вправо — на 5 секунд."
+      "hint": "Пробел — воспроизведение и пауза, стрелки влево и вправо — на 5 секунд.",
+      "audioButton": "Звук: {name}",
+      "audioNone": "нет"
     },
     "timeline": {
       "title": "Метки и паузы",
-      "label": "Шкала меток и пауз интервью; щелчок перематывает плеер",
+      "label": "Полоса времени: щелчок и перетаскивание перематывают плеер",
       "pause": "Пауза: {from} – {to}",
       "pauseLost": "Пропали: {sources}",
       "pointMark": "Точка",
-      "intervalMark": "Интервал"
+      "intervalMark": "Интервал",
+      "seek": "Положение на общей шкале",
+      "seekValue": "{current} из {total}"
     },
     "marks": {
       "title": "Метки",
       "empty": "Меток нет.",
       "unnamed": "Метка",
       "goto": "Перейти к метке: {name}"
+    },
+    "crumbs": {
+      "clients": "Клиенты"
     }
   },
   "common": {
