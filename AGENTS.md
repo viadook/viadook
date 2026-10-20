@@ -51,6 +51,10 @@ make migrate      Alembic upgrade head                     make seed  демо-�
     LICENSE и добавь строку в `docs/comparisons/LICENSES.md`. Версии закрепляй точно.
 14. Знания о библиотеках устаревают: сверяйся с актуальной документацией (в `node_modules/<пакет>`, офсайт).
 
+## Навыки для интерфейса (необязательно, локально)
+Рекомендации по React и интерфейсам ставятся командой `npx skills add vercel-labs/agent-skills -s vercel-react-best-practices -s vercel-composition-patterns -s web-design-guidelines`
+(в локальную папку навыков ассистента, в git не попадают). Перед сдачей интерфейса сверяйте код с Web Interface Guidelines (`web-design-guidelines`) и `DESIGN.md`.
+
 ## Стиль кода
 Модули по смыслу, ясные имена, короткие комментарии «почему», без магии. Не добавляй функции сверх `docs/product/PRODUCT_SPEC.md`.
 Коммиты — на английском, conventional commits (`feat(api): …`); для решений в теле строка `Why: …`.
