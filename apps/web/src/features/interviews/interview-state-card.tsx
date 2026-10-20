@@ -32,7 +32,7 @@ export function InterviewStateCard({ interview }: { interview: InterviewDetail }
       <CardContent className="flex flex-col items-start gap-3">
         <p className="max-w-prose text-sm">{text}</p>
         {interview.status === "finished" && (
-          <Button asChild>
+          <Button asChild variant="outline">
             <Link href={`/interviews/${interview.id}/results`}>{t("openResults")}</Link>
           </Button>
         )}

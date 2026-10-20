@@ -44,7 +44,7 @@ export function InterviewsTable({ items, meId, variant = "all" }: Props) {
           <TableRow className="hover:bg-transparent">
             <ColumnHeader className="pl-5">{t("title")}</ColumnHeader>
             <ColumnHeader className="w-32">{t("status")}</ColumnHeader>
-            <ColumnHeader className="w-36">{t("lead")}</ColumnHeader>
+            <ColumnHeader className="hidden w-36 xl:table-cell">{t("lead")}</ColumnHeader>
             <ColumnHeader className="w-32">{t("when")}</ColumnHeader>
             <ColumnHeader className="w-44 pr-4 text-right">
               <span className="sr-only">{t("actions")}</span>
@@ -64,6 +64,7 @@ export function InterviewsTable({ items, meId, variant = "all" }: Props) {
                 <div className="flex items-center gap-2">
                   <Link
                     href={`/interviews/${item.id}`}
+                    title={item.title}
                     className="truncate rounded-sm font-semibold hover:underline"
                   >
                     {item.title}
@@ -83,7 +84,10 @@ export function InterviewsTable({ items, meId, variant = "all" }: Props) {
               <TableCell>
                 <StatusBadge status={item.status} />
               </TableCell>
-              <TableCell className="max-w-32 truncate text-muted-foreground" title={item.lead?.display_name}>
+              <TableCell
+                className="hidden max-w-32 truncate text-muted-foreground xl:table-cell"
+                title={item.lead?.display_name}
+              >
                 {item.lead?.display_name ?? "—"}
               </TableCell>
               <TableCell className="text-muted-foreground">

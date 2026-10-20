@@ -24,7 +24,14 @@ export function CopyField({ label, value }: { label: string; value: string }) {
 
   return (
     <div className="flex items-center gap-2">
-      <Input readOnly value={value} aria-label={label} onFocus={(event) => event.currentTarget.select()} />
+      <Input
+        readOnly
+        autoComplete="off"
+        spellCheck={false}
+        value={value}
+        aria-label={label}
+        onFocus={(event) => event.currentTarget.select()}
+      />
       <Button type="button" variant="outline" onClick={copy}>
         {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
         {t("copy")}
