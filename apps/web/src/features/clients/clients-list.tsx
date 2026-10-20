@@ -4,19 +4,57 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import type { ClientOut } from "@/api/generated/types.gen";
-import { ArchiveButton } from "@/components/archive-button";
+import { ActionsMenu } from "@/components/actions-menu";
+import { useArchiveAction } from "@/components/archive-action";
 import { CheckboxField } from "@/components/checkbox-field";
-import { EmptyState, PageHeader } from "@/components/empty-state";
+import { ClickableRow } from "@/components/clickable-row";
+import { ColumnHeader } from "@/components/column-header";
+import { EmptyState } from "@/components/empty-state";
 import { NameDescriptionDialog } from "@/components/name-description-dialog";
+import { PageHeader } from "@/components/page-header";
 import { ErrorAlert, ListSkeleton, LoadMore } from "@/components/query-states";
+import { SearchField } from "@/components/search-field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { useIsAdmin } from "@/features/auth/use-is-admin";
 import { clientsApi, clientsKey, useClientsList } from "@/features/clients/queries";
+import { matchesName } from "@/features/clients/search";
 import { useFormatDate } from "@/lib/use-format-date";
+
+/** Меню действий строки: «Изменить» для всех, «В архив» / «Вернуть» — администратору. */
+function ClientRowMenu({ client, onEdit }: { client: ClientOut; onEdit: (client: ClientOut) => void }) {
+  const t = useTranslations("clients");
+  const isAdmin = useIsAdmin();
+  const archived = client.archived_at !== null;
+  const archive = useArchiveAction({
+    archived,
+    archive: () => clientsApi.archive(client.id),
+    unarchive: () => clientsApi.unarchive(client.id),
+    invalidate: [clientsKey],
+    namespace: "clients.archive",
+  });
+
+  // Без права на архив и для архивного клиента меню было бы пустым
+  if (archived && !isAdmin) return null;
+  return (
+    <>
+      <ActionsMenu label={t("rowMenu", { name: client.name })}>
+        {!archived && <DropdownMenuItem onSelect={() => onEdit(client)}>{t("edit")}</DropdownMenuItem>}
+        {isAdmin && (
+          <DropdownMenuItem disabled={archive.pending} onSelect={archive.start}>
+            {archive.label}
+          </DropdownMenuItem>
+        )}
+      </ActionsMenu>
+      {archive.dialog}
+    </>
+  );
+}
 
 export function ClientsList() {
   const t = useTranslations("clients");
@@ -24,96 +62,115 @@ export function ClientsList() {
   const queryClient = useQueryClient();
   const formatDate = useFormatDate();
   const [includeArchived, setIncludeArchived] = useState(false);
+  const [search, setSearch] = useState("");
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<ClientOut | null>(null);
 
   const list = useClientsList(includeArchived);
-  const items = list.data?.pages.flatMap((page) => page.items) ?? [];
+  const all = list.data?.pages.flatMap((page) => page.items) ?? [];
+  const searching = search.trim() !== "";
+  const items = all.filter((client) => matchesName(client.name, search));
+
+  // Поиск идёт по названию на клиенте, поэтому при вводе дозагружаем остальные страницы
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = list;
+  useEffect(() => {
+    if (searching && hasNextPage && !isFetchingNextPage) void fetchNextPage();
+  }, [searching, hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: clientsKey });
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-4">
-      <div className="flex items-center justify-between gap-4">
-        <PageHeader title={t("title")} />
-        <Button onClick={() => setCreating(true)}>
-          <Plus aria-hidden="true" />
-          {t("create")}
-        </Button>
+    <div className="flex flex-col gap-4">
+      <PageHeader
+        title={t("title")}
+        className="mb-2"
+        actions={
+          <Button onClick={() => setCreating(true)}>
+            <Plus aria-hidden="true" />
+            {t("create")}
+          </Button>
+        }
+      />
+
+      <div className="flex flex-wrap items-center gap-3">
+        <SearchField
+          label={t("search.label")}
+          placeholder={t("search.placeholder")}
+          value={search}
+          onChange={setSearch}
+          className="w-72 max-w-full"
+        />
+        {isAdmin && (
+          <CheckboxField label={t("showArchived")} checked={includeArchived} onChange={setIncludeArchived} />
+        )}
       </div>
 
-      {isAdmin && (
-        <CheckboxField label={t("showArchived")} checked={includeArchived} onChange={setIncludeArchived} />
-      )}
-
       {list.isPending ? (
-        <ListSkeleton />
+        <ListSkeleton rows={5} rowClassName="h-14" />
       ) : list.isError ? (
         <ErrorAlert error={list.error} onRetry={() => list.refetch()} />
       ) : items.length === 0 ? (
-        <EmptyState text={t("empty")}>
-          <Button variant="outline" size="sm" className="mt-3" onClick={() => setCreating(true)}>
-            {t("create")}
-          </Button>
+        <EmptyState text={searching && all.length > 0 ? t("emptySearch") : t("empty")}>
+          {searching && all.length > 0 ? (
+            <Button variant="outline" size="sm" onClick={() => setSearch("")}>
+              {t("search.reset")}
+            </Button>
+          ) : (
+            <Button variant="outline" size="sm" onClick={() => setCreating(true)}>
+              {t("create")}
+            </Button>
+          )}
         </EmptyState>
       ) : (
         <>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("table.name")}</TableHead>
-                <TableHead>{t("table.description")}</TableHead>
-                <TableHead>{t("table.createdAt")}</TableHead>
-                <TableHead>
-                  <span className="sr-only">{t("table.actions")}</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {items.map((client) => (
-                <TableRow key={client.id}>
-                  <TableCell className="font-medium">
-                    <Link href={`/clients/${client.id}`} className="hover:underline">
-                      {client.name}
-                    </Link>
-                    {client.archived_at && (
-                      <Badge variant="secondary" className="ml-2">
-                        {t("archived")}
-                      </Badge>
-                    )}
-                  </TableCell>
-                  <TableCell className="max-w-96 truncate text-muted-foreground">
-                    {client.description ?? "—"}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">{formatDate(client.created_at)}</TableCell>
-                  <TableCell>
-                    <div className="flex items-center justify-end gap-2">
-                      {!client.archived_at && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setEditing(client)}
-                          aria-label={t("editNamed", { name: client.name })}
-                        >
-                          {t("edit")}
-                        </Button>
-                      )}
-                      {isAdmin && (
-                        <ArchiveButton
-                          size="sm"
-                          archived={client.archived_at !== null}
-                          archive={() => clientsApi.archive(client.id)}
-                          unarchive={() => clientsApi.unarchive(client.id)}
-                          invalidate={[clientsKey]}
-                          namespace="clients.archive"
-                        />
-                      )}
-                    </div>
-                  </TableCell>
+          <div className="overflow-hidden rounded-lg border bg-card">
+            <Table aria-label={t("table.label")}>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <ColumnHeader className="pl-5">{t("table.name")}</ColumnHeader>
+                  <ColumnHeader>{t("table.stats")}</ColumnHeader>
+                  <ColumnHeader>{t("table.createdAt")}</ColumnHeader>
+                  <ColumnHeader className="pr-4">
+                    <span className="sr-only">{t("table.actions")}</span>
+                  </ColumnHeader>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {items.map((client) => (
+                  <ClickableRow key={client.id} href={`/clients/${client.id}`} className="h-14">
+                    <TableCell className="max-w-0 min-w-56 pl-5">
+                      <div className="flex items-center gap-2">
+                        <Link
+                          href={`/clients/${client.id}`}
+                          className="truncate rounded-sm font-semibold hover:underline"
+                        >
+                          {client.name}
+                        </Link>
+                        {client.archived_at && (
+                          <Badge variant="secondary" className="shrink-0">
+                            {t("archived")}
+                          </Badge>
+                        )}
+                      </div>
+                      {client.description && (
+                        <div className="truncate text-xs text-muted-foreground">{client.description}</div>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {t("stats", {
+                        projects: client.projects_count ?? 0,
+                        interviews: client.interviews_count ?? 0,
+                      })}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">{formatDate(client.created_at)}</TableCell>
+                    <TableCell className="w-12 pr-4 text-right">
+                      <ClientRowMenu client={client} onEdit={setEditing} />
+                    </TableCell>
+                  </ClickableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
           <LoadMore
             hasNextPage={list.hasNextPage}
             isFetching={list.isFetchingNextPage}
@@ -130,6 +187,7 @@ export function ClientsList() {
         onSubmit={async (values) => {
           await clientsApi.create(values);
           await refresh();
+          toast.success(t("created"));
         }}
       />
       <NameDescriptionDialog
@@ -142,6 +200,7 @@ export function ClientsList() {
           if (!editing) return;
           await clientsApi.update(editing.id, values);
           await refresh();
+          toast.success(t("updated"));
         }}
       />
     </div>

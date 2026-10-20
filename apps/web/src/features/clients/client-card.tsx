@@ -6,14 +6,21 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
-import { ArchiveButton } from "@/components/archive-button";
+import { toast } from "sonner";
+import { ActionsMenu } from "@/components/actions-menu";
+import { useArchiveAction } from "@/components/archive-action";
 import { CheckboxField } from "@/components/checkbox-field";
-import { EmptyState, PageHeader } from "@/components/empty-state";
+import { ClickableRow } from "@/components/clickable-row";
+import { ColumnHeader } from "@/components/column-header";
+import { EmptyState } from "@/components/empty-state";
 import { NameDescriptionDialog } from "@/components/name-description-dialog";
+import { PageHeader } from "@/components/page-header";
 import { ErrorAlert, ListSkeleton, LoadMore } from "@/components/query-states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { useIsAdmin } from "@/features/auth/use-is-admin";
 import { clientsApi, clientsKey, useClient } from "@/features/clients/queries";
 import { projectsApi, projectsKey, useProjectsList } from "@/features/projects/queries";
@@ -33,108 +40,142 @@ export function ClientCard({ id }: { id: string }) {
   const client = useClient(id);
   const projects = useProjectsList(id, includeArchived);
   const items = projects.data?.pages.flatMap((page) => page.items) ?? [];
+  const archived = client.data ? client.data.archived_at !== null : false;
+  const archive = useArchiveAction({
+    archived,
+    archive: () => clientsApi.archive(id),
+    unarchive: () => clientsApi.unarchive(id),
+    invalidate: [clientsKey, projectsKey],
+    namespace: "clients.archive",
+  });
 
   if (client.isPending) return <ListSkeleton rows={3} />;
   if (client.isError) return <ErrorAlert error={client.error} onRetry={() => client.refetch()} />;
 
   const data = client.data;
-  const archived = data.archived_at !== null;
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <Link href="/clients" className="w-fit text-sm text-muted-foreground hover:underline">
-          {t("backToList")}
-        </Link>
-        <div className="flex flex-wrap items-center gap-3">
-          <PageHeader title={data.name} />
-          {archived && <Badge variant="secondary">{t("archived")}</Badge>}
-        </div>
-        <p className="text-sm text-muted-foreground">{data.description ?? t("noDescription")}</p>
-        <div className="flex flex-wrap items-center gap-2">
-          {!archived && (
-            <Button variant="outline" onClick={() => setEditing(true)}>
-              {t("edit")}
-            </Button>
-          )}
-          {isAdmin && (
-            <ArchiveButton
-              archived={archived}
-              archive={() => clientsApi.archive(id)}
-              unarchive={() => clientsApi.unarchive(id)}
-              invalidate={[clientsKey, projectsKey]}
-              namespace="clients.archive"
-            />
-          )}
-        </div>
-      </div>
-
-      <section className="flex flex-col gap-4" aria-labelledby="client-projects-heading">
-        <div className="flex items-center justify-between gap-4">
-          <h2 id="client-projects-heading" className="text-lg font-semibold">
-            {tp("title")}
-          </h2>
-          {!archived && (
-            <Button onClick={() => setCreatingProject(true)}>
-              <Plus aria-hidden="true" />
-              {tp("create")}
-            </Button>
-          )}
-        </div>
-        {isAdmin && (
-          <CheckboxField label={tp("showArchived")} checked={includeArchived} onChange={setIncludeArchived} />
-        )}
-        {projects.isPending ? (
-          <ListSkeleton rows={3} />
-        ) : projects.isError ? (
-          <ErrorAlert error={projects.error} onRetry={() => projects.refetch()} />
-        ) : items.length === 0 ? (
-          <EmptyState text={tp("empty")}>
+    <div>
+      <PageHeader
+        title={data.name}
+        breadcrumbs={[{ label: t("title"), href: "/clients" }]}
+        badge={archived ? <Badge variant="secondary">{t("archived")}</Badge> : undefined}
+        description={data.description ?? undefined}
+        actions={
+          <>
             {!archived && (
-              <Button variant="outline" size="sm" className="mt-3" onClick={() => setCreatingProject(true)}>
-                {tp("create")}
+              <Button variant="outline" onClick={() => setEditing(true)}>
+                {t("edit")}
               </Button>
             )}
-          </EmptyState>
-        ) : (
-          <>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{tp("table.name")}</TableHead>
-                  <TableHead>{tp("table.description")}</TableHead>
-                  <TableHead>{tp("table.createdAt")}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {items.map((project) => (
-                  <TableRow key={project.id}>
-                    <TableCell className="font-medium">
-                      <Link href={`/projects/${project.id}`} className="hover:underline">
-                        {project.name}
-                      </Link>
-                      {project.archived_at && (
-                        <Badge variant="secondary" className="ml-2">
-                          {tp("archived")}
-                        </Badge>
-                      )}
-                    </TableCell>
-                    <TableCell className="max-w-96 truncate text-muted-foreground">
-                      {project.description ?? "—"}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">{formatDate(project.created_at)}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-            <LoadMore
-              hasNextPage={projects.hasNextPage}
-              isFetching={projects.isFetchingNextPage}
-              onClick={() => projects.fetchNextPage()}
-            />
+            {isAdmin && (
+              <ActionsMenu label={t("menu")} size="icon">
+                <DropdownMenuItem disabled={archive.pending} onSelect={archive.start}>
+                  {archive.label}
+                </DropdownMenuItem>
+              </ActionsMenu>
+            )}
           </>
-        )}
-      </section>
+        }
+      />
+      {archive.dialog}
+
+      <Card>
+        <CardHeader>
+          <CardTitle role="heading" aria-level={2}>
+            {tp("title")}
+          </CardTitle>
+          {!archived && (
+            <CardAction>
+              <Button onClick={() => setCreatingProject(true)}>
+                <Plus aria-hidden="true" />
+                {tp("create")}
+              </Button>
+            </CardAction>
+          )}
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4 px-0">
+          {isAdmin && (
+            <div className="px-5">
+              <CheckboxField
+                label={tp("showArchived")}
+                checked={includeArchived}
+                onChange={setIncludeArchived}
+              />
+            </div>
+          )}
+          {projects.isPending ? (
+            <div className="px-5">
+              <ListSkeleton rows={3} rowClassName="h-14" />
+            </div>
+          ) : projects.isError ? (
+            <div className="px-5">
+              <ErrorAlert error={projects.error} onRetry={() => projects.refetch()} />
+            </div>
+          ) : items.length === 0 ? (
+            <div className="px-5">
+              <EmptyState text={tp("empty")}>
+                {!archived && (
+                  <Button variant="outline" size="sm" onClick={() => setCreatingProject(true)}>
+                    {tp("create")}
+                  </Button>
+                )}
+              </EmptyState>
+            </div>
+          ) : (
+            <>
+              <div className="border-y">
+                <Table aria-label={tp("table.label")}>
+                  <TableHeader>
+                    <TableRow className="hover:bg-transparent">
+                      <ColumnHeader className="pl-5">{tp("table.name")}</ColumnHeader>
+                      <ColumnHeader>{tp("table.interviews")}</ColumnHeader>
+                      <ColumnHeader className="pr-5">{tp("table.createdAt")}</ColumnHeader>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {items.map((project) => (
+                      <ClickableRow key={project.id} href={`/projects/${project.id}`} className="h-14">
+                        <TableCell className="max-w-0 min-w-56 pl-5">
+                          <div className="flex items-center gap-2">
+                            <Link
+                              href={`/projects/${project.id}`}
+                              className="truncate rounded-sm font-semibold hover:underline"
+                            >
+                              {project.name}
+                            </Link>
+                            {project.archived_at && (
+                              <Badge variant="secondary" className="shrink-0">
+                                {tp("archived")}
+                              </Badge>
+                            )}
+                          </div>
+                          {project.description && (
+                            <div className="truncate text-xs text-muted-foreground">
+                              {project.description}
+                            </div>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-muted-foreground">
+                          {tp("interviewsCount", { count: project.interviews_count ?? 0 })}
+                        </TableCell>
+                        <TableCell className="pr-5 text-muted-foreground">
+                          {formatDate(project.created_at)}
+                        </TableCell>
+                      </ClickableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+              <LoadMore
+                hasNextPage={projects.hasNextPage}
+                isFetching={projects.isFetchingNextPage}
+                onClick={() => projects.fetchNextPage()}
+              />
+            </>
+          )}
+        </CardContent>
+      </Card>
 
       <NameDescriptionDialog
         open={editing}
@@ -145,6 +186,7 @@ export function ClientCard({ id }: { id: string }) {
         onSubmit={async (values) => {
           await clientsApi.update(id, values);
           await queryClient.invalidateQueries({ queryKey: clientsKey });
+          toast.success(t("updated"));
         }}
       />
       <NameDescriptionDialog
@@ -156,6 +198,7 @@ export function ClientCard({ id }: { id: string }) {
         onSubmit={async (values) => {
           const project = await projectsApi.create({ client_id: id, ...values });
           await queryClient.invalidateQueries({ queryKey: projectsKey });
+          toast.success(tp("created"));
           router.push(`/projects/${project.id}`);
         }}
       />
