@@ -5,7 +5,7 @@ import uuid
 import pytest
 
 from app.models.enums import Role
-from tests.factories import tree
+from tests.factories import grant_client, tree
 
 
 async def test_researcher_cannot_do_admin_actions(make_account, login):
@@ -14,6 +14,7 @@ async def test_researcher_cannot_do_admin_actions(make_account, login):
     admin, res = await login(admin_acc), await login(res_acc)
     t = await tree(admin)
     cid, pid, iid = t["client"]["id"], t["project"]["id"], t["interview"]["id"]
+    await grant_client(res_acc, cid)
     invite = (await admin.post("/workspace/invites", json={"role": "researcher"})).json()
 
     # Архив и возврат
@@ -36,7 +37,9 @@ async def test_researcher_cannot_do_admin_actions(make_account, login):
 
     # А обычные действия researcher доступны
     assert (await res.get(f"/clients/{cid}")).status_code == 200
-    assert (await res.post("/clients", json={"name": "От исследователя"})).status_code == 201
+    # клиентов заводит администратор; в своём клиенте интервьюер создаёт проекты
+    assert (await res.post("/clients", json={"name": "От интервьюера"})).status_code == 403
+    assert (await res.post("/projects", json={"client_id": cid, "name": "Мой проект"})).status_code == 201
     assert (await res.get("/device-profiles")).status_code == 200
 
 

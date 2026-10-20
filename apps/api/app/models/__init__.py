@@ -8,12 +8,13 @@ from app.models.interview_data import (
     RespondentLink,
     RespondentSession,
 )
-from app.models.research import Client, Interview, InterviewStage, Project
+from app.models.research import Client, ClientMember, Interview, InterviewStage, Project
 
 __all__ = [
     "AuthSession",
     "Base",
     "Client",
+    "ClientMember",
     "Interview",
     "InterviewEvent",
     "InterviewSource",

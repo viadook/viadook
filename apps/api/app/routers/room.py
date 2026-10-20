@@ -14,6 +14,7 @@ from app.models import Interview
 from app.models.enums import ACTIVE_STATUSES, Source
 from app.schemas.room import InterviewerStateOut, MarkCreate, MarkOut, MarkPatch, RoomTokenOut
 from app.services import interview_state, marks, state_view
+from app.services.access import ensure_interview_visible
 from app.services.interview_state import interviewer_identity
 from app.storage import Storage
 
@@ -27,6 +28,7 @@ async def _get_interview(db: DbSession, principal: CurrentPrincipal, interview_i
     )
     if interview is None:
         raise NotFoundError()
+    await ensure_interview_visible(db, principal, interview)
     return interview
 
 

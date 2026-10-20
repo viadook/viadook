@@ -141,8 +141,24 @@ async def main() -> None:
             start = await researcher.post(f"/interviews/{iid}/start")
             assert start.status_code == 200, start.text
             log("интервью идёт")
+            stages = (await researcher.get(f"/interviews/{iid}")).json()["stages"]
+
+            async def start_stage(index: int) -> None:
+                # Подэтап (если есть) запускает свою группу сам; новая группа закрывает прежнюю
+                if index >= len(stages):
+                    return
+                stage = stages[index]
+                leaf = (stage["children"] or [stage])[0]
+                r = await researcher.post(f"/interviews/{iid}/marks", json={"kind": "interval", "stage_id": leaf["id"]})
+                assert r.status_code == 201, r.text
+
+            await start_stage(0)
             m = await researcher.post(f"/interviews/{iid}/marks", json={"kind": "point", "label": "Метка из скрипта"})
             assert m.status_code == 201, m.text
+            c = await researcher.post(
+                f"/interviews/{iid}/marks", json={"kind": "point", "comment": "Респондент сразу нашёл главную кнопку"}
+            )
+            assert c.status_code == 201, c.text
             await asyncio.sleep(6)
 
             await respondent.unpublish("screen")
@@ -154,6 +170,10 @@ async def main() -> None:
             await respondent.publish("screen")
             await wait_for(
                 researcher, state_url, lambda s: s["status"] == "running", "продолжение после возврата экрана"
+            )
+            await start_stage(1)
+            await researcher.post(
+                f"/interviews/{iid}/marks", json={"kind": "point", "comment": "Сомневался перед оплатой"}
             )
             await asyncio.sleep(5)
 

@@ -4,7 +4,15 @@ from fastapi.responses import JSONResponse
 from app.core.config import Settings
 from app.core.errors import problem
 from app.deps import AppSettings, CurrentPrincipal, DbSession
-from app.schemas.auth import AcceptInviteRequest, InviteInfo, LoginRequest, MeOut, UserOut, WorkspaceOut
+from app.schemas.auth import (
+    AcceptInviteRequest,
+    ChangePasswordRequest,
+    InviteInfo,
+    LoginRequest,
+    MeOut,
+    UserOut,
+    WorkspaceOut,
+)
 from app.services import auth as auth_service
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -28,6 +36,7 @@ def _me(result: auth_service.LoginResult) -> MeOut:
         workspace=WorkspaceOut.model_validate(result.workspace),
         role=result.role,
         csrf_token=result.session.csrf_token,
+        must_change_password=result.user.must_change_password,
     )
 
 
@@ -58,6 +67,12 @@ async def logout(principal: CurrentPrincipal, response: Response, db: DbSession,
     return response
 
 
+@router.post("/change-password", status_code=204)
+async def change_password(body: ChangePasswordRequest, principal: CurrentPrincipal, db: DbSession):
+    await auth_service.change_password(db, principal, current=body.current_password, new=body.new_password)
+    return Response(status_code=204)
+
+
 @router.get("/me", response_model=MeOut)
 async def me(principal: CurrentPrincipal, db: DbSession):
     workspace = await auth_service.get_workspace(db, principal)
@@ -66,6 +81,7 @@ async def me(principal: CurrentPrincipal, db: DbSession):
         workspace=WorkspaceOut.model_validate(workspace),
         role=principal.role,
         csrf_token=principal.csrf_token,
+        must_change_password=principal.must_change_password,
     )
 
 

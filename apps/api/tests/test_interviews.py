@@ -8,7 +8,7 @@ from app.core.db import get_sessionmaker
 from app.core.security import hash_token
 from app.models import Interview, InterviewSource, InterviewStage, RespondentLink
 from app.models.enums import InterviewStatus, Role, SourceState
-from tests.factories import mk_client, mk_interview, mk_project, set_status, tree
+from tests.factories import grant_client, mk_client, mk_interview, mk_project, set_status, tree
 
 
 async def _admin(make_account, login, email="admin@example.com"):
@@ -210,8 +210,11 @@ async def test_respondent_link_state_rules(make_account, login):
 
 
 async def test_researcher_can_manage_interviews_and_links(make_account, login):
-    c = await login(await make_account("res@example.com", Role.RESEARCHER))
-    t = await tree(c)
+    admin_acc = await make_account("admin@example.com", Role.ADMIN)
+    res_acc = await make_account("res@example.com", Role.RESEARCHER, workspace_id=admin_acc.workspace_id)
+    t = await tree(await login(admin_acc))
+    await grant_client(res_acc, t["client"]["id"])
+    c = await login(res_acc)
     iid = t["interview"]["id"]
     assert (await c.patch(f"/interviews/{iid}", json={"title": "X"})).status_code == 200
     assert (await c.post(f"/interviews/{iid}/respondent-link")).status_code == 201

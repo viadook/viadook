@@ -16,7 +16,7 @@ from app.core.config import Settings, get_settings
 from app.core.db import get_engine, get_sessionmaker
 from app.core.security import hash_password
 from app.deps import Principal
-from app.models import Client, Interview, Membership, Project, RespondentLink, User, Workspace
+from app.models import Client, ClientMember, Interview, Membership, Project, RespondentLink, User, Workspace
 from app.models.enums import Role
 from app.schemas.clients import ClientCreate
 from app.schemas.interviews import InterviewCreate
@@ -68,6 +68,16 @@ async def _user(db: AsyncSession, ws: Workspace, email: str, name: str, role: Ro
         session_id=uuid.uuid4(),
         csrf_token="",
     )
+
+
+async def _join_team(db: AsyncSession, client: Client, who: Principal) -> None:
+    """Интервьюер входит в команду клиента и видит его проекты и интервью (ADR 0016)."""
+    exists = await db.scalar(
+        select(ClientMember.id).where(ClientMember.client_id == client.id, ClientMember.user_id == who.user_id)
+    )
+    if exists is None:
+        db.add(ClientMember(workspace_id=client.workspace_id, client_id=client.id, user_id=who.user_id))
+        await db.flush()
 
 
 async def _client(db: AsyncSession, who: Principal, name: str) -> Client:
@@ -131,7 +141,8 @@ async def seed(reissue: bool = False) -> None:
     async with get_sessionmaker()() as db, db.begin():
         demo = await _workspace(db, "Демо")
         admin = await _user(db, demo, "admin@demo.local", "Анна Админова", Role.ADMIN)
-        await _user(db, demo, "researcher@demo.local", "Игорь Исследователев", Role.RESEARCHER)
+        researcher = await _user(db, demo, "researcher@demo.local", "Игорь Интервьюеров", Role.RESEARCHER)
+        school_interviewer = await _user(db, demo, "school@demo.local", "Светлана Школьная", Role.RESEARCHER)
         other = await _workspace(db, "Чужое")
         await _user(db, other, "outsider@demo.local", "Олег Посторонний", Role.ADMIN)
 
@@ -140,8 +151,17 @@ async def seed(reissue: bool = False) -> None:
         with_link = await _interview(db, admin, project, "Интервью 1 (со ссылкой)")
         await _interview(db, admin, project, "Интервью 2 (без ссылки)")
         await _ensure_link(db, settings, admin, with_link, reissue)
+        await _join_team(db, client, researcher)
 
-    print(f"Готово. Входы: admin@demo.local, researcher@demo.local, outsider@demo.local; пароль: {DEMO_PASSWORD}")
+        # Второй клиент со своей командой: интервьюер первого его не видит, и наоборот
+        school = await _client(db, admin, "Школа безопасности")
+        school_project = await _project(db, admin, school, "Опрос родителей")
+        await _interview(db, admin, school_project, "Интервью школы 1")
+        await _join_team(db, school, school_interviewer)
+
+    print(
+        f"Готово. Входы: admin@demo.local, researcher@demo.local, school@demo.local, outsider@demo.local; пароль: {DEMO_PASSWORD}"
+    )
 
 
 async def main() -> None:

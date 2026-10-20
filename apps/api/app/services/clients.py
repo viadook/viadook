@@ -8,10 +8,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.clock import utcnow
 from app.core.errors import ConflictError, NotFoundError
 from app.deps import Principal
-from app.models import Client, Interview, Project
-from app.models.enums import ACTIVE_STATUSES
-from app.schemas.clients import ClientCreate, ClientPatch
-from app.services.access import require_admin
+from app.models import Client, ClientMember, Interview, Membership, Project, User
+from app.models.enums import ACTIVE_STATUSES, Role
+from app.schemas.clients import ClientCreate, ClientMemberOut, ClientPatch
+from app.services.access import client_scope, ensure_client_visible, require_admin
 from app.services.pagination import paginate
 
 
@@ -36,13 +36,14 @@ async def get_client(db: AsyncSession, principal: Principal, client_id: uuid.UUI
     )
     if client is None:
         raise NotFoundError()
+    ensure_client_visible(principal, client.id)
     return client
 
 
 async def list_clients(
     db: AsyncSession, principal: Principal, *, include_archived: bool, limit: int, cursor: str | None
 ) -> tuple[list[Client], str | None]:
-    stmt = select(Client).where(Client.workspace_id == principal.workspace_id)
+    stmt = select(Client).where(Client.workspace_id == principal.workspace_id, client_scope(principal, Client.id))
     if not include_archived:
         stmt = stmt.where(Client.archived_at.is_(None))
     rows, next_cursor = await paginate(db, stmt, Client, limit=limit, cursor=cursor)
@@ -75,6 +76,7 @@ async def client_counts(
 
 
 async def create_client(db: AsyncSession, principal: Principal, data: ClientCreate) -> Client:
+    require_admin(principal)  # клиентов заводит администратор, интервьюеров к ним он назначает (ADR 0016)
     if await _name_taken(db, principal.workspace_id, data.name):
         raise _taken()
     now = utcnow()
@@ -139,3 +141,49 @@ async def unarchive_client(db: AsyncSession, principal: Principal, client_id: uu
     client.archived_at = None
     client.updated_at = utcnow()
     return client
+
+
+async def list_team(db: AsyncSession, principal: Principal, client_id: uuid.UUID) -> list[ClientMemberOut]:
+    """Команда клиента: интервьюеры, которые видят его проекты и интервью. Только для администратора."""
+    require_admin(principal)
+    client = await get_client(db, principal, client_id)
+    rows = await db.execute(
+        select(User)
+        .join(ClientMember, ClientMember.user_id == User.id)
+        .where(ClientMember.workspace_id == principal.workspace_id, ClientMember.client_id == client.id)
+        .order_by(User.display_name, User.id)
+    )
+    return [ClientMemberOut(user_id=u.id, email=u.email, display_name=u.display_name) for u in rows.scalars()]
+
+
+async def set_team(
+    db: AsyncSession, principal: Principal, client_id: uuid.UUID, user_ids: list[uuid.UUID]
+) -> list[ClientMemberOut]:
+    """Заменяет состав команды клиента. В команду входят только интервьюеры этого пространства."""
+    require_admin(principal)
+    client = await get_client(db, principal, client_id)
+    wanted = set(user_ids)
+    if wanted:
+        valid = await db.scalars(
+            select(Membership.user_id).where(
+                Membership.workspace_id == principal.workspace_id,
+                Membership.removed_at.is_(None),
+                Membership.role == Role.RESEARCHER,
+                Membership.user_id.in_(wanted),
+            )
+        )
+        if set(valid.all()) != wanted:
+            raise NotFoundError("User not found", code="user_not_found")
+    current = await db.scalars(
+        select(ClientMember).where(
+            ClientMember.workspace_id == principal.workspace_id, ClientMember.client_id == client.id
+        )
+    )
+    have: dict[uuid.UUID, ClientMember] = {m.user_id: m for m in current.all()}
+    for user_id, member in have.items():
+        if user_id not in wanted:
+            await db.delete(member)
+    for user_id in wanted - have.keys():
+        db.add(ClientMember(workspace_id=principal.workspace_id, client_id=client.id, user_id=user_id))
+    await db.flush()
+    return await list_team(db, principal, client_id)

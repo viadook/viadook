@@ -27,6 +27,7 @@ from app.models.enums import (
     Source,
     SourceState,
 )
+from app.services.access import ensure_interview_visible
 from app.storage.base import StorageBackend
 
 log = logging.getLogger(__name__)
@@ -108,6 +109,13 @@ async def lock_interview(db: AsyncSession, interview_id: uuid.UUID, workspace_id
     interview = await db.scalar(stmt)
     if interview is None:
         raise NotFoundError()
+    return interview
+
+
+async def lock_interview_for(db: AsyncSession, principal: Principal, interview_id: uuid.UUID) -> Interview:
+    """Блокировка интервью для запроса пользователя: чужое пространство и чужой клиент — 404."""
+    interview = await lock_interview(db, interview_id, principal.workspace_id)
+    await ensure_interview_visible(db, principal, interview)
     return interview
 
 
@@ -240,7 +248,7 @@ def _require_lead(interview: Interview, principal: Principal) -> None:
 
 
 async def open_room(db: AsyncSession, principal: Principal, interview_id: uuid.UUID) -> Interview:
-    interview = await lock_interview(db, interview_id, principal.workspace_id)
+    interview = await lock_interview_for(db, principal, interview_id)
     if interview.archived_at is not None:
         raise ConflictError("Interview is archived", code="invalid_state")
     if interview.status in ACTIVE_STATUSES:
@@ -267,11 +275,12 @@ async def start(
     )
     if peek is None:
         raise NotFoundError()
+    await ensure_interview_visible(db, principal, peek)
     _require_lead(peek, principal)
     if peek.status != InterviewStatus.WAITING:
         raise ConflictError("Interview can be started only from the waiting state", code="invalid_state")
     obs = await observe(db, media, peek)
-    interview = await lock_interview(db, interview_id, principal.workspace_id)
+    interview = await lock_interview_for(db, principal, interview_id)
     if interview.status != InterviewStatus.WAITING:
         raise ConflictError("Interview can be started only from the waiting state", code="invalid_state")
     await apply_observation(db, media, storage, interview, obs, immediate=True, actor=Actor.INTERVIEWER)
@@ -293,7 +302,7 @@ async def finish(
     db: AsyncSession, media: MediaServer, principal: Principal, interview_id: uuid.UUID
 ) -> tuple[Interview, str | None]:
     """Завершить интервью. Возвращает (интервью, комната для отложенного закрытия)."""
-    interview = await lock_interview(db, interview_id, principal.workspace_id)
+    interview = await lock_interview_for(db, principal, interview_id)
     if not (interview.lead_user_id == principal.user_id or principal.is_admin):
         raise ForbiddenError("Only the lead interviewer or an admin can finish", code="not_lead")
     if interview.status not in ACTIVE_STATUSES:

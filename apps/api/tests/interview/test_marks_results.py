@@ -5,6 +5,7 @@ import json
 import pytest
 
 from app.models.enums import Role
+from tests.factories import grant_client
 from tests.interview.test_flow import open_and_connect, publish_all, state
 
 
@@ -36,10 +37,9 @@ async def test_marks_rules(lead, anon, seed_interview, media, make_account, logi
     )
     assert interval.status_code == 201 and interval.json()["ended_at"] is None
     point = await client.post(base, json={"kind": "point", "label": "Нажал «Купить»", "comment": "сомневался"})
-    assert point.status_code == 201 and point.json()["stage_id"] is None
-    assert (await client.post(base, json={"kind": "point"})).json()[
-        "code"
-    ] == "label_required"  # свободная метка без названия
+    # комментарий привязывается к идущему этапу (BR-23)
+    assert point.status_code == 201 and point.json()["stage_id"] == str(seeded.stage_ids[1])
+    assert (await client.post(base, json={"kind": "point"})).status_code == 201  # есть идущий этап — название не нужно
     assert (
         await client.post(base, json={"kind": "point", "stage_id": "00000000-0000-0000-0000-000000000001"})
     ).status_code == 404
@@ -48,7 +48,9 @@ async def test_marks_rules(lead, anon, seed_interview, media, make_account, logi
     assert ended.status_code == 200 and ended.json()["ended_at"] is not None
     assert (await client.post(f"/marks/{point.json()['id']}/end")).json()["code"] == "invalid_state"
 
-    other = await login(await make_account("other@example.com", workspace_id=account.workspace_id))
+    other_account = await make_account("other@example.com", workspace_id=account.workspace_id)
+    await grant_client(other_account, seeded.client_id)
+    other = await login(other_account)
     assert (await other.post(base, json={"kind": "point", "label": "x"})).json()["code"] == "not_lead"
     assert (await other.patch(f"/marks/{point.json()['id']}", json={"comment": "x"})).json()["code"] == "not_lead"
 
@@ -58,7 +60,7 @@ async def test_marks_rules(lead, anon, seed_interview, media, make_account, logi
     )  # BR-25: после завершения можно
     assert patched.status_code == 200 and patched.json()["comment"] == "исправлено"
     assert len(await state(client, seeded.interview_id)) > 0
-    assert len((await client.get(base)).json()) == 2
+    assert len((await client.get(base)).json()) == 4  # группа, подэтап, комментарий, ещё одна точка
 
 
 async def test_results_manifest_and_csv(lead, anon, seed_interview, media, storage_dir):
@@ -106,7 +108,10 @@ async def test_results_manifest_and_csv(lead, anon, seed_interview, media, stora
     manifest = json.loads((await client.get(f"/interviews/{seeded.interview_id}/manifest.json")).text)
     assert manifest["schema_version"] == 1 and manifest["sync"]["method"] == "server_clock"
     assert len(manifest["tracks"]) == 3 and manifest["tracks"][0]["duration_ms"] == 5000
-    assert manifest["interview"]["status"] == "finished" and manifest["marks"][0]["stage"] == "Задача 1 / Шаг 1"
+    assert manifest["interview"]["status"] == "finished" and {m["stage"] for m in manifest["marks"]} == {
+        "Задача 1",
+        "Задача 1 / Шаг 1",
+    }
     assert manifest["events"][0]["type"] == "interview_opened"
 
     csv_resp = await client.get(f"/interviews/{seeded.interview_id}/marks.csv")
@@ -193,3 +198,47 @@ async def test_events_cursor_is_contiguous(lead, anon, seed_interview, media):
     again = await state(client, seeded.interview_id, after=s["last_seq"])
     assert again["events"] == []
     assert s["status"] == "running"
+
+
+async def stage_marks(client, interview_id):
+    marks = (await client.get(f"/interviews/{interview_id}/marks")).json()
+    return {m["stage_id"]: m for m in marks if m["kind"] == "interval"}
+
+
+async def test_stage_timer_rules(lead, anon, seed_interview, media):
+    _, client, seeded, _, _, _ = await running_interview(lead, anon, seed_interview, media)
+    group1, sub1, group2, sub2 = seeded.stage_ids
+    base = f"/interviews/{seeded.interview_id}/marks"
+    gid = lambda x: str(x)  # noqa: E731
+
+    # комментарий без этапа и без названия: этапа ещё нет — нужно название
+    assert (await client.post(base, json={"kind": "point"})).json()["code"] == "label_required"
+
+    # подэтап запускает свою группу, оба идут параллельно
+    assert (await client.post(base, json={"kind": "interval", "stage_id": gid(sub1)})).status_code == 201
+    open_now = await stage_marks(client, seeded.interview_id)
+    assert open_now[gid(group1)]["ended_at"] is None and open_now[gid(sub1)]["ended_at"] is None
+    assert (await client.post(base, json={"kind": "interval", "stage_id": gid(sub1)})).json()[
+        "code"
+    ] == "stage_already_open"
+
+    # комментарий уходит в самый глубокий идущий этап
+    note = await client.post(base, json={"kind": "point", "comment": "заметка"})
+    assert note.json()["stage_id"] == gid(sub1)
+
+    # новая группа закрывает прежнюю группу и её подэтап
+    assert (await client.post(base, json={"kind": "interval", "stage_id": gid(group2)})).status_code == 201
+    after = await stage_marks(client, seeded.interview_id)
+    assert after[gid(group1)]["ended_at"] is not None and after[gid(sub1)]["ended_at"] is not None
+    assert after[gid(group2)]["ended_at"] is None
+
+    # подэтап новой группы: группа уже идёт, второй раз не открывается
+    await client.post(base, json={"kind": "interval", "stage_id": gid(sub2)})
+    marks = (await client.get(base)).json()
+    assert sum(1 for m in marks if m["stage_id"] == gid(group2) and m["kind"] == "interval") == 1
+
+    # остановка группы останавливает подэтап
+    group_mark = next(m for m in marks if m["stage_id"] == gid(group2))
+    assert (await client.post(f"/marks/{group_mark['id']}/end")).status_code == 200
+    final = await stage_marks(client, seeded.interview_id)
+    assert final[gid(sub2)]["ended_at"] is not None

@@ -97,6 +97,26 @@ async def login(
     return LoginResult(token, session, user, workspace, membership.role)
 
 
+async def change_password(db: AsyncSession, principal: Principal, *, current: str, new: str) -> None:
+    """Смена своего пароля. Другие сессии человека завершаются, текущая остаётся."""
+    user = await db.get(User, principal.user_id)
+    assert user is not None
+    if not verify_password(user.password_hash, current):
+        raise ConflictError("The current password is wrong", code="wrong_password")
+    if current == new:
+        raise ConflictError("The new password must differ from the current one", code="same_password")
+    user.password_hash = hash_password(new)
+    user.must_change_password = False
+    now = utcnow()
+    others = await db.execute(
+        select(AuthSession).where(
+            AuthSession.user_id == user.id, AuthSession.revoked_at.is_(None), AuthSession.id != principal.session_id
+        )
+    )
+    for session in others.scalars():
+        session.revoked_at = now
+
+
 async def logout(db: AsyncSession, principal: Principal) -> None:
     session = await db.get(AuthSession, principal.session_id)
     if session and session.revoked_at is None:

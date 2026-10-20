@@ -5,6 +5,7 @@ import pytest
 from app.models.enums import Role, Source
 from app.services.interview_state import interviewer_identity
 from app.workers.reconciler import reconcile_once
+from tests.factories import grant_client
 
 CONSENT = {"device": "computer", "consent": True, "consent_version": "2026-10-v1"}
 
@@ -52,7 +53,9 @@ async def state(client, interview_id, after=0):
 async def test_open_sets_lead_and_is_exclusive(lead, make_account, login, seed_interview, media):
     account, client = lead
     seeded = await seed_interview(account)
-    other = await login(await make_account("other@example.com", workspace_id=account.workspace_id))
+    other_account = await make_account("other@example.com", workspace_id=account.workspace_id)
+    await grant_client(other_account, seeded.client_id)
+    other = await login(other_account)
     r = await client.post(f"/interviews/{seeded.interview_id}/open")
     assert r.status_code == 200
     body = r.json()

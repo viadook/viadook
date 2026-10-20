@@ -63,6 +63,40 @@
     }
    }
   },
+  "/api/v1/auth/change-password": {
+   "post": {
+    "tags": [
+     "auth"
+    ],
+    "summary": "Change Password",
+    "operationId": "auth_change_password",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChangePasswordRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/auth/me": {
    "get": {
     "tags": [
@@ -185,6 +219,88 @@
          },
          "type": "array",
          "title": "Response Workspace List Members"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "workspace"
+    ],
+    "summary": "Create Member",
+    "operationId": "workspace_create_member",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MemberCreate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MemberCreated"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/workspace/members/{user_id}/reset-password": {
+   "post": {
+    "tags": [
+     "workspace"
+    ],
+    "summary": "Reset Password",
+    "operationId": "workspace_reset_password",
+    "parameters": [
+     {
+      "name": "user_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "User Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TemporaryPassword"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
         }
        }
       }
@@ -566,6 +682,108 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/ClientOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/clients/{client_id}/members": {
+   "get": {
+    "tags": [
+     "clients"
+    ],
+    "summary": "List Team",
+    "operationId": "clients_list_team",
+    "parameters": [
+     {
+      "name": "client_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Client Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/ClientMemberOut"
+         },
+         "title": "Response Clients List Team"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "tags": [
+     "clients"
+    ],
+    "summary": "Set Team",
+    "operationId": "clients_set_team",
+    "parameters": [
+     {
+      "name": "client_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Client Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ClientTeamIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/ClientMemberOut"
+         },
+         "title": "Response Clients Set Team"
         }
        }
       }
@@ -2395,6 +2613,28 @@
     ],
     "title": "AcceptInviteRequest"
    },
+   "ChangePasswordRequest": {
+    "properties": {
+     "current_password": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Current Password"
+     },
+     "new_password": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 10,
+      "title": "New Password"
+     }
+    },
+    "type": "object",
+    "required": [
+     "current_password",
+     "new_password"
+    ],
+    "title": "ChangePasswordRequest"
+   },
    "ClientCreate": {
     "properties": {
      "name": {
@@ -2420,6 +2660,30 @@
      "name"
     ],
     "title": "ClientCreate"
+   },
+   "ClientMemberOut": {
+    "properties": {
+     "user_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "User Id"
+     },
+     "email": {
+      "type": "string",
+      "title": "Email"
+     },
+     "display_name": {
+      "type": "string",
+      "title": "Display Name"
+     }
+    },
+    "type": "object",
+    "required": [
+     "user_id",
+     "email",
+     "display_name"
+    ],
+    "title": "ClientMemberOut"
    },
    "ClientOut": {
     "properties": {
@@ -2528,6 +2792,39 @@
     },
     "type": "object",
     "title": "ClientPatch"
+   },
+   "ClientRef": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "name"
+    ],
+    "title": "ClientRef"
+   },
+   "ClientTeamIn": {
+    "properties": {
+     "user_ids": {
+      "items": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "type": "array",
+      "title": "User Ids"
+     }
+    },
+    "type": "object",
+    "title": "ClientTeamIn"
    },
    "Device": {
     "type": "string",
@@ -3420,6 +3717,11 @@
      "csrf_token": {
       "type": "string",
       "title": "Csrf Token"
+     },
+     "must_change_password": {
+      "type": "boolean",
+      "title": "Must Change Password",
+      "default": false
      }
     },
     "type": "object",
@@ -3430,6 +3732,93 @@
      "csrf_token"
     ],
     "title": "MeOut"
+   },
+   "MemberCreate": {
+    "properties": {
+     "email": {
+      "type": "string",
+      "maxLength": 320,
+      "minLength": 3,
+      "pattern": "^[^@\\s]+@[^@\\s]+$",
+      "title": "Email"
+     },
+     "display_name": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Display Name"
+     },
+     "role": {
+      "$ref": "#/components/schemas/Role",
+      "default": "researcher"
+     },
+     "client_ids": {
+      "items": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "type": "array",
+      "title": "Client Ids"
+     }
+    },
+    "type": "object",
+    "required": [
+     "email",
+     "display_name"
+    ],
+    "title": "MemberCreate"
+   },
+   "MemberCreated": {
+    "properties": {
+     "user_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "User Id"
+     },
+     "email": {
+      "type": "string",
+      "title": "Email"
+     },
+     "display_name": {
+      "type": "string",
+      "title": "Display Name"
+     },
+     "role": {
+      "$ref": "#/components/schemas/Role"
+     },
+     "joined_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Joined At"
+     },
+     "clients": {
+      "items": {
+       "$ref": "#/components/schemas/ClientRef"
+      },
+      "type": "array",
+      "title": "Clients"
+     },
+     "must_change_password": {
+      "type": "boolean",
+      "title": "Must Change Password",
+      "default": false
+     },
+     "temporary_password": {
+      "type": "string",
+      "title": "Temporary Password"
+     }
+    },
+    "type": "object",
+    "required": [
+     "user_id",
+     "email",
+     "display_name",
+     "role",
+     "joined_at",
+     "temporary_password"
+    ],
+    "title": "MemberCreated",
+    "description": "Ответ на создание: временный пароль показывается только здесь."
    },
    "MemberOut": {
     "properties": {
@@ -3453,6 +3842,18 @@
       "type": "string",
       "format": "date-time",
       "title": "Joined At"
+     },
+     "clients": {
+      "items": {
+       "$ref": "#/components/schemas/ClientRef"
+      },
+      "type": "array",
+      "title": "Clients"
+     },
+     "must_change_password": {
+      "type": "boolean",
+      "title": "Must Change Password",
+      "default": false
      }
     },
     "type": "object",
@@ -4418,6 +4819,19 @@
      "position"
     ],
     "title": "SubstageOut"
+   },
+   "TemporaryPassword": {
+    "properties": {
+     "temporary_password": {
+      "type": "string",
+      "title": "Temporary Password"
+     }
+    },
+    "type": "object",
+    "required": [
+     "temporary_password"
+    ],
+    "title": "TemporaryPassword"
    },
    "TrackKind": {
     "type": "string",

@@ -6,7 +6,7 @@ import httpx
 from sqlalchemy import update
 
 from app.core.db import get_sessionmaker
-from app.models import Interview
+from app.models import ClientMember, Interview
 from app.models.enums import InterviewStatus
 
 SCRIPT = [
@@ -50,3 +50,13 @@ async def tree(c: httpx.AsyncClient) -> dict:
     project = await mk_project(c, client["id"], script=SCRIPT)
     interview = await mk_interview(c, project["id"])
     return {"client": client, "project": project, "interview": interview}
+
+
+async def grant_client(account, client_id) -> None:
+    """Включить интервьюера в команду клиента (администратору не нужно: он видит всех)."""
+    async with get_sessionmaker()() as s, s.begin():
+        s.add(
+            ClientMember(
+                workspace_id=account.workspace_id, client_id=uuid.UUID(str(client_id)), user_id=account.user_id
+            )
+        )

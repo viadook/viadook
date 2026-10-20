@@ -1,6 +1,8 @@
 import uuid
 from datetime import datetime
 
+from pydantic import Field
+
 from app.schemas.common import ApiModel, Name200
 
 
@@ -24,3 +26,13 @@ class ClientOut(ApiModel):
     # Счётчики заполняются только в списке (иначе None)
     projects_count: int | None = None
     interviews_count: int | None = None
+
+
+class ClientMemberOut(ApiModel):
+    user_id: uuid.UUID
+    email: str
+    display_name: str
+
+
+class ClientTeamIn(ApiModel):
+    user_ids: list[uuid.UUID] = Field(default_factory=list)

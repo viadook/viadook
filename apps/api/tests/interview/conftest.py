@@ -14,8 +14,8 @@ from app.core.db import get_sessionmaker
 from app.core.security import hash_token
 from app.media import get_media_server
 from app.media.fake import FakeMediaServer
-from app.models import Client, Interview, InterviewSource, InterviewStage, Project, RespondentLink
-from app.models.enums import InterviewStatus, Source
+from app.models import Client, ClientMember, Interview, InterviewSource, InterviewStage, Project, RespondentLink
+from app.models.enums import InterviewStatus, Role, Source
 from app.storage import get_storage
 from tests.conftest import Account
 
@@ -51,6 +51,7 @@ def storage_dir(tmp_path, monkeypatch):
 class Seeded:
     interview_id: uuid.UUID
     project_id: uuid.UUID
+    client_id: uuid.UUID
     stage_ids: list[uuid.UUID]
     link_token: str
 
@@ -64,6 +65,8 @@ async def seed_interview() -> Callable[..., Awaitable[Seeded]]:
             )
             s.add(client)
             await s.flush()
+            if account.role != Role.ADMIN:
+                s.add(ClientMember(workspace_id=account.workspace_id, client_id=client.id, user_id=account.user_id))
             project = Project(
                 workspace_id=account.workspace_id,
                 client_id=client.id,
@@ -112,6 +115,19 @@ async def seed_interview() -> Callable[..., Awaitable[Seeded]]:
                 title="Шаг 1",
             )
             s.add(sub)
+            second = InterviewStage(
+                workspace_id=account.workspace_id, interview_id=interview_id, position=1, title="Задача 2"
+            )
+            s.add(second)
+            await s.flush()
+            sub2 = InterviewStage(
+                workspace_id=account.workspace_id,
+                interview_id=interview_id,
+                parent_id=second.id,
+                position=0,
+                title="Шаг 2",
+            )
+            s.add(sub2)
             await s.flush()
             token = f"link-{uuid.uuid4().hex}"
             s.add(
@@ -123,6 +139,6 @@ async def seed_interview() -> Callable[..., Awaitable[Seeded]]:
                     expires_at=utcnow() + timedelta(days=7),
                 )
             )
-            return Seeded(interview_id, project.id, [stages[0].id, sub.id], token)
+            return Seeded(interview_id, project.id, client.id, [stages[0].id, sub.id, second.id, sub2.id], token)
 
     return _seed

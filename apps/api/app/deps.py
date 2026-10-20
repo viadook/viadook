@@ -18,7 +18,7 @@ from app.core.config import Settings, get_settings
 from app.core.db import get_session
 from app.core.errors import ForbiddenError, UnauthorizedError
 from app.core.security import hash_token
-from app.models import AuthSession, Membership, User
+from app.models import AuthSession, ClientMember, Membership, User
 from app.models.enums import Role
 
 # scope="function": коммит транзакции происходит до отправки ответа, чтобы следующий запрос клиента видел изменения
@@ -26,6 +26,8 @@ DbSession = Annotated[AsyncSession, Depends(get_session, scope="function")]
 AppSettings = Annotated[Settings, Depends(get_settings)]
 
 UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+# До смены временного пароля доступны только эти запросы
+PASSWORD_CHANGE_PATHS = ("/auth/me", "/auth/change-password", "/auth/logout")
 
 
 @dataclass(frozen=True)
@@ -39,6 +41,9 @@ class Principal:
     email: str
     session_id: uuid.UUID
     csrf_token: str
+    # Клиенты, к которым есть доступ; None — ко всем клиентам пространства (администратор)
+    client_ids: frozenset[uuid.UUID] | None = None
+    must_change_password: bool = False
 
     @property
     def is_admin(self) -> bool:
@@ -79,6 +84,18 @@ async def get_principal(request: Request, db: DbSession, settings: AppSettings) 
     if session.expires_at - now < ttl - timedelta(days=1):
         session.expires_at = now + ttl
 
+    if user.must_change_password and not request.url.path.endswith(PASSWORD_CHANGE_PATHS):
+        raise ForbiddenError("The password must be changed first", code="password_change_required")
+
+    client_ids: frozenset[uuid.UUID] | None = None
+    if membership.role != Role.ADMIN:
+        rows = await db.scalars(
+            select(ClientMember.client_id).where(
+                ClientMember.user_id == user.id, ClientMember.workspace_id == session.workspace_id
+            )
+        )
+        client_ids = frozenset(rows.all())
+
     return Principal(
         user_id=user.id,
         workspace_id=session.workspace_id,
@@ -87,6 +104,8 @@ async def get_principal(request: Request, db: DbSession, settings: AppSettings) 
         email=user.email,
         session_id=session.id,
         csrf_token=session.csrf_token,
+        client_ids=client_ids,
+        must_change_password=user.must_change_password,
     )
 
 

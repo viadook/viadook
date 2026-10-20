@@ -20,6 +20,14 @@ def verify_password(password_hash: str, password: str) -> bool:
         return False
 
 
+# Без похожих символов (0/O, 1/l/I), чтобы временный пароль можно было продиктовать
+_PASSWORD_ALPHABET = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # noqa: S105 — набор символов, не пароль
+
+
+def temporary_password(length: int = 12) -> str:
+    return "".join(secrets.choice(_PASSWORD_ALPHABET) for _ in range(length))
+
+
 def new_token(nbytes: int = 32) -> str:
     return secrets.token_urlsafe(nbytes)
 

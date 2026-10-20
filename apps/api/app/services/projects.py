@@ -11,7 +11,7 @@ from app.deps import Principal
 from app.models import Client, Interview, Project
 from app.models.enums import ACTIVE_STATUSES
 from app.schemas.projects import ProjectCreate, ProjectOut, ProjectPatch, StageIn
-from app.services.access import require_admin
+from app.services.access import client_scope, ensure_client_visible, require_admin
 from app.services.pagination import paginate
 
 
@@ -61,6 +61,7 @@ async def _get(db: AsyncSession, principal: Principal, project_id: uuid.UUID) ->
     ).first()
     if row is None:
         raise NotFoundError()
+    ensure_client_visible(principal, row[1].id)
     return row[0], row[1]
 
 
@@ -81,7 +82,7 @@ async def list_projects(
     stmt = (
         select(Project, Client)
         .join(Client, (Client.workspace_id == Project.workspace_id) & (Client.id == Project.client_id))
-        .where(Project.workspace_id == principal.workspace_id)
+        .where(Project.workspace_id == principal.workspace_id, client_scope(principal, Project.client_id))
     )
     if client_id:
         stmt = stmt.where(Project.client_id == client_id)
@@ -114,6 +115,7 @@ async def create_project(db: AsyncSession, principal: Principal, data: ProjectCr
     )
     if client is None:
         raise NotFoundError()
+    ensure_client_visible(principal, client.id)
     if client.archived_at is not None:
         raise ConflictError("The client is archived", code="invalid_state")
     if await _name_taken(db, principal.workspace_id, client.id, data.name):

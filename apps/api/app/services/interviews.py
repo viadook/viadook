@@ -33,7 +33,7 @@ from app.schemas.interviews import (
 )
 from app.schemas.projects import StageIn
 from app.services import device_profiles
-from app.services.access import require_admin
+from app.services.access import client_scope, ensure_client_visible, require_admin
 from app.services.pagination import paginate
 
 
@@ -68,13 +68,13 @@ def _item_fields(interview: Interview, project: Project, client: Client, lead: U
     }
 
 
-def _joined(workspace_id: uuid.UUID):
+def _joined(principal: Principal):
     return (
         select(Interview, Project, Client, User)
         .join(Project, (Project.workspace_id == Interview.workspace_id) & (Project.id == Interview.project_id))
         .join(Client, (Client.workspace_id == Project.workspace_id) & (Client.id == Project.client_id))
         .outerjoin(User, User.id == Interview.lead_user_id)
-        .where(Interview.workspace_id == workspace_id)
+        .where(Interview.workspace_id == principal.workspace_id, client_scope(principal, Project.client_id))
     )
 
 
@@ -90,7 +90,7 @@ async def list_interviews(
     limit: int,
     cursor: str | None,
 ) -> tuple[list[InterviewItem], str | None]:
-    stmt = _joined(principal.workspace_id)
+    stmt = _joined(principal)
     if project_id:
         stmt = stmt.where(Interview.project_id == project_id)
     if client_id:
@@ -121,6 +121,7 @@ async def interview_summary(db: AsyncSession, principal: Principal) -> Interview
         .join(Client, (Client.workspace_id == Project.workspace_id) & (Client.id == Project.client_id))
         .where(
             Interview.workspace_id == principal.workspace_id,
+            client_scope(principal, Project.client_id),
             Interview.archived_at.is_(None),
             Project.archived_at.is_(None),
             Client.archived_at.is_(None),
@@ -187,7 +188,7 @@ async def _detail(
 async def _load(
     db: AsyncSession, principal: Principal, interview_id: uuid.UUID, *, lock: bool = False
 ) -> tuple[Interview, Project, Client, User | None]:
-    stmt = _joined(principal.workspace_id).where(Interview.id == interview_id)
+    stmt = _joined(principal).where(Interview.id == interview_id)
     if lock:
         stmt = stmt.with_for_update(of=Interview)
     row = (await db.execute(stmt)).first()
@@ -239,6 +240,7 @@ async def create_interview(db: AsyncSession, principal: Principal, data: Intervi
     if row is None:
         raise NotFoundError()
     project, client = row
+    ensure_client_visible(principal, client.id)
     if project.archived_at is not None or client.archived_at is not None:
         raise ConflictError("The project is archived", code="invalid_state")
 

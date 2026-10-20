@@ -34,6 +34,21 @@ class Client(Base):
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class ClientMember(Base):
+    """Интервьюер в команде клиента: видит только проекты и интервью своих клиентов (ADR 0016)."""
+
+    __tablename__ = "client_members"
+    __table_args__ = (
+        ForeignKeyConstraint(["workspace_id", "client_id"], ["clients.workspace_id", "clients.id"]),
+        UniqueConstraint("client_id", "user_id"),
+    )
+    id: Mapped[uuid.UUID] = pk()
+    workspace_id: Mapped[uuid.UUID] = mapped_column(Uuid, index=True)
+    client_id: Mapped[uuid.UUID] = mapped_column(Uuid, index=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    created_at: Mapped[datetime] = created_col()
+
+
 class Project(Base):
     __tablename__ = "projects"
     __table_args__ = (

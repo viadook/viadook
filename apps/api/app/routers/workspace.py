@@ -3,7 +3,16 @@ import uuid
 from fastapi import APIRouter, Response
 
 from app.deps import AppSettings, CurrentPrincipal, DbSession
-from app.schemas.workspace import InviteCreate, InviteCreated, InviteOut, MemberOut, MemberPatch
+from app.schemas.workspace import (
+    InviteCreate,
+    InviteCreated,
+    InviteOut,
+    MemberCreate,
+    MemberCreated,
+    MemberOut,
+    MemberPatch,
+    TemporaryPassword,
+)
 from app.services import workspace as service
 
 router = APIRouter(prefix="/workspace", tags=["workspace"])
@@ -12,6 +21,16 @@ router = APIRouter(prefix="/workspace", tags=["workspace"])
 @router.get("/members", response_model=list[MemberOut])
 async def list_members(principal: CurrentPrincipal, db: DbSession):
     return await service.list_members(db, principal)
+
+
+@router.post("/members", response_model=MemberCreated, status_code=201)
+async def create_member(body: MemberCreate, principal: CurrentPrincipal, db: DbSession):
+    return await service.create_member(db, principal, body)
+
+
+@router.post("/members/{user_id}/reset-password", response_model=TemporaryPassword)
+async def reset_password(user_id: uuid.UUID, principal: CurrentPrincipal, db: DbSession):
+    return await service.reset_password(db, principal, user_id)
 
 
 @router.patch("/members/{user_id}", response_model=MemberOut)

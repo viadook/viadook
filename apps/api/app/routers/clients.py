@@ -4,7 +4,7 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 
 from app.deps import CurrentPrincipal, DbSession
-from app.schemas.clients import ClientCreate, ClientOut, ClientPatch
+from app.schemas.clients import ClientCreate, ClientMemberOut, ClientOut, ClientPatch, ClientTeamIn
 from app.schemas.common import Page
 from app.services import clients as service
 from app.services.pagination import DEFAULT_LIMIT, MAX_LIMIT
@@ -46,6 +46,16 @@ async def get_client(client_id: uuid.UUID, principal: CurrentPrincipal, db: DbSe
 @router.patch("/{client_id}", response_model=ClientOut)
 async def update_client(client_id: uuid.UUID, body: ClientPatch, principal: CurrentPrincipal, db: DbSession):
     return await service.update_client(db, principal, client_id, body)
+
+
+@router.get("/{client_id}/members", response_model=list[ClientMemberOut])
+async def list_team(client_id: uuid.UUID, principal: CurrentPrincipal, db: DbSession):
+    return await service.list_team(db, principal, client_id)
+
+
+@router.put("/{client_id}/members", response_model=list[ClientMemberOut])
+async def set_team(client_id: uuid.UUID, body: ClientTeamIn, principal: CurrentPrincipal, db: DbSession):
+    return await service.set_team(db, principal, client_id, body.user_ids)
 
 
 @router.post("/{client_id}/archive", response_model=ClientOut)

@@ -20,6 +20,7 @@ from app.deps import Principal
 from app.models import Client, Interview, InterviewEvent, InterviewStage, Mark, Project, RecordingSegment
 from app.models.enums import EventType, InterviewStatus, SegmentStatus
 from app.schemas.results import PauseInterval, ResultFileOut, ResultsOut
+from app.services.access import ensure_interview_visible
 from app.storage.base import StorageBackend
 
 MANIFEST_VERSION = 1
@@ -46,6 +47,7 @@ async def load(db: AsyncSession, principal: Principal, interview_id: uuid.UUID) 
     )
     if interview is None:
         raise NotFoundError()
+    await ensure_interview_visible(db, principal, interview)
     project = await db.get(Project, interview.project_id)
     client = await db.get(Client, project.client_id) if project else None
     ws = principal.workspace_id

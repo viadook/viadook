@@ -18,11 +18,11 @@ async def test_seed_is_idempotent(anon, capsys):
     first = await _counts()
     assert first == {
         "Workspace": 2,
-        "User": 3,
-        "Client": 1,
-        "Project": 1,
-        "Interview": 2,
-        "InterviewStage": 14,  # на интервью 3 этапа и 4 подэтапа, всего два интервью
+        "User": 4,
+        "Client": 2,
+        "Project": 2,
+        "Interview": 3,
+        "InterviewStage": 21,  # на интервью 3 этапа и 4 подэтапа, всего три интервью
         "RespondentLink": 1,
     }
     assert "/r/" in capsys.readouterr().out
@@ -33,5 +33,11 @@ async def test_seed_is_idempotent(anon, capsys):
     client = anon()
     r = await client.post("/auth/login", json={"email": "researcher@demo.local", "password": "demo-password-1"})
     assert r.status_code == 200 and r.json()["workspace"]["name"] == "Демо" and r.json()["role"] == "researcher"
+    # интервьюер видит только клиента своей команды
+    me_client = anon()
+    login = await me_client.post("/auth/login", json={"email": "school@demo.local", "password": "demo-password-1"})
+    me_client.headers["X-CSRF-Token"] = login.json()["csrf_token"]
+    visible = (await me_client.get("/clients")).json()["items"]
+    assert [c["name"] for c in visible] == ["Школа безопасности"]
     r = await anon().post("/auth/login", json={"email": "outsider@demo.local", "password": "demo-password-1"})
     assert r.json()["workspace"]["name"] == "Чужое"

@@ -28,11 +28,18 @@ class MeOut(ApiModel):
     workspace: WorkspaceOut
     role: Role
     csrf_token: str
+    # Администратор выдал временный пароль: нужно задать свой
+    must_change_password: bool = False
 
 
 class InviteInfo(ApiModel):
     workspace_name: str
     role: Role
+
+
+class ChangePasswordRequest(ApiModel):
+    current_password: str = Field(min_length=1, max_length=200)
+    new_password: str = Field(min_length=10, max_length=200)
 
 
 class AcceptInviteRequest(ApiModel):
