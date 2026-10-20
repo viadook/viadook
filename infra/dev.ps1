@@ -1,7 +1,8 @@
-# Единая точка входа для Windows. Использование: powershell -ExecutionPolicy Bypass -File infra\dev.ps1 <команда>
+﻿# Единая точка входа для Windows. Использование: powershell -ExecutionPolicy Bypass -File infra\dev.ps1 <команда>
 # Команды: setup | up | down | dev | migrate | seed | test | e2e | lint | api-client | logs
 param([Parameter(Position = 0)][string]$Cmd = "help")
-$ErrorActionPreference = "Stop"
+# Ошибки нативных команд ловим по коду выхода (Invoke-In), а не по stderr: pnpm/uv пишут прогресс в stderr
+$ErrorActionPreference = "Continue"
 $root = Split-Path -Parent $PSScriptRoot
 $compose = Join-Path $root "infra\docker-compose.yml"
 # Локальные адреса никогда не ходят через прокси; "кривые" прокси-переменные без схемы ломают клиент LiveKit
