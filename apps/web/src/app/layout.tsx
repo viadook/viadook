@@ -19,12 +19,13 @@ const plexMono = IBM_Plex_Mono({
   display: "swap",
 });
 
+// Тема по умолчанию светлая; тёмную включает сам человек (переключатель), системная настройка не учитывается
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f4f6f9" },
-    { media: "(prefers-color-scheme: dark)", color: "#10162b" },
-  ],
+  themeColor: "#f4f6f9",
 };
+
+// Применяем сохранённый выбор до первой отрисовки, чтобы страница не мигала
+const THEME_SCRIPT = `try{if(localStorage.getItem("ux-theme")==="dark")document.documentElement.classList.add("dark")}catch(e){}`;
 
 export const metadata: Metadata = {
   title: "UX Interviews",
@@ -34,7 +35,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const locale = await getLocale();
   const messages = await getMessages();
   return (
-    <html lang={locale} className={`${plexSans.variable} ${plexMono.variable}`}>
+    <html lang={locale} className={`${plexSans.variable} ${plexMono.variable}`} suppressHydrationWarning>
+      <head>
+        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: короткий фиксированный скрипт темы без пользовательских данных */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="font-sans antialiased">
         <NextIntlClientProvider locale={locale} messages={messages}>
           <Providers>{children}</Providers>

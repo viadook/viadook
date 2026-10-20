@@ -69,7 +69,7 @@ export function ChangePasswordForm({ onLogout }: { onLogout: () => void }) {
       <Card className="w-full max-w-md">
         <CardHeader>
           <div className="mb-2 flex items-center gap-3">
-            <LogoMark className="size-8" />
+            <LogoMark className="size-10" />
           </div>
           <CardTitle role="heading" aria-level={1} className="text-xl">
             {t("title")}

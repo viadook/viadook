@@ -66,12 +66,12 @@ async function prepareInterview(request: APIRequestContext, origin: string) {
 async function shot(page: Page, name: string) {
   const dir = process.env.E2E_SHOTS;
   if (!dir) return;
-  await page.emulateMedia({ colorScheme: "light" });
+  await page.evaluate(() => document.documentElement.classList.remove("dark"));
   await page.screenshot({ path: `${dir}/${name}.png` });
-  await page.emulateMedia({ colorScheme: "dark" });
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${dir}/${name}-dark.png` });
-  await page.emulateMedia({ colorScheme: "light" });
+  await page.evaluate(() => document.documentElement.classList.remove("dark"));
 }
 
 /** Комната занимает экран целиком: страница не прокручивается. */

@@ -100,10 +100,13 @@ test("результаты готового интервью: файлы, ска
   if (dir) {
     await page.evaluate(() => window.scrollTo(0, 0));
     for (const scheme of ["light", "dark"] as const) {
-      await page.emulateMedia({ colorScheme: scheme });
+      await page.evaluate(
+        (dark) => document.documentElement.classList.toggle("dark", dark),
+        scheme === "dark",
+      );
       await page.waitForTimeout(400);
       await page.screenshot({ path: `${dir}/11-results-${scheme}.png`, fullPage: true });
     }
-    await page.emulateMedia({ colorScheme: "light" });
+    await page.evaluate(() => document.documentElement.classList.remove("dark"));
   }
 });

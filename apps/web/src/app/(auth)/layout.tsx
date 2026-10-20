@@ -1,5 +1,5 @@
 import { useTranslations } from "next-intl";
-import { LogoMark } from "@/components/brand";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 /** Вход и приглашение: слева тёмная панель продукта, справа форма. */
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
@@ -7,10 +7,8 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
   return (
     <main className="grid min-h-screen lg:grid-cols-[1fr_minmax(440px,540px)]">
       <section className="hidden flex-col justify-between bg-sidebar p-12 text-sidebar-foreground lg:flex">
-        <div className="flex items-center gap-3">
-          <LogoMark className="size-9" />
-          <span className="text-base font-semibold text-sidebar-accent-foreground">{t("name")}</span>
-        </div>
+        {/* biome-ignore lint/performance/noImgElement: статичный SVG-логотип из public */}
+        <img src="/brand/viadook-logo-white.svg" alt="viadook" className="h-24 w-auto self-start" />
         <div className="max-w-md">
           <p className="text-3xl leading-tight font-semibold tracking-tight text-balance text-sidebar-accent-foreground">
             {t("tagline")}
@@ -19,7 +17,10 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         </div>
         <p className="text-xs text-sidebar-foreground/60">{t("footer")}</p>
       </section>
-      <section className="flex items-center justify-center p-6">{children}</section>
+      <section className="relative flex items-center justify-center p-6">
+        <ThemeToggle className="absolute top-4 right-4" />
+        {children}
+      </section>
     </main>
   );
 }

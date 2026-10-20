@@ -31,3 +31,29 @@ test("неверный пароль: сообщение по коду ошибк
   await expect(page.getByText("Неверная почта или пароль")).toBeVisible();
   await expect(page).toHaveURL(/\/login$/);
 });
+
+test("тема: всегда светлая по умолчанию, тёмная включается вручную и запоминается", async ({
+  browser,
+}, testInfo) => {
+  // Даже если в системе включена тёмная тема, сайт открывается светлым
+  const context = await browser.newContext({
+    baseURL: String(testInfo.project.use.baseURL),
+    colorScheme: "dark",
+  });
+  try {
+    const page = await context.newPage();
+    await page.goto("/login");
+    const html = page.locator("html");
+    await expect(html).not.toHaveClass(/dark/);
+
+    await page.getByRole("button", { name: "Включить тёмную тему" }).click();
+    await expect(html).toHaveClass(/dark/);
+    await page.reload();
+    await expect(html).toHaveClass(/dark/);
+
+    await page.getByRole("button", { name: "Включить светлую тему" }).click();
+    await expect(html).not.toHaveClass(/dark/);
+  } finally {
+    await context.close();
+  }
+});

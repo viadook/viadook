@@ -1,6 +1,7 @@
 import { Check } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { LogoMark } from "@/components/brand";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { cn } from "@/lib/utils";
 
 /** Шаги пути респондента: согласие, проверка источников, ожидание начала. */
@@ -13,7 +14,12 @@ export function RespondentHeader({ title }: { title?: string }) {
   return (
     <header className="flex items-center gap-3">
       <LogoMark className="size-7" />
-      {title ? <p className="min-w-0 truncate text-sm text-muted-foreground">{title}</p> : null}
+      {title ? (
+        <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{title}</p>
+      ) : (
+        <span className="flex-1" />
+      )}
+      <ThemeToggle />
     </header>
   );
 }

@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 import { useEffect } from "react";
 import { authLogout } from "@/api/generated/sdk.gen";
 import { LogoMark } from "@/components/brand";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -114,7 +115,7 @@ export function ResearcherShell({ children }: { children: React.ReactNode }) {
       </a>
       <aside className="flex shrink-0 flex-col bg-sidebar text-sidebar-foreground lg:sticky lg:top-0 lg:h-screen lg:w-60">
         <div className="flex items-center gap-3 px-4 py-4 lg:py-5">
-          <LogoMark />
+          <LogoMark tone="light" />
           <div className="min-w-0">
             <div
               translate="no"
@@ -159,6 +160,7 @@ export function ResearcherShell({ children }: { children: React.ReactNode }) {
               {t(`workspace.role.${me.data.role}`)}
             </div>
           </div>
+          <ThemeToggle className="text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground" />
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
