@@ -99,11 +99,20 @@ export function ResearcherShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-screen flex-col lg:flex-row">
+      <a
+        href="#main"
+        className="sr-only z-50 rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+      >
+        {t("nav.skip")}
+      </a>
       <aside className="flex shrink-0 flex-col bg-sidebar text-sidebar-foreground lg:sticky lg:top-0 lg:h-screen lg:w-60">
         <div className="flex items-center gap-3 px-4 py-4 lg:py-5">
           <LogoMark />
           <div className="min-w-0">
-            <div className="truncate text-sm leading-tight font-semibold text-sidebar-accent-foreground">
+            <div
+              translate="no"
+              className="truncate text-sm leading-tight font-semibold text-sidebar-accent-foreground"
+            >
               {t("app.name")}
             </div>
             <div className="truncate text-xs text-sidebar-foreground/70">{me.data.workspace.name}</div>
@@ -160,7 +169,7 @@ export function ResearcherShell({ children }: { children: React.ReactNode }) {
           </Tooltip>
         </div>
       </aside>
-      <main className="min-w-0 flex-1">
+      <main id="main" className="min-w-0 flex-1">
         <div className="mx-auto w-full max-w-6xl px-6 py-8 lg:px-10">{children}</div>
       </main>
     </div>

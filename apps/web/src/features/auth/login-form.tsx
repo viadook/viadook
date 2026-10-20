@@ -71,7 +71,7 @@ export function LoginForm() {
                 <FormItem>
                   <FormLabel>{t("email")}</FormLabel>
                   <FormControl>
-                    <Input type="email" autoComplete="username" {...field} />
+                    <Input type="email" autoComplete="username" spellCheck={false} {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

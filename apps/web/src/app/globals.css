@@ -4,6 +4,7 @@
 @custom-variant dark (@media (prefers-color-scheme: dark));
 
 :root {
+  color-scheme: light dark;
   --radius: 0.5rem;
   /* Полотно приложения — холодный светло-серый, карточки белые: контент отделяется границами, не тенями */
   --background: oklch(0.972 0.005 262);
