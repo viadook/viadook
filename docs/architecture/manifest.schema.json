@@ -1,0 +1,933 @@
+{
+  "$defs": {
+    "Analysis": {
+      "additionalProperties": false,
+      "description": "Место под результаты анализа состояния человека (ещё не заполняется сервисом).\n\nДоговорённость для будущих конвейеров: каждый запуск пишет `analysis/<имя-модели>.jsonl` рядом с файлами интервью,\nодна строка JSON на отрезок: `{\"track_id\", \"offset_ms\", \"end_offset_ms\", \"label\", \"score\", \"model\",\n\"model_version\"}`.",
+      "properties": {
+        "status": {
+          "const": "not_run",
+          "title": "Status",
+          "type": "string"
+        },
+        "outputs_dir": {
+          "title": "Outputs Dir",
+          "type": "string"
+        },
+        "record_format": {
+          "title": "Record Format",
+          "type": "string"
+        },
+        "time_base": {
+          "title": "Time Base",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "outputs_dir",
+        "record_format",
+        "time_base"
+      ],
+      "title": "Analysis",
+      "type": "object"
+    },
+    "Clock": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "const": "server",
+          "title": "Source",
+          "type": "string"
+        },
+        "unit": {
+          "const": "ms",
+          "title": "Unit",
+          "type": "string"
+        },
+        "epoch": {
+          "const": "unix_utc",
+          "title": "Epoch",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "unit",
+        "epoch"
+      ],
+      "title": "Clock",
+      "type": "object"
+    },
+    "Event": {
+      "additionalProperties": false,
+      "properties": {
+        "seq": {
+          "title": "Seq",
+          "type": "integer"
+        },
+        "at_ms": {
+          "title": "At Ms",
+          "type": "integer"
+        },
+        "offset_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Offset Ms"
+        },
+        "type": {
+          "title": "Type",
+          "type": "string"
+        },
+        "payload": {
+          "additionalProperties": true,
+          "title": "Payload",
+          "type": "object"
+        }
+      },
+      "required": [
+        "seq",
+        "at_ms",
+        "offset_ms",
+        "type",
+        "payload"
+      ],
+      "title": "Event",
+      "type": "object"
+    },
+    "InterviewInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "client": {
+          "title": "Client",
+          "type": "string"
+        },
+        "project": {
+          "title": "Project",
+          "type": "string"
+        },
+        "status": {
+          "title": "Status",
+          "type": "string"
+        },
+        "opened_at_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Opened At Ms"
+        },
+        "started_at_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Started At Ms"
+        },
+        "ended_at_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Ended At Ms"
+        },
+        "duration_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Duration Ms"
+        },
+        "started_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "То же, что started_at_ms, в ISO 8601 (UTC).",
+          "title": "Started At"
+        },
+        "ended_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Ended At"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "client",
+        "project",
+        "status",
+        "opened_at_ms",
+        "started_at_ms",
+        "ended_at_ms",
+        "duration_ms",
+        "started_at",
+        "ended_at"
+      ],
+      "title": "InterviewInfo",
+      "type": "object"
+    },
+    "Mark": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "interval",
+            "point"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "stage_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Stage Id"
+        },
+        "stage": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Путь этапа строкой 'Группа / Подэтап' (для совместимости с версией 1).",
+          "title": "Stage"
+        },
+        "stage_path": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Stage Path",
+          "type": "array"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Label"
+        },
+        "comment": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Comment"
+        },
+        "start_ms": {
+          "title": "Start Ms",
+          "type": "integer"
+        },
+        "end_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "End Ms"
+        },
+        "offset_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Offset Ms"
+        },
+        "end_offset_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "End Offset Ms"
+        },
+        "duration_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Duration Ms"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "stage_id",
+        "stage",
+        "stage_path",
+        "label",
+        "comment",
+        "start_ms",
+        "end_ms",
+        "offset_ms",
+        "end_offset_ms",
+        "duration_ms"
+      ],
+      "title": "Mark",
+      "type": "object"
+    },
+    "Pause": {
+      "additionalProperties": false,
+      "properties": {
+        "start_ms": {
+          "title": "Start Ms",
+          "type": "integer"
+        },
+        "end_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "End Ms"
+        },
+        "offset_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Offset Ms"
+        },
+        "end_offset_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "End Offset Ms"
+        },
+        "duration_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Duration Ms"
+        },
+        "lost": {
+          "description": "Что пропало: источник, устройство, причина.",
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Lost",
+          "type": "array"
+        }
+      },
+      "required": [
+        "start_ms",
+        "end_ms",
+        "offset_ms",
+        "end_offset_ms",
+        "duration_ms",
+        "lost"
+      ],
+      "title": "Pause",
+      "type": "object"
+    },
+    "Respondent": {
+      "additionalProperties": false,
+      "properties": {
+        "device": {
+          "title": "Device",
+          "type": "string"
+        },
+        "consent_at_ms": {
+          "title": "Consent At Ms",
+          "type": "integer"
+        },
+        "consent_version": {
+          "title": "Consent Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "device",
+        "consent_at_ms",
+        "consent_version"
+      ],
+      "title": "Respondent",
+      "type": "object"
+    },
+    "Stage": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "parent_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Parent Id"
+        },
+        "position": {
+          "title": "Position",
+          "type": "integer"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "path": {
+          "description": "Названия от группы до этапа: ['Введение', 'Знакомство'].",
+          "items": {
+            "type": "string"
+          },
+          "title": "Path",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "parent_id",
+        "position",
+        "title",
+        "path"
+      ],
+      "title": "Stage",
+      "type": "object"
+    },
+    "StageInterval": {
+      "additionalProperties": false,
+      "properties": {
+        "stage_id": {
+          "title": "Stage Id",
+          "type": "string"
+        },
+        "path": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Path",
+          "type": "array"
+        },
+        "start_ms": {
+          "title": "Start Ms",
+          "type": "integer"
+        },
+        "end_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "End Ms"
+        },
+        "offset_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Offset Ms"
+        },
+        "end_offset_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "End Offset Ms"
+        },
+        "duration_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Duration Ms"
+        }
+      },
+      "required": [
+        "stage_id",
+        "path",
+        "start_ms",
+        "end_ms",
+        "offset_ms",
+        "end_offset_ms",
+        "duration_ms"
+      ],
+      "title": "StageInterval",
+      "type": "object"
+    },
+    "Sync": {
+      "additionalProperties": false,
+      "properties": {
+        "method": {
+          "title": "Method",
+          "type": "string"
+        },
+        "beeps": {
+          "items": {},
+          "title": "Beeps",
+          "type": "array"
+        },
+        "estimated_error_ms": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Estimated Error Ms"
+        }
+      },
+      "required": [
+        "method",
+        "beeps",
+        "estimated_error_ms"
+      ],
+      "title": "Sync",
+      "type": "object"
+    },
+    "TimelineItem": {
+      "additionalProperties": false,
+      "description": "Единая хронология для потоковой обработки: всё, что происходило, по возрастанию `offset_ms`.",
+      "properties": {
+        "offset_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Offset Ms"
+        },
+        "at_ms": {
+          "title": "At Ms",
+          "type": "integer"
+        },
+        "type": {
+          "enum": [
+            "track_start",
+            "track_end",
+            "stage_start",
+            "stage_end",
+            "mark",
+            "pause_start",
+            "pause_end"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "ref_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "id дорожки, этапа или метки.",
+          "title": "Ref Id"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Название этапа, метки или подпись дорожки.",
+          "title": "Title"
+        },
+        "stage_path": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Stage Path"
+        }
+      },
+      "required": [
+        "offset_ms",
+        "at_ms",
+        "type",
+        "ref_id",
+        "title",
+        "stage_path"
+      ],
+      "title": "TimelineItem",
+      "type": "object"
+    },
+    "Track": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "respondent",
+            "interviewer"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "device": {
+          "title": "Device",
+          "type": "string"
+        },
+        "source": {
+          "enum": [
+            "camera",
+            "microphone",
+            "screen"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "video",
+            "audio"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "segment_no": {
+          "title": "Segment No",
+          "type": "integer"
+        },
+        "origin": {
+          "title": "Origin",
+          "type": "string"
+        },
+        "file": {
+          "description": "Имя файла рядом с manifest.json (в ZIP) и в скачивании.",
+          "title": "File",
+          "type": "string"
+        },
+        "mime_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Mime Type"
+        },
+        "codec": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Codec"
+        },
+        "start_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Start Ms"
+        },
+        "end_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "End Ms"
+        },
+        "offset_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Offset Ms"
+        },
+        "end_offset_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "End Offset Ms"
+        },
+        "duration_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Duration Ms"
+        },
+        "size_bytes": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Size Bytes"
+        }
+      },
+      "required": [
+        "id",
+        "role",
+        "device",
+        "source",
+        "kind",
+        "segment_no",
+        "origin",
+        "file",
+        "mime_type",
+        "codec",
+        "start_ms",
+        "end_ms",
+        "offset_ms",
+        "end_offset_ms",
+        "duration_ms",
+        "size_bytes"
+      ],
+      "title": "Track",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 2,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "clock": {
+      "$ref": "#/$defs/Clock"
+    },
+    "interview": {
+      "$ref": "#/$defs/InterviewInfo"
+    },
+    "device_profile": {
+      "additionalProperties": true,
+      "title": "Device Profile",
+      "type": "object"
+    },
+    "respondents": {
+      "items": {
+        "$ref": "#/$defs/Respondent"
+      },
+      "title": "Respondents",
+      "type": "array"
+    },
+    "stages": {
+      "items": {
+        "$ref": "#/$defs/Stage"
+      },
+      "title": "Stages",
+      "type": "array"
+    },
+    "tracks": {
+      "items": {
+        "$ref": "#/$defs/Track"
+      },
+      "title": "Tracks",
+      "type": "array"
+    },
+    "stage_timeline": {
+      "items": {
+        "$ref": "#/$defs/StageInterval"
+      },
+      "title": "Stage Timeline",
+      "type": "array"
+    },
+    "pauses": {
+      "items": {
+        "$ref": "#/$defs/Pause"
+      },
+      "title": "Pauses",
+      "type": "array"
+    },
+    "marks": {
+      "items": {
+        "$ref": "#/$defs/Mark"
+      },
+      "title": "Marks",
+      "type": "array"
+    },
+    "events": {
+      "items": {
+        "$ref": "#/$defs/Event"
+      },
+      "title": "Events",
+      "type": "array"
+    },
+    "timeline": {
+      "items": {
+        "$ref": "#/$defs/TimelineItem"
+      },
+      "title": "Timeline",
+      "type": "array"
+    },
+    "sync": {
+      "$ref": "#/$defs/Sync"
+    },
+    "analysis": {
+      "$ref": "#/$defs/Analysis"
+    }
+  },
+  "required": [
+    "schema_version",
+    "clock",
+    "interview",
+    "device_profile",
+    "respondents",
+    "stages",
+    "tracks",
+    "stage_timeline",
+    "pauses",
+    "marks",
+    "events",
+    "timeline",
+    "sync",
+    "analysis"
+  ],
+  "title": "viadook interview manifest",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

@@ -17,13 +17,22 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.clock import to_ms
 from app.core.errors import NotFoundError
 from app.deps import Principal
-from app.models import Client, Interview, InterviewEvent, InterviewStage, Mark, Project, RecordingSegment
+from app.models import (
+    Client,
+    Interview,
+    InterviewEvent,
+    InterviewStage,
+    Mark,
+    Project,
+    RecordingSegment,
+    RespondentSession,
+)
 from app.models.enums import EventType, InterviewStatus, SegmentStatus
 from app.schemas.results import PauseInterval, ResultFileOut, ResultsOut
 from app.services.access import ensure_interview_visible
 from app.storage.base import StorageBackend
 
-MANIFEST_VERSION = 1
+MANIFEST_VERSION = 2
 
 
 @dataclass
@@ -35,6 +44,7 @@ class ResultsData:
     events: list[InterviewEvent]
     marks: list[Mark]
     stages: dict[uuid.UUID, InterviewStage]
+    sessions: list[RespondentSession]
 
     def number(self, seg: RecordingSegment) -> int:
         """Порядковый номер сегмента для пользователя без «дыр» от неудавшихся стартов (в БД segment_no не меняется)."""
@@ -70,6 +80,13 @@ async def load(db: AsyncSession, principal: Principal, interview_id: uuid.UUID) 
     ).all()
     marks = (await db.scalars(select(Mark).where(Mark.interview_id == interview_id).order_by(Mark.started_at))).all()
     stages = (await db.scalars(select(InterviewStage).where(InterviewStage.interview_id == interview_id))).all()
+    sessions = (
+        await db.scalars(
+            select(RespondentSession)
+            .where(RespondentSession.interview_id == interview_id, RespondentSession.workspace_id == ws)
+            .order_by(RespondentSession.created_at)
+        )
+    ).all()
     return ResultsData(
         interview=interview,
         client_name=client.name if client else "",
@@ -78,6 +95,7 @@ async def load(db: AsyncSession, principal: Principal, interview_id: uuid.UUID) 
         events=list(events),
         marks=list(marks),
         stages={s.id: s for s in stages},
+        sessions=list(sessions),
     )
 
 
@@ -166,15 +184,40 @@ def _offset(dt: datetime | None, origin: int | None) -> int | None:
     return to_ms(dt) - origin if dt is not None and origin is not None else None
 
 
-def _stage_title(data: ResultsData, stage_id: uuid.UUID | None) -> str | None:
+def _stage_path(data: ResultsData, stage_id: uuid.UUID | None) -> list[str]:
     stage = data.stages.get(stage_id) if stage_id else None
     if stage is None:
-        return None
+        return []
     parent = data.stages.get(stage.parent_id) if stage.parent_id else None
-    return f"{parent.title} / {stage.title}" if parent else stage.title
+    return [parent.title, stage.title] if parent else [stage.title]
+
+
+def _stage_title(data: ResultsData, stage_id: uuid.UUID | None) -> str | None:
+    path = _stage_path(data, stage_id)
+    return " / ".join(path) if path else None
+
+
+def _duration(start: datetime | None, end: datetime | None) -> int | None:
+    return to_ms(end) - to_ms(start) if start is not None and end is not None else None
+
+
+def _ordered_stages(data: ResultsData) -> list[InterviewStage]:
+    groups = sorted((st for st in data.stages.values() if st.parent_id is None), key=lambda st: st.position)
+    ordered: list[InterviewStage] = []
+    for group in groups:
+        ordered.append(group)
+        ordered.extend(
+            sorted((st for st in data.stages.values() if st.parent_id == group.id), key=lambda st: st.position)
+        )
+    return ordered
+
+
+def _iso(dt: datetime | None) -> str | None:
+    return dt.isoformat().replace("+00:00", "Z") if dt is not None else None
 
 
 def build_manifest(data: ResultsData) -> dict[str, Any]:
+    """Собирает manifest.json по контракту `app/schemas/manifest.py` (версия 2, дополняет версию 1 новыми полями)."""
     i = data.interview
     origin = _origin_ms(data)
     tracks = []
@@ -192,9 +235,11 @@ def build_manifest(data: ResultsData) -> dict[str, Any]:
                 "origin": s.origin,
                 "file": file_name(s, data.number(s)),
                 "mime_type": s.mime_type,
+                "codec": s.codec,
                 "start_ms": to_ms(s.started_at) if s.started_at else None,
                 "end_ms": to_ms(s.ended_at) if s.ended_at else None,
                 "offset_ms": _offset(s.started_at, origin),
+                "end_offset_ms": _offset(s.ended_at, origin),
                 "duration_ms": s.duration_ms,
                 "size_bytes": s.size_bytes,
             }
@@ -203,23 +248,43 @@ def build_manifest(data: ResultsData) -> dict[str, Any]:
         {
             "id": str(m.id),
             "kind": m.kind.value,
+            "stage_id": str(m.stage_id) if m.stage_id else None,
             "stage": _stage_title(data, m.stage_id),
+            "stage_path": _stage_path(data, m.stage_id),
             "label": m.label,
             "comment": m.comment,
             "start_ms": to_ms(m.started_at),
             "end_ms": to_ms(m.ended_at) if m.ended_at else None,
             "offset_ms": _offset(m.started_at, origin),
+            "end_offset_ms": _offset(m.ended_at, origin),
+            "duration_ms": _duration(m.started_at, m.ended_at),
         }
         for m in data.marks
     ]
+    stage_timeline = [
+        {
+            "stage_id": str(m.stage_id),
+            "path": _stage_path(data, m.stage_id),
+            "start_ms": to_ms(m.started_at),
+            "end_ms": to_ms(m.ended_at) if m.ended_at else None,
+            "offset_ms": _offset(m.started_at, origin),
+            "end_offset_ms": _offset(m.ended_at, origin),
+            "duration_ms": _duration(m.started_at, m.ended_at),
+        }
+        for m in data.marks
+        if m.kind.value == "interval" and m.stage_id is not None
+    ]
+    pause_intervals = pauses(data)
     pause_list = [
         {
             "start_ms": to_ms(p.start),
             "end_ms": to_ms(p.end) if p.end else None,
             "offset_ms": _offset(p.start, origin),
+            "end_offset_ms": _offset(p.end, origin),
+            "duration_ms": _duration(p.start, p.end),
             "lost": p.lost,
         }
-        for p in pauses(data)
+        for p in pause_intervals
     ]
     events = [
         {
@@ -231,6 +296,50 @@ def build_manifest(data: ResultsData) -> dict[str, Any]:
         }
         for e in data.events
     ]
+
+    # Единая хронология: при равном времени сначала концы, затем начала, затем метки
+    rank = {
+        "track_end": 0,
+        "stage_end": 0,
+        "pause_end": 0,
+        "track_start": 1,
+        "stage_start": 1,
+        "pause_start": 1,
+        "mark": 2,
+    }
+    timeline: list[dict[str, Any]] = []
+
+    def add(kind: str, at: datetime | None, ref_id: str | None, title: str | None, path: list[str] | None = None):
+        if at is not None:
+            timeline.append(
+                {
+                    "offset_ms": _offset(at, origin),
+                    "at_ms": to_ms(at),
+                    "type": kind,
+                    "ref_id": ref_id,
+                    "title": title,
+                    "stage_path": path,
+                }
+            )
+
+    for s in data.segments:
+        if _has_file(s):
+            label = f"{s.role}/{s.device_key}/{s.source.value}"
+            add("track_start", s.started_at, str(s.id), label)
+            add("track_end", s.ended_at, str(s.id), label)
+    for m in data.marks:
+        path = _stage_path(data, m.stage_id)
+        if m.kind.value == "interval" and m.stage_id is not None:
+            title = " / ".join(path)
+            add("stage_start", m.started_at, str(m.stage_id), title, path)
+            add("stage_end", m.ended_at, str(m.stage_id), title, path)
+        else:
+            add("mark", m.started_at, str(m.id), m.label or m.comment, path or None)
+    for p in pause_intervals:
+        add("pause_start", p.start, None, None)
+        add("pause_end", p.end, None, None)
+    timeline.sort(key=lambda item: (item["at_ms"], rank[item["type"]]))
+
     duration = to_ms(i.ended_at) - origin if i.ended_at and origin is not None else None
     return {
         "schema_version": MANIFEST_VERSION,
@@ -245,13 +354,37 @@ def build_manifest(data: ResultsData) -> dict[str, Any]:
             "started_at_ms": origin,
             "ended_at_ms": to_ms(i.ended_at) if i.ended_at else None,
             "duration_ms": duration,
+            "started_at": _iso(i.started_at),
+            "ended_at": _iso(i.ended_at),
         },
         "device_profile": i.required_sources,
+        "respondents": [
+            {"device": r.device_key, "consent_at_ms": to_ms(r.consent_at), "consent_version": r.consent_version}
+            for r in data.sessions
+        ],
+        "stages": [
+            {
+                "id": str(st.id),
+                "parent_id": str(st.parent_id) if st.parent_id else None,
+                "position": st.position,
+                "title": st.title,
+                "path": _stage_path(data, st.id),
+            }
+            for st in _ordered_stages(data)
+        ],
         "tracks": tracks,
+        "stage_timeline": stage_timeline,
         "pauses": pause_list,
         "marks": marks,
         "events": events,
+        "timeline": timeline,
         "sync": {"method": "server_clock", "beeps": [], "estimated_error_ms": None},
+        "analysis": {
+            "status": "not_run",
+            "outputs_dir": "analysis/",
+            "record_format": "jsonl",
+            "time_base": "offset_ms от interview.started_at_ms",
+        },
     }
 
 

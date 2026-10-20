@@ -5,6 +5,7 @@ import json
 import pytest
 
 from app.models.enums import Role
+from app.schemas.manifest import Manifest
 from tests.factories import grant_client
 from tests.interview.test_flow import open_and_connect, publish_all, state
 
@@ -106,13 +107,23 @@ async def test_results_manifest_and_csv(lead, anon, seed_interview, media, stora
     }
 
     manifest = json.loads((await client.get(f"/interviews/{seeded.interview_id}/manifest.json")).text)
-    assert manifest["schema_version"] == 1 and manifest["sync"]["method"] == "server_clock"
+    assert manifest["schema_version"] == 2 and manifest["sync"]["method"] == "server_clock"
     assert len(manifest["tracks"]) == 3 and manifest["tracks"][0]["duration_ms"] == 5000
     assert manifest["interview"]["status"] == "finished" and {m["stage"] for m in manifest["marks"]} == {
         "Задача 1",
         "Задача 1 / Шаг 1",
     }
     assert manifest["events"][0]["type"] == "interview_opened"
+
+    # Контракт для конвейеров анализа: строгая схема, этапы, единая хронология по offset_ms
+    Manifest.model_validate(manifest)
+    assert [st["path"] for st in manifest["stages"]][:2] == [["Задача 1"], ["Задача 1", "Шаг 1"]]
+    assert {tuple(i["path"]) for i in manifest["stage_timeline"]} == {("Задача 1",), ("Задача 1", "Шаг 1")}
+    offsets = [item["at_ms"] for item in manifest["timeline"]]
+    assert offsets == sorted(offsets) and {"track_start", "stage_start", "stage_end"} <= {
+        item["type"] for item in manifest["timeline"]
+    }
+    assert manifest["respondents"] and manifest["analysis"]["status"] == "not_run"
 
     csv_resp = await client.get(f"/interviews/{seeded.interview_id}/marks.csv")
     assert csv_resp.headers["content-type"].startswith("text/csv")
@@ -242,3 +253,10 @@ async def test_stage_timer_rules(lead, anon, seed_interview, media):
     assert (await client.post(f"/marks/{group_mark['id']}/end")).status_code == 200
     final = await stage_marks(client, seeded.interview_id)
     assert final[gid(sub2)]["ended_at"] is not None
+
+
+def test_manifest_json_schema_is_up_to_date():
+    """Файл схемы в docs/ должен совпадать с моделью: правишь модель — пересобери `uv run python -m app.schemas.manifest`."""
+    from app.schemas.manifest import MANIFEST_SCHEMA_PATH, schema_text
+
+    assert MANIFEST_SCHEMA_PATH.read_text(encoding="utf-8") == schema_text()
