@@ -30,7 +30,7 @@ export function useInterviewsList(filters: InterviewFilters) {
       (
         await interviewsListInterviews({
           query: {
-            status: filters.status ?? null,
+            status: filters.status ? [filters.status] : null,
             client_id: filters.clientId ?? null,
             project_id: filters.projectId ?? null,
             include_archived: filters.includeArchived ?? false,
