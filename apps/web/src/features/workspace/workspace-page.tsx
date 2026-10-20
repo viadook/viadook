@@ -13,24 +13,36 @@ import {
   workspaceRevokeInvite,
 } from "@/api/generated/sdk.gen";
 import type { InviteCreated, InviteOut, MemberOut, Role } from "@/api/generated/types.gen";
+import { ActionsMenu } from "@/components/actions-menu";
+import { ColumnHeader } from "@/components/column-header";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { CopyField } from "@/components/copy-field";
-import { EmptyState, PageHeader } from "@/components/empty-state";
+import { EmptyState } from "@/components/empty-state";
+import { PageHeader } from "@/components/page-header";
 import { ErrorAlert, ListSkeleton } from "@/components/query-states";
+import { StatusPill, type StatusTone } from "@/components/status-pill";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { useMe } from "@/features/auth/queries";
 import { useApiErrorMessage } from "@/features/auth/use-api-error-message";
-import { useFormatDateTime } from "@/lib/use-format-date";
+import { initials } from "@/lib/initials";
+import { useFormatDate, useFormatDateTime } from "@/lib/use-format-date";
 
 const ROLES: Role[] = ["admin", "researcher"];
 const membersKey = ["workspace", "members"] as const;
 const invitesKey = ["workspace", "invites"] as const;
+
+const INVITE_TONE: Record<InviteOut["status"], StatusTone> = {
+  pending: "waiting",
+  accepted: "live",
+  expired: "planned",
+};
 
 function RoleSelect({
   value,
@@ -62,7 +74,7 @@ function RoleSelect({
   );
 }
 
-function MembersSection() {
+function MembersCard() {
   const t = useTranslations("workspace.members");
   const queryClient = useQueryClient();
   const errorMessage = useApiErrorMessage();
@@ -93,72 +105,97 @@ function MembersSection() {
   });
 
   return (
-    <section className="flex flex-col gap-4" aria-labelledby="members-heading">
-      <h2 id="members-heading" className="text-lg font-semibold">
-        {t("title")}
-      </h2>
-      {changeRole.isError && (
-        <Alert variant="destructive">
-          <AlertDescription>{errorMessage(changeRole.error)}</AlertDescription>
-        </Alert>
-      )}
-      {members.isPending ? (
-        <ListSkeleton rows={3} />
-      ) : members.isError ? (
-        <ErrorAlert error={members.error} onRetry={() => members.refetch()} />
-      ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t("name")}</TableHead>
-              <TableHead>{t("email")}</TableHead>
-              <TableHead>{t("roleLabel")}</TableHead>
-              <TableHead>
-                <span className="sr-only">{t("actions")}</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {members.data.map((member) => (
-              <TableRow key={member.user_id}>
-                <TableCell className="font-medium">
-                  {member.display_name}
-                  {member.user_id === me.data?.user.id && (
-                    <Badge variant="secondary" className="ml-2">
-                      {t("you")}
-                    </Badge>
-                  )}
-                </TableCell>
-                <TableCell className="text-muted-foreground">{member.email}</TableCell>
-                <TableCell>
-                  <RoleSelect
-                    value={member.role}
-                    label={t("roleOf", { name: member.display_name })}
-                    disabled={changeRole.isPending}
-                    onChange={(role) => {
-                      changeRole.reset();
-                      changeRole.mutate({ userId: member.user_id, role });
-                    }}
-                  />
-                </TableCell>
-                <TableCell className="text-right">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      remove.reset();
-                      setRemoving(member);
-                    }}
-                    aria-label={t("removeNamed", { name: member.display_name })}
-                  >
-                    {t("remove")}
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
+    <Card>
+      <CardHeader>
+        <CardTitle role="heading" aria-level={2}>
+          {t("title")}
+        </CardTitle>
+        <CardDescription>{t("description")}</CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4 px-0">
+        {changeRole.isError && (
+          <div className="px-5">
+            <Alert variant="destructive">
+              <AlertDescription>{errorMessage(changeRole.error)}</AlertDescription>
+            </Alert>
+          </div>
+        )}
+        {members.isPending ? (
+          <div className="px-5">
+            <ListSkeleton rows={3} rowClassName="h-14" />
+          </div>
+        ) : members.isError ? (
+          <div className="px-5">
+            <ErrorAlert error={members.error} onRetry={() => members.refetch()} />
+          </div>
+        ) : (
+          <div className="border-t">
+            <Table aria-label={t("title")}>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <ColumnHeader className="pl-5">{t("name")}</ColumnHeader>
+                  <ColumnHeader>{t("roleLabel")}</ColumnHeader>
+                  <ColumnHeader className="pr-4">
+                    <span className="sr-only">{t("actions")}</span>
+                  </ColumnHeader>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {members.data.map((member) => {
+                  const isMe = member.user_id === me.data?.user.id;
+                  return (
+                    <TableRow key={member.user_id} className="h-14">
+                      <TableCell className="pl-5">
+                        <div className="flex items-center gap-3">
+                          <span
+                            aria-hidden="true"
+                            className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-semibold text-accent-foreground"
+                          >
+                            {initials(member.display_name)}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 font-semibold">
+                              {member.display_name}
+                              {isMe && <Badge variant="secondary">{t("you")}</Badge>}
+                            </div>
+                            <div className="text-xs text-muted-foreground">{member.email}</div>
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <RoleSelect
+                          value={member.role}
+                          label={t("roleOf", { name: member.display_name })}
+                          disabled={changeRole.isPending}
+                          onChange={(role) => {
+                            changeRole.reset();
+                            changeRole.mutate({ userId: member.user_id, role });
+                          }}
+                        />
+                      </TableCell>
+                      <TableCell className="w-12 pr-4 text-right">
+                        {!isMe && (
+                          <ActionsMenu label={t("menu", { name: member.display_name })}>
+                            <DropdownMenuItem
+                              variant="destructive"
+                              onSelect={() => {
+                                remove.reset();
+                                setRemoving(member);
+                              }}
+                            >
+                              {t("remove")}
+                            </DropdownMenuItem>
+                          </ActionsMenu>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+      </CardContent>
       <ConfirmDialog
         open={removing !== null}
         onOpenChange={(open) => !open && setRemoving(null)}
@@ -170,15 +207,16 @@ function MembersSection() {
         onConfirm={() => removing && remove.mutate(removing.user_id)}
         destructive
       />
-    </section>
+    </Card>
   );
 }
 
-function InvitesSection() {
+function InvitesCard() {
   const t = useTranslations("workspace.invites");
   const tr = useTranslations("workspace.role");
   const queryClient = useQueryClient();
   const errorMessage = useApiErrorMessage();
+  const formatDate = useFormatDate();
   const formatDateTime = useFormatDateTime();
   const [role, setRole] = useState<Role>("researcher");
   const [created, setCreated] = useState<InviteCreated | null>(null);
@@ -193,6 +231,7 @@ function InvitesSection() {
     mutationFn: () => workspaceCreateInvite({ body: { role }, throwOnError: true }),
     onSuccess: async (response) => {
       setCreated(response.data);
+      toast.success(t("created"));
       await queryClient.invalidateQueries({ queryKey: invitesKey });
     },
   });
@@ -208,18 +247,15 @@ function InvitesSection() {
   });
 
   return (
-    <section className="flex flex-col gap-4" aria-labelledby="invites-heading">
-      <h2 id="invites-heading" className="text-lg font-semibold">
-        {t("title")}
-      </h2>
-      <Card>
-        <CardHeader>
-          <CardTitle role="heading" aria-level={3}>
-            {t("createTitle")}
-          </CardTitle>
-          <CardDescription>{t("createHint")}</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
+    <Card>
+      <CardHeader>
+        <CardTitle role="heading" aria-level={2}>
+          {t("title")}
+        </CardTitle>
+        <CardDescription>{t("description")}</CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4 px-0">
+        <div className="flex flex-col gap-4 px-5">
           {create.isError && (
             <Alert variant="destructive">
               <AlertDescription>{errorMessage(create.error)}</AlertDescription>
@@ -235,66 +271,81 @@ function InvitesSection() {
             </Button>
           </div>
           {created && (
-            <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
-              <p className="text-sm font-medium">{t("shownOnce")}</p>
+            <div className="flex flex-col gap-3 rounded-lg border border-border bg-muted/40 p-4">
+              <div>
+                <p className="text-sm font-medium">{t("shownOnce")}</p>
+                <p className="mt-0.5 text-sm text-muted-foreground">{t("copyHint")}</p>
+              </div>
               <CopyField label={t("urlLabel")} value={created.url} />
               <p className="text-sm text-muted-foreground">
                 {t("createdFor", { role: tr(created.role), date: formatDateTime(created.expires_at) })}
               </p>
             </div>
           )}
-        </CardContent>
-      </Card>
+        </div>
 
-      {invites.isPending ? (
-        <ListSkeleton rows={2} />
-      ) : invites.isError ? (
-        <ErrorAlert error={invites.error} onRetry={() => invites.refetch()} />
-      ) : invites.data.length === 0 ? (
-        <EmptyState text={t("empty")} />
-      ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t("role")}</TableHead>
-              <TableHead>{t("status")}</TableHead>
-              <TableHead>{t("createdAt")}</TableHead>
-              <TableHead>{t("expiresAt")}</TableHead>
-              <TableHead>
-                <span className="sr-only">{t("actions")}</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {invites.data.map((invite) => (
-              <TableRow key={invite.id}>
-                <TableCell>{tr(invite.role)}</TableCell>
-                <TableCell>
-                  <Badge variant={invite.status === "pending" ? "secondary" : "outline"}>
-                    {t(`statuses.${invite.status}`)}
-                  </Badge>
-                </TableCell>
-                <TableCell className="text-muted-foreground">{formatDateTime(invite.created_at)}</TableCell>
-                <TableCell className="text-muted-foreground">{formatDateTime(invite.expires_at)}</TableCell>
-                <TableCell className="text-right">
-                  {invite.status !== "accepted" && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        revoke.reset();
-                        setRevoking(invite);
-                      }}
-                    >
-                      {t("revoke")}
-                    </Button>
-                  )}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
+        {invites.isPending ? (
+          <div className="px-5">
+            <ListSkeleton rows={2} rowClassName="h-14" />
+          </div>
+        ) : invites.isError ? (
+          <div className="px-5">
+            <ErrorAlert error={invites.error} onRetry={() => invites.refetch()} />
+          </div>
+        ) : invites.data.length === 0 ? (
+          <div className="px-5">
+            <EmptyState text={t("empty")} />
+          </div>
+        ) : (
+          <div className="border-t">
+            <Table aria-label={t("label")}>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <ColumnHeader className="pl-5">{t("role")}</ColumnHeader>
+                  <ColumnHeader>{t("status")}</ColumnHeader>
+                  <ColumnHeader>{t("createdAt")}</ColumnHeader>
+                  <ColumnHeader>{t("expiresAt")}</ColumnHeader>
+                  <ColumnHeader className="pr-4">
+                    <span className="sr-only">{t("actions")}</span>
+                  </ColumnHeader>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {invites.data.map((invite) => (
+                  <TableRow key={invite.id} className="h-14">
+                    <TableCell className="pl-5 font-medium">{tr(invite.role)}</TableCell>
+                    <TableCell>
+                      <StatusPill tone={INVITE_TONE[invite.status]}>
+                        {t(`statuses.${invite.status}`)}
+                      </StatusPill>
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">{formatDate(invite.created_at)}</TableCell>
+                    <TableCell className="text-muted-foreground">{formatDate(invite.expires_at)}</TableCell>
+                    <TableCell className="pr-4 text-right">
+                      {invite.status !== "accepted" && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          aria-label={t("revokeNamed", {
+                            role: tr(invite.role),
+                            date: formatDate(invite.created_at),
+                          })}
+                          onClick={() => {
+                            revoke.reset();
+                            setRevoking(invite);
+                          }}
+                        >
+                          {t("revoke")}
+                        </Button>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+      </CardContent>
       <ConfirmDialog
         open={revoking !== null}
         onOpenChange={(open) => !open && setRevoking(null)}
@@ -306,7 +357,7 @@ function InvitesSection() {
         onConfirm={() => revoking && revoke.mutate(revoking.id)}
         destructive
       />
-    </section>
+    </Card>
   );
 }
 
@@ -316,7 +367,7 @@ export function WorkspacePage() {
 
   if (me.data && me.data.role !== "admin") {
     return (
-      <div className="mx-auto flex max-w-3xl flex-col gap-4">
+      <div>
         <PageHeader title={t("title")} />
         <Alert variant="destructive">
           <AlertDescription>{t("adminOnly")}</AlertDescription>
@@ -326,10 +377,12 @@ export function WorkspacePage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-8">
-      <PageHeader title={t("title")} />
-      <MembersSection />
-      <InvitesSection />
+    <div>
+      <PageHeader title={t("title")} description={t("description")} />
+      <div className="flex flex-col gap-4">
+        <MembersCard />
+        <InvitesCard />
+      </div>
     </div>
   );
 }
