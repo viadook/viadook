@@ -17,6 +17,14 @@ function liveTrack(room: Room, source: string): MediaStreamTrack | null {
 }
 
 /**
+ * Источник можно писать: публикация есть, не выключена (mute), дорожка живая. Выключение глушит только дорожку
+ * LiveKit, а не наш клон, поэтому запись выключенного источника надо останавливать самим.
+ */
+export function sourceIsLive(room: Room, source: string): boolean {
+  return liveTrack(room, source) !== null;
+}
+
+/**
  * Поток источника для записи на устройстве. Берём клоны дорожек LiveKit: остановка записи не
  * затрагивает передачу в комнату. В файл камеры добавляем звук микрофона — по нему сервер
  * совмещает файл со шкалой интервью (RECORDING_AND_SYNC.md).

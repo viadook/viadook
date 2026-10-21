@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { type ChunkStore, openChunkStore } from "./chunk-store";
 import { type ClockSample, measureClock } from "./clock-sync";
 import { RecordingManager } from "./recording-manager";
-import { sourceStream } from "./source-streams";
+import { sourceIsLive, sourceStream } from "./source-streams";
 import { readServerClockMs } from "./transports";
 import type { UploadProgress, UploadTransport } from "./uploader";
 
@@ -135,7 +135,12 @@ export function useLocalRecording({
     let cancelled = false;
     void (async () => {
       for (const source of wanted) {
-        if (cancelled || manager.isRecording(source)) continue;
+        if (cancelled) continue;
+        if (manager.isRecording(source)) {
+          // Выключен или пропал: останавливаем сегмент; при включении начнётся новый (LOCAL_RECORDING.md §5)
+          if (!sourceIsLive(room, source)) await manager.stop(source);
+          continue;
+        }
         const stream = sourceStream(room, source);
         if (stream) await manager.start(stream);
       }
