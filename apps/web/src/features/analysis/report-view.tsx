@@ -1,12 +1,16 @@
 "use client";
 
-import { ChevronRight, Download, Info } from "lucide-react";
+import { ChevronRight, Download, EyeOff, Info } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { toast } from "sonner";
 import type { AnalysisOut, InsightReport } from "@/api/generated/types.gen";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Timecode } from "@/components/timecode";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useApiErrorMessage } from "@/features/auth/use-api-error-message";
+import { useIsAdmin } from "@/features/auth/use-is-admin";
 import { formatClock } from "@/features/results/timeline";
 import { useFormatDateTime } from "@/lib/use-format-date";
 import { DifficultyChart } from "./difficulty-chart";
@@ -22,6 +26,7 @@ import {
   stageTitles,
 } from "./model";
 import { MomentsCard } from "./moments-card";
+import { useArchiveAnalysis } from "./queries";
 import { StagesCard } from "./stages-card";
 import { StartCard } from "./start-card";
 import { TalkCard } from "./talk-card";
@@ -60,6 +65,47 @@ function ModulesLine({ report }: { report: InsightReport }) {
         })
         .join(" · ")}
     </p>
+  );
+}
+
+/** «Скрыть анализ» для администратора: запуск уходит в архив, записи не меняются. Права проверяет API. */
+function HideAnalysis({ interviewId, runId }: { interviewId: string; runId: string }) {
+  const t = useTranslations("analysis.hide");
+  const errorMessage = useApiErrorMessage();
+  const archive = useArchiveAnalysis(interviewId);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={() => {
+          archive.reset();
+          setOpen(true);
+        }}
+      >
+        <EyeOff aria-hidden="true" />
+        {t("button")}
+      </Button>
+      <ConfirmDialog
+        open={open}
+        onOpenChange={setOpen}
+        title={t("title")}
+        description={t("warning")}
+        confirmLabel={t("confirm")}
+        pending={archive.isPending}
+        error={archive.isError ? errorMessage(archive.error) : null}
+        onConfirm={() =>
+          archive.mutate(runId, {
+            onSuccess: () => {
+              setOpen(false);
+              toast.success(t("done"));
+            },
+          })
+        }
+        destructive
+      />
+    </>
   );
 }
 
@@ -106,6 +152,7 @@ export function ReportView({
   const shownMoments = useMemo(() => momentsByScore(report, "all"), [report]);
   const transcriptAvailable = report.modules.some((m) => m.key === "transcript" && m.state === "used");
   const showStart = analysis.run?.status !== "queued" && analysis.run?.status !== "running";
+  const isAdmin = useIsAdmin();
 
   return (
     <div className="flex flex-col gap-4">
@@ -117,6 +164,9 @@ export function ReportView({
           <Download aria-hidden="true" />
           {t("report.csv")}
         </Button>
+        {isAdmin && analysis.report_run_id ? (
+          <HideAnalysis interviewId={interviewId} runId={analysis.report_run_id} />
+        ) : null}
       </div>
 
       <HowToRead />
