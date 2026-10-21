@@ -11,7 +11,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.clock import to_ms, utcnow
@@ -353,6 +353,9 @@ async def complete(
     if rec.status == LocalRecordingStatus.FAILED:
         raise ConflictError("The recording failed", code="recording_closed")
     _check_accepting(who.interview, settings)
+    if body.chunk_count > settings.local_recording_max_chunks:
+        # Больше кусков сервер не принимает; без этой проверки огромное число раздуло бы множество номеров ниже
+        raise ConflictError("Chunk list does not match the recording", code="chunk_count_mismatch")
     chunks = list(
         (await db.scalars(select(LocalRecordingChunk).where(LocalRecordingChunk.recording_id == rec.id))).all()
     )
@@ -392,6 +395,8 @@ async def close_stale(db: AsyncSession, storage: StorageBackend, settings: Setti
                 LocalRecording.status == LocalRecordingStatus.UPLOADING,
                 LocalRecording.updated_at < limit,
                 Interview.status == InterviewStatus.FINISHED,
+                # Плохой канал копит куски до конца интервью, остаток уходит после него: тишину считаем и от конца
+                or_(Interview.ended_at.is_(None), Interview.ended_at < limit),
             )
             .with_for_update(of=LocalRecording, skip_locked=True)
         )

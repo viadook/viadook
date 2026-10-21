@@ -138,6 +138,13 @@ async def test_chunk_errors_and_missing_chunks(lead, anon, seed_interview, media
         headers=auth,
     )
     assert wrong_total.status_code == 409 and wrong_total.json()["code"] == "chunk_count_mismatch"
+    # Число кусков больше предела сервера отклоняется сразу, без перебора всех номеров
+    huge = await rclient.post(
+        f"/respondent/recordings/{rid}/complete",
+        json={"chunk_count": 10**12, "total_bytes": 100, "duration_ms": 1000},
+        headers=auth,
+    )
+    assert huge.status_code == 409 and huge.json()["code"] == "chunk_count_mismatch"
     wrong_hash = await rclient.post(
         f"/respondent/recordings/{rid}/complete",
         json={"chunk_count": 1, "total_bytes": 100, "duration_ms": 1000, "sha256": "f" * 64},
@@ -251,9 +258,10 @@ async def test_stale_upload_keeps_continuous_prefix(lead, anon, seed_interview, 
     storage, settings = get_storage(), get_settings()
     async with get_sessionmaker()() as s, s.begin():
         interview = await s.get(Interview, seeded.interview_id)
-        interview.status, interview.ended_at = InterviewStatus.FINISHED, utcnow()
+        quiet = utcnow() - timedelta(minutes=settings.local_stale_minutes + 1)
+        interview.status, interview.ended_at = InterviewStatus.FINISHED, quiet
         local = await s.get(LocalRecording, uuid.UUID(rec["id"]))
-        local.updated_at = utcnow() - timedelta(minutes=settings.local_stale_minutes + 1)
+        local.updated_at = quiet
     async with get_sessionmaker()() as s, s.begin():
         assert await local_recordings.close_stale(s, storage, settings) == 1
     async with get_sessionmaker()() as s, s.begin():
@@ -269,13 +277,35 @@ async def test_stale_without_any_chunk_fails(lead, anon, seed_interview, media):
     _, _, seeded, _, _, rec = await started(anon, lead, seed_interview, media)
     async with get_sessionmaker()() as s, s.begin():
         interview = await s.get(Interview, seeded.interview_id)
-        interview.status, interview.ended_at = InterviewStatus.FINISHED, utcnow()
+        interview.status, interview.ended_at = InterviewStatus.FINISHED, utcnow() - timedelta(hours=1)
         local = await s.get(LocalRecording, uuid.UUID(rec["id"]))
         local.updated_at = utcnow() - timedelta(hours=2)
     async with get_sessionmaker()() as s, s.begin():
         assert await local_recordings.close_stale(s, get_storage(), get_settings()) == 1
         local = await s.get(LocalRecording, uuid.UUID(rec["id"]))
         assert local.status == LocalRecordingStatus.FAILED
+
+
+async def test_backlog_from_poor_channel_is_not_closed_right_after_the_end(lead, anon, seed_interview, media):
+    """Во время интервью плохой канал копит куски; после конца остаток уходит, запись не закрывается раньше времени."""
+    _, _, seeded, rclient, auth, rec = await started(anon, lead, seed_interview, media)
+    assert (await put(rclient, auth, rec["id"], 0, b"aaa")).status_code == 200
+    storage, settings = get_storage(), get_settings()
+    async with get_sessionmaker()() as s, s.begin():
+        interview = await s.get(Interview, seeded.interview_id)
+        interview.status, interview.ended_at = InterviewStatus.FINISHED, utcnow()  # только что закончили
+        local = await s.get(LocalRecording, uuid.UUID(rec["id"]))
+        local.updated_at = utcnow() - timedelta(minutes=settings.local_stale_minutes + 10)  # куски копились
+    async with get_sessionmaker()() as s, s.begin():
+        assert await local_recordings.close_stale(s, storage, settings) == 0
+    assert (await put(rclient, auth, rec["id"], 1, b"bbb")).status_code == 200
+    done = await rclient.post(
+        f"/respondent/recordings/{rec['id']}/complete",
+        json={"chunk_count": 2, "total_bytes": 6, "duration_ms": 1000},
+        headers=auth,
+    )
+    assert done.status_code == 200, done.text
+    assert done.json()["status"] == "ready"
 
 
 def segment(origin, start, end, *, source=Source.CAMERA, number=1):
