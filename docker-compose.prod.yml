@@ -77,7 +77,10 @@ services:
 
   api:
     <<: *restart
-    build: ./apps/api
+    build:
+      context: ./apps/api
+      args:
+        INSTALL_ANALYSIS: ${INSTALL_ANALYSIS:-false}
     image: viadook-api:local
     depends_on:
       postgres:
@@ -98,6 +101,7 @@ services:
       UX_MEDIA_BACKEND: livekit
       UX_RECORDINGS_DIR: /data/recordings
       UX_EGRESS_OUT_DIR: /out
+      UX_ANALYSIS_MODELS_DIR: /data/models
       # Первый администратор (создаётся один раз, если в базе ещё нет пользователей)
       UX_BOOTSTRAP_ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       UX_BOOTSTRAP_ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
@@ -105,6 +109,7 @@ services:
       UX_BOOTSTRAP_WORKSPACE: ${WORKSPACE_NAME:-Рабочее пространство}
     volumes:
       - recordings:/data/recordings
+      - models:/data/models
 
   web:
     <<: *restart
@@ -140,5 +145,6 @@ services:
 volumes:
   pgdata:
   recordings:
+  models:
   caddy_data:
   caddy_config:
