@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AnalysisOut, InsightReport, Transcript } from "@/api/generated/types.gen";
-import { json, renderWithProviders, stubFetch } from "@/test-utils";
+import { json, me, renderWithProviders, stubFetch } from "@/test-utils";
 import { AnalysisView } from "./analysis-view";
 
 const conversation = {
@@ -282,6 +282,46 @@ describe("AnalysisView", () => {
     expect(screen.getByText(/Всё понятно/)).toBeInTheDocument();
 
     expect(screen.getByText(/Лицо: пропущено — нет файла модели/)).toBeInTheDocument();
+  });
+
+  function stubReport(role: "admin" | "researcher") {
+    return stubFetch((request, url) => {
+      if (url.pathname.endsWith("/auth/me")) return json(me(role));
+      if (url.pathname.endsWith("/analysis/r1/archive") && request.method === "POST") return json(status());
+      if (url.pathname.endsWith("/analysis/report")) return json(report);
+      if (url.pathname.endsWith("/analysis/transcript")) return json(transcript);
+      if (url.pathname.endsWith("/analysis"))
+        return json(status({ report_run_id: "r1", run: { ...runningRun(), status: "done", progress: 1 } }));
+      return undefined;
+    });
+  }
+
+  it("администратор скрывает анализ после подтверждения", async () => {
+    const fetchMock = stubReport("admin");
+    renderWithProviders(<AnalysisView interviewId="i1" onWatch={vi.fn()} />);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Скрыть анализ" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/Записи интервью не меняются/)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Скрыть анализ" }));
+
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(
+          ([request]) => request.method === "POST" && request.url.endsWith("/analysis/r1/archive"),
+        ),
+      ).toBe(true),
+    );
+  });
+
+  it("исследователь не видит кнопку «Скрыть анализ»", async () => {
+    stubReport("researcher");
+    renderWithProviders(<AnalysisView interviewId="i1" onWatch={vi.fn()} />);
+
+    await screen.findByTestId("summary");
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Скрыть анализ" })).not.toBeInTheDocument(),
+    );
   });
 });
 

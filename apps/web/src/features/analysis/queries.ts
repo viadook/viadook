@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  analysisArchiveAnalysis,
   analysisGetAnalysis,
   analysisGetAnalysisReport,
   analysisGetAnalysisTranscript,
@@ -63,5 +64,24 @@ export function useStartAnalysis(interviewId: string) {
     mutationFn: async (body: AnalysisStartIn) =>
       (await analysisStartAnalysis({ path: { interview_id: interviewId }, body, throwOnError: true })).data,
     onSuccess: (data) => queryClient.setQueryData([...analysisKey, interviewId], data),
+  });
+}
+
+/** Скрыть запуск (только администратор); после него показывается предыдущий завершённый запуск или форма запуска. */
+export function useArchiveAnalysis(interviewId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (runId: string) =>
+      (
+        await analysisArchiveAnalysis({
+          path: { interview_id: interviewId, run_id: runId },
+          throwOnError: true,
+        })
+      ).data,
+    onSuccess: (data) => {
+      queryClient.setQueryData([...analysisKey, interviewId], data);
+      // Не ждём перечитывания: диалог закрывается сразу, отчёт сменится, когда данные придут
+      void queryClient.invalidateQueries({ queryKey: [...analysisKey, interviewId] });
+    },
   });
 }
