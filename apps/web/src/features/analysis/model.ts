@@ -18,6 +18,32 @@ export function hasIndex(stage: StageInsight): stage is StageInsight & { index: 
   return stage.index !== null && stage.level !== null && !stage.insufficient_data;
 }
 
+export type Trust = "high" | "medium" | "low";
+
+/** Доверие к индексу словами; пороги интерфейсные, как и уровни — предварительные. */
+export function trustLevel(confidence: number): Trust {
+  if (confidence >= 0.7) return "high";
+  if (confidence >= 0.4) return "medium";
+  return "low";
+}
+
+/**
+ * Что в основном дало индекс этапа: вклад составляющей = доверие × балл (как в сводке, §7.3).
+ * Берём наибольший вклад и близкие к нему (не меньше половины), не больше двух.
+ */
+export function mainDrivers(stage: StageInsight): ComponentKey[] {
+  const weighted = stage.components
+    .filter((c) => c.score !== null && c.score > 0)
+    .map((c) => ({ key: c.key, weight: c.trust * (c.score ?? 0) }))
+    .sort((a, b) => b.weight - a.weight);
+  const top = weighted[0];
+  if (!top) return [];
+  return weighted
+    .filter((c) => c.weight >= top.weight / 2)
+    .slice(0, 2)
+    .map((c) => c.key);
+}
+
 /** Самый трудный этап интервью (по индексу), если оценка есть хотя бы у одного. */
 export function hardestStage(stages: StageInsight[]): StageInsight | null {
   let best: StageInsight | null = null;

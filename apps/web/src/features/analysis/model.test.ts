@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { InsightReport, StageInsight } from "@/api/generated/types.gen";
-import { hardestStage, highlight, seriesPaths, stagesCsv, troubleSegments } from "./model";
+import {
+  hardestStage,
+  highlight,
+  mainDrivers,
+  seriesPaths,
+  stagesCsv,
+  troubleSegments,
+  trustLevel,
+} from "./model";
 
 const conversation = {
   observed_ms: 60_000,
@@ -47,6 +55,41 @@ describe("hardestStage", () => {
 
   it("без оценённых этапов возвращает null", () => {
     expect(hardestStage([stage("a", null)])).toBeNull();
+  });
+});
+
+describe("mainDrivers", () => {
+  it("берёт составляющие с наибольшим вкладом (доверие × балл), не больше двух", () => {
+    const s = stage("a", 40, {
+      components: [
+        { key: "hesitation", score: 50, trust: 0.9, coverage: 1, details: {} },
+        { key: "words", score: 40, trust: 0.85, coverage: 1, details: {} },
+        { key: "voice", score: 60, trust: 0.5, coverage: 1, details: {} },
+        { key: "face", score: null, trust: 0.5, coverage: 0, details: {} },
+      ],
+    });
+    // 45, 34, 30: все не меньше половины наибольшего, но показываем два главных
+    expect(mainDrivers(s)).toEqual(["hesitation", "words"]);
+  });
+
+  it("слабый вклад не попадает; без баллов — пусто", () => {
+    const s = stage("a", 20, {
+      components: [
+        { key: "hesitation", score: 60, trust: 0.9, coverage: 1, details: {} },
+        { key: "screen", score: 20, trust: 0.5, coverage: 1, details: {} },
+      ],
+    });
+    expect(mainDrivers(s)).toEqual(["hesitation"]);
+    expect(mainDrivers(stage("b", 0, { components: [] }))).toEqual([]);
+  });
+});
+
+describe("trustLevel", () => {
+  it("переводит confidence в слова по порогам 0,7 и 0,4", () => {
+    expect(trustLevel(0.9)).toBe("high");
+    expect(trustLevel(0.7)).toBe("high");
+    expect(trustLevel(0.5)).toBe("medium");
+    expect(trustLevel(0.39)).toBe("low");
   });
 });
 

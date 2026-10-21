@@ -1,10 +1,11 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { useId } from "react";
 import type { InsightReport, Moment } from "@/api/generated/types.gen";
 import { formatClock } from "@/features/results/timeline";
 import { cn } from "@/lib/utils";
-import { seriesPaths, stageTitle } from "./model";
+import { hasIndex, seriesPaths, stageTitle } from "./model";
 import { useSignalText } from "./use-signal-text";
 
 const WIDTH = 1000;
@@ -24,7 +25,9 @@ export function DifficultyChart({
   onWatch: (ms: number) => void;
 }) {
   const t = useTranslations("analysis.chart");
+  const tAnalysis = useTranslations("analysis");
   const signalText = useSignalText();
+  const descriptionId = useId();
   const total = Math.max(report.duration_ms, 1);
   const { line, area } = seriesPaths(report.series.difficulty, WIDTH, HEIGHT);
   const pct = (ms: number) => `${Math.min(100, Math.max(0, (ms / total) * 100))}%`;
@@ -33,12 +36,27 @@ export function DifficultyChart({
 
   return (
     <div className="flex flex-col gap-2">
+      {/* Текстовая замена графика для экранных дикторов: индекс и уровень каждого этапа */}
+      <ul id={descriptionId} className="sr-only" data-testid="chart-description">
+        {report.stages.map((stage) => (
+          <li key={stage.stage_id}>
+            {hasIndex(stage)
+              ? tAnalysis("stages.chartRow", {
+                  name: stageTitle(stage),
+                  index: Math.round(stage.index),
+                  level: tAnalysis(`level.${stage.level}`),
+                })
+              : tAnalysis("stages.chartRowNoData", { name: stageTitle(stage) })}
+          </li>
+        ))}
+      </ul>
       <div className="relative h-32 w-full rounded-md border bg-card">
         <svg
           viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
           preserveAspectRatio="none"
           role="img"
           aria-label={t("label")}
+          aria-describedby={descriptionId}
           className="absolute inset-0 size-full"
         >
           {bands.map((stage, i) => (
@@ -84,7 +102,8 @@ export function DifficultyChart({
             className={cn(
               "absolute top-1.5 size-3.5 -translate-x-1/2 rounded-full border-2 border-card outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
               moment.polarity === "positive" ? "bg-status-live" : "bg-destructive",
-              moment.level === "strong" ? "size-4" : moment.level === "weak" ? "opacity-60" : "",
+              // Слабые моменты меньше, а не прозрачнее: прозрачность съедает контраст точки с фоном
+              moment.level === "strong" ? "size-4" : moment.level === "weak" ? "size-3" : "",
             )}
           />
         ))}

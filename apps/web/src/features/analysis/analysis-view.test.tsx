@@ -253,8 +253,21 @@ describe("AnalysisView", () => {
     await userEvent.click(within(moment).getByRole("button", { name: "Смотреть момент 01:20 в записи" }));
     expect(onWatch).toHaveBeenCalledWith(80_000);
 
+    // памятка свёрнута, но доступна; график продублирован текстом для экранных дикторов
+    expect(screen.getByText("Как читать оценку")).toBeInTheDocument();
+    expect(screen.getByTestId("how-to-read")).not.toHaveAttribute("open");
+    expect(screen.getByTestId("chart-description")).toHaveTextContent("Задача 2: индекс 61, Высокий");
+
     const rows = screen.getAllByTestId("stage-row");
     expect(within(rows[1] as HTMLElement).getByTestId("stage-index")).toHaveTextContent("61");
+    // строка этапа сама объясняет, откуда число и насколько ему доверять
+    expect(within(rows[1] as HTMLElement).getByTestId("stage-explain")).toHaveTextContent(
+      "В основном заминки · доверие высокое",
+    );
+    await userEvent.click(
+      within(rows[1] as HTMLElement).getByRole("button", { name: "Смотреть этап Задача 2 с 01:00" }),
+    );
+    expect(onWatch).toHaveBeenCalledWith(60_000);
     await userEvent.click(
       within(rows[1] as HTMLElement).getByRole("button", { name: "Подробнее об этапе Задача 2" }),
     );

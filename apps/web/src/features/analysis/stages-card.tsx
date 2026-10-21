@@ -8,7 +8,7 @@ import { Timecode } from "@/components/timecode";
 import { Button } from "@/components/ui/button";
 import { formatClock } from "@/features/results/timeline";
 import { LevelPill, levelBarClass } from "./level-pill";
-import { COMPONENT_KEYS, hasIndex, percent, seconds, stageDepth } from "./model";
+import { COMPONENT_KEYS, hasIndex, mainDrivers, percent, seconds, stageDepth, trustLevel } from "./model";
 
 function ScoreBar({ value, className }: { value: number | null; className: string }) {
   return (
@@ -60,6 +60,29 @@ function ComponentRow({ stage, score }: { stage: StageInsight; score: ComponentS
   );
 }
 
+/** Одна строка «почему такое число»: что в основном дало индекс и насколько ему доверять; без индекса — причина. */
+function StageExplain({ stage }: { stage: StageInsight }) {
+  const t = useTranslations("analysis.stages");
+  if (!hasIndex(stage)) {
+    return (
+      <p className="text-xs text-muted-foreground" data-testid="stage-explain">
+        {t(stage.insufficient_data ? "noDataShort" : "noDataBaseline")}
+      </p>
+    );
+  }
+  const [first, second] = mainDrivers(stage);
+  const drivers = !first
+    ? t("noDrivers")
+    : second
+      ? t("drivers2", { first: t(`driver.${first}`), second: t(`driver.${second}`) })
+      : t("drivers1", { first: t(`driver.${first}`) });
+  return (
+    <p className="text-xs text-muted-foreground" data-testid="stage-explain">
+      {drivers} · {t(`trust.${trustLevel(stage.confidence)}`)}
+    </p>
+  );
+}
+
 function StageRow({ stage, onWatch }: { stage: StageInsight; onWatch: (ms: number) => void }) {
   const t = useTranslations("analysis");
   const [open, setOpen] = useState(false);
@@ -67,6 +90,7 @@ function StageRow({ stage, onWatch }: { stage: StageInsight; onWatch: (ms: numbe
   const scored = hasIndex(stage);
   const conv = stage.conversation;
   const byKey = new Map(stage.components.map((c) => [c.key, c]));
+  const time = formatClock(stage.offset_ms);
   return (
     <li className="border-b last:border-b-0" data-testid="stage-row">
       <div className="flex items-center gap-3 py-3" style={{ paddingLeft: `${stageDepth(stage) * 1.25}rem` }}>
@@ -82,17 +106,18 @@ function StageRow({ stage, onWatch }: { stage: StageInsight; onWatch: (ms: numbe
         <div className="min-w-0 flex-1">
           <button
             type="button"
-            className="block max-w-full truncate text-left text-sm font-medium hover:underline"
+            className="block max-w-full truncate rounded-sm text-left text-sm font-medium outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            aria-label={t("stages.watchLabel", { name, time })}
             onClick={() => onWatch(stage.offset_ms)}
           >
             {name}
           </button>
           <p className="text-xs text-muted-foreground">
-            <Timecode>{formatClock(stage.offset_ms)}</Timecode> ·{" "}
-            {t("stages.moments", { count: stage.moment_ids.length })}
+            <Timecode>{time}</Timecode> · {t("stages.moments", { count: stage.moment_ids.length })}
           </p>
+          <StageExplain stage={stage} />
         </div>
-        <div className="flex w-44 shrink-0 flex-col gap-1">
+        <div className="flex w-36 shrink-0 flex-col gap-1 sm:w-44">
           {scored ? (
             <>
               <div className="flex items-center justify-between gap-2">
@@ -104,9 +129,7 @@ function StageRow({ stage, onWatch }: { stage: StageInsight; onWatch: (ms: numbe
               <ScoreBar value={stage.index} className={levelBarClass(stage.level)} />
             </>
           ) : (
-            <span className="text-xs text-muted-foreground" title={t("stages.notComparable")}>
-              {t("stages.noData")}
-            </span>
+            <span className="text-xs text-muted-foreground">{t("stages.noData")}</span>
           )}
         </div>
       </div>
@@ -129,8 +152,8 @@ function StageRow({ stage, onWatch }: { stage: StageInsight; onWatch: (ms: numbe
             </dd>
             <dt className="text-muted-foreground">{t("stages.slow")}</dt>
             <dd className="tabular-nums">{conv.slow_answers}</dd>
-            {!scored ? (
-              <dd className="col-span-2 text-xs text-muted-foreground">{t("stages.notComparable")}</dd>
+            {scored ? (
+              <dd className="col-span-2 text-xs text-muted-foreground">{t("stages.trustHint")}</dd>
             ) : null}
           </dl>
         </div>

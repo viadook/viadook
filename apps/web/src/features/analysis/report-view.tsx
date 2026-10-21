@@ -1,6 +1,6 @@
 "use client";
 
-import { Download } from "lucide-react";
+import { ChevronRight, Download, Info } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 import type { AnalysisOut, InsightReport } from "@/api/generated/types.gen";
@@ -63,7 +63,31 @@ function ModulesLine({ report }: { report: InsightReport }) {
   );
 }
 
-/** Готовый отчёт: итог, график, этапы, моменты, ход разговора, расшифровка. */
+const GUIDE_KEYS = ["index", "levels", "compare", "trust", "notEmotions", "next"] as const;
+
+/** Короткая памятка «Как читать оценку»: свёрнута, чтобы не мешать тем, кто уже знает. */
+function HowToRead() {
+  const t = useTranslations("analysis");
+  return (
+    <details className="group rounded-lg border bg-card" data-testid="how-to-read">
+      <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-4 py-3 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+        <ChevronRight
+          aria-hidden="true"
+          className="size-4 transition-transform group-open:rotate-90 motion-reduce:transition-none"
+        />
+        <Info aria-hidden="true" className="size-4 text-muted-foreground" />
+        {t("report.howTitle")}
+      </summary>
+      <ul className="flex max-w-prose list-disc flex-col gap-1.5 pr-4 pb-4 pl-12 text-sm text-muted-foreground">
+        {GUIDE_KEYS.map((key) => (
+          <li key={key}>{t(`guide.${key}`)}</li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+/** Готовый отчёт: итог, памятка, график, этапы, моменты, ход разговора, расшифровка. */
 export function ReportView({
   interviewId,
   analysis,
@@ -94,6 +118,8 @@ export function ReportView({
           {t("report.csv")}
         </Button>
       </div>
+
+      <HowToRead />
 
       <dl className="flex flex-wrap gap-3" data-testid="summary">
         <Fact
@@ -190,17 +216,7 @@ export function ReportView({
         </Card>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("report.howTitle")}</CardTitle>
-        </CardHeader>
-        <CardContent className="flex max-w-prose flex-col gap-2 text-sm text-muted-foreground">
-          <p>{t("report.how1")}</p>
-          <p>{t("report.how2")}</p>
-          <p>{t("report.how3")}</p>
-          <ModulesLine report={report} />
-        </CardContent>
-      </Card>
+      <ModulesLine report={report} />
 
       {showStart ? (
         <Card>
