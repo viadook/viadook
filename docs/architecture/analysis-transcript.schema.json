@@ -1,0 +1,198 @@
+{
+  "$defs": {
+    "ModelRef": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "string"
+        },
+        "modality": {
+          "enum": [
+            "face",
+            "voice",
+            "speech",
+            "text",
+            "screen"
+          ],
+          "title": "Modality",
+          "type": "string"
+        },
+        "task": {
+          "description": "Что даёт модель: например, 'blendshapes', 'valence_arousal', 'vad'.",
+          "title": "Task",
+          "type": "string"
+        },
+        "license": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "License"
+        },
+        "trained_on": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Trained On"
+        },
+        "calibrated": {
+          "description": "Проходила ли выходная уверенность калибровку (температурное масштабирование).",
+          "title": "Calibrated",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "modality",
+        "task",
+        "license",
+        "trained_on",
+        "calibrated"
+      ],
+      "title": "ModelRef",
+      "type": "object"
+    },
+    "TranscriptHit": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "confusion",
+            "frustration",
+            "positive"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "phrase": {
+          "title": "Phrase",
+          "type": "string"
+        },
+        "offset_ms": {
+          "minimum": 0,
+          "title": "Offset Ms",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind",
+        "phrase",
+        "offset_ms"
+      ],
+      "title": "TranscriptHit",
+      "type": "object"
+    },
+    "TranscriptSegment": {
+      "additionalProperties": false,
+      "properties": {
+        "track_id": {
+          "title": "Track Id",
+          "type": "string"
+        },
+        "speaker": {
+          "enum": [
+            "respondent",
+            "interviewer"
+          ],
+          "title": "Speaker",
+          "type": "string"
+        },
+        "offset_ms": {
+          "minimum": 0,
+          "title": "Offset Ms",
+          "type": "integer"
+        },
+        "end_offset_ms": {
+          "minimum": 0,
+          "title": "End Offset Ms",
+          "type": "integer"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "hits": {
+          "items": {
+            "$ref": "#/$defs/TranscriptHit"
+          },
+          "title": "Hits",
+          "type": "array"
+        },
+        "fillers": {
+          "default": 0,
+          "description": "Слов-паразитов и повторов в реплике.",
+          "minimum": 0,
+          "title": "Fillers",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "track_id",
+        "speaker",
+        "offset_ms",
+        "end_offset_ms",
+        "text",
+        "confidence"
+      ],
+      "title": "TranscriptSegment",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "interview_id": {
+      "title": "Interview Id",
+      "type": "string"
+    },
+    "language": {
+      "title": "Language",
+      "type": "string"
+    },
+    "model": {
+      "$ref": "#/$defs/ModelRef"
+    },
+    "segments": {
+      "items": {
+        "$ref": "#/$defs/TranscriptSegment"
+      },
+      "title": "Segments",
+      "type": "array"
+    }
+  },
+  "required": [
+    "interview_id",
+    "language",
+    "model",
+    "segments"
+  ],
+  "title": "viadook analysis transcript (analysis/transcript.json)",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

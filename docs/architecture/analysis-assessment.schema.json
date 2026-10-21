@@ -179,7 +179,8 @@
             "face",
             "voice",
             "speech",
-            "text"
+            "text",
+            "screen"
           ],
           "title": "Modality",
           "type": "string"
@@ -249,7 +250,8 @@
             "face",
             "voice",
             "speech",
-            "text"
+            "text",
+            "screen"
           ],
           "title": "Modality",
           "type": "string"

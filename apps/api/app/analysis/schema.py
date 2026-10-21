@@ -21,7 +21,7 @@ DOCS_DIR = Path(__file__).resolve().parents[4] / "docs" / "architecture"
 SIGNALS_SCHEMA_PATH = DOCS_DIR / "analysis-signals.schema.json"
 ASSESSMENT_SCHEMA_PATH = DOCS_DIR / "analysis-assessment.schema.json"
 
-Modality = Literal["face", "voice", "speech", "text"]
+Modality = Literal["face", "voice", "speech", "text", "screen"]
 QualityFlag = Literal[
     "face_not_found",
     "face_small",
@@ -58,6 +58,8 @@ SIGNALS: dict[str, SignalSpec] = {
     "voice.pause_ratio": SignalSpec("доля окна", 0, 1, "Доля окна без речи."),
     "speech.active": SignalSpec("вероятность", 0, 1, "Идёт ли речь респондента (VAD)."),
     "text.sentiment": SignalSpec("", -1, 1, "Тональность произнесённого текста."),
+    "face.presence": SignalSpec("доля окна", 0, 1, "Доля кадров окна, где найдено лицо."),
+    "screen.activity": SignalSpec("доля кадра", 0, 1, "Доля картинки экрана, изменившаяся за окно."),
 }
 # Семейства с переменной частью имени: `au.AU12` (интенсивность лицевой единицы), `blendshape.jawOpen` (MediaPipe).
 SIGNAL_PREFIXES: dict[str, SignalSpec] = {

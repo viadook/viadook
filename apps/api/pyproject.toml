@@ -17,6 +17,13 @@ dependencies = [
   "numpy==2.5.4",
 ]
 
+[project.optional-dependencies]
+# Анализ записей (docs/architecture/ANALYSIS_FORMAT.md §6): лицо и расшифровка. Без них работают голос, экран и ход разговора.
+analysis = [
+  "mediapipe==1.1.1",
+  "faster-whisper==1.2.1",
+]
+
 [dependency-groups]
 dev = [
   "pytest==9.1.1",
@@ -29,6 +36,12 @@ dev = [
 
 [tool.uv]
 package = false
+# av (PyAV) несёт libx264/libx265 под GPL, а opencv-contrib нужен MediaPipe только для рисования: ни то ни другое не ставим,
+# при импорте подставляются заглушки (app/analysis/optional.py, docs/LICENSES.md).
+override-dependencies = [
+  'av; sys_platform == "never"',
+  'opencv-contrib-python; sys_platform == "never"',
+]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
