@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { type ChunkStore, openChunkStore } from "./chunk-store";
 import { type ClockSample, measureClock } from "./clock-sync";
 import { RecordingManager } from "./recording-manager";
-import { sourceStream } from "./source-streams";
+import { sourceIsLive, sourceStream } from "./source-streams";
 import { readServerClockMs } from "./transports";
 import type { UploadProgress, UploadTransport } from "./uploader";
 
@@ -135,7 +135,16 @@ export function useLocalRecording({
     let cancelled = false;
     void (async () => {
       for (const source of wanted) {
-        if (cancelled || manager.isRecording(source)) continue;
+        if (cancelled) continue;
+        if (manager.isRecording(source)) {
+          // Выключен или пропал: останавливаем сегмент; при включении начнётся новый (LOCAL_RECORDING.md §5).
+          // В файле камеры есть клон микрофона: выключили микрофон — сегмент камеры переначинаем без звука
+          const micOff =
+            source === "camera" && manager.hasSyncAudio(source) && !sourceIsLive(room, "microphone");
+          if (sourceIsLive(room, source) && !micOff) continue;
+          await manager.stop(source);
+          if (cancelled || !sourceIsLive(room, source)) continue;
+        }
         const stream = sourceStream(room, source);
         if (stream) await manager.start(stream);
       }

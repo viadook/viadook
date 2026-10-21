@@ -42,11 +42,12 @@ export async function sha256Hex(data: Blob): Promise<string> {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** Ошибки, при которых повтор бессмыслен: запись закрыта, окно загрузки вышло, чужая сессия. */
-function isFatal(error: unknown): boolean {
-  if (!(error instanceof ApiError)) return false;
-  if (error.status === 0 || error.status >= 500 || error.status === 408 || error.status === 429) return false;
-  return error.status >= 400;
+/**
+ * Записи на сервере нет, она закрыта или окно загрузки вышло (404/409/410): от неё отказываемся. Любая другая
+ * ошибка (в том числе прочие 4xx) оставляет куски на устройстве и повторяется с задержкой: удалить их — потерять навсегда.
+ */
+function isGone(error: unknown): boolean {
+  return error instanceof ApiError && [404, 409, 410].includes(error.status);
 }
 
 /**
@@ -74,6 +75,8 @@ export class Uploader {
   /** Новая запись с устройства: куски сохраняет рекордер, здесь она ставится в очередь. */
   add(journal: RecordingJournal): void {
     this.journals.set(journal.localId, journal);
+    // Сразу: недосланное после перезагрузки страницы должно быть видно до первой отправки
+    this.emit();
     this.kick();
   }
 
@@ -81,6 +84,7 @@ export class Uploader {
   close(journal: RecordingJournal): void {
     this.journals.set(journal.localId, journal);
     this.closed.add(journal.localId);
+    this.emit();
     this.kick();
   }
 
@@ -163,9 +167,12 @@ export class Uploader {
           if (outcome === "progress") progressed = true;
           if (outcome === "wait") waiting = true;
         } catch (error) {
-          if (isFatal(error)) {
-            if (error instanceof ApiError && error.status === 401) this.blocked = true;
-            else await this.abandon(journal);
+          if (error instanceof ApiError && error.status === 401) {
+            this.blocked = true;
+            continue;
+          }
+          if (isGone(error)) {
+            await this.abandon(journal);
             continue;
           }
           waiting = true;
