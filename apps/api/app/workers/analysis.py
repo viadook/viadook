@@ -212,7 +212,8 @@ async def run_one(run_id: uuid.UUID, settings: Settings | None = None, storage: 
                 await process
             raise
         code, stderr_tail, timed_out = await process
-        if timed_out:
+        # Таймер мог сработать в ту же секунду, когда процесс сам успешно завершился: это не таймаут.
+        if timed_out and code != 0:
             await _fail(run_id, "timeout")
             return
         if code != 0 or terminal is None or terminal.get("event") != "done":

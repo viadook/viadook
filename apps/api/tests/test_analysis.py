@@ -252,3 +252,35 @@ async def test_worker_stops_process_when_progress_update_fails(monkeypatch, tmp_
     with pytest.raises(RuntimeError, match="db down"):
         await worker.run_one(uuid.uuid4(), get_settings())
     assert seen == {"stopped": True}
+
+
+async def test_worker_keeps_result_when_timer_fires_after_clean_exit(monkeypatch, tmp_path):
+    # Таймер сработал ровно в момент успешного завершения процесса: результат сохраняется, а не «timeout».
+    from app.core.config import get_settings
+    from app.workers import analysis as worker
+
+    updates: list[dict[str, object]] = []
+    stored: list[uuid.UUID] = []
+
+    async def fake_prepare(*_args: object) -> Path:
+        return tmp_path / "job.json"
+
+    def fake_process(_job, events, _cancel, _timeout):
+        events.put({"event": "done"})
+        events.put(None)
+        return 0, "", True
+
+    async def record_update(_run_id: uuid.UUID, **values: object) -> None:
+        updates.append(values)
+
+    async def fake_store(run_id: uuid.UUID, *_args: object) -> None:
+        stored.append(run_id)
+
+    monkeypatch.setattr(worker, "_prepare", fake_prepare)
+    monkeypatch.setattr(worker, "_run_process", fake_process)
+    monkeypatch.setattr(worker, "_update", record_update)
+    monkeypatch.setattr(worker, "_store", fake_store)
+    run_id = uuid.uuid4()
+    await worker.run_one(run_id, get_settings())
+    assert stored == [run_id]
+    assert all(v.get("error_code") != "timeout" for v in updates)
