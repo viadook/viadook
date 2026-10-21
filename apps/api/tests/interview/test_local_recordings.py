@@ -424,3 +424,80 @@ async def test_audio_alignment_updates_start_and_manifest(lead, anon, seed_inter
 
     async with get_sessionmaker()() as s:
         assert (await s.scalar(select(LocalRecording).where(LocalRecording.sync_attempts > 1))) is None
+
+
+async def test_alignment_waits_while_egress_writes_server_file(lead, anon, seed_interview, media):
+    """Сегмент сервера уже COMPLETED, а файл ещё пуст: попытки не тратятся, совмещение проходит, когда файл дописан."""
+    account, _client, seeded, _rclient, _auth, rec = await started(anon, lead, seed_interview, media)
+    settings, storage = get_settings(), get_storage()
+    voice = speech_like(60, seed=22)
+    true_start_ms = float(to_ms(utcnow()))
+    server_start_ms = true_start_ms - 1_500.0
+    server_key = f"interviews/{seeded.interview_id}/respondent-computer-microphone-1.ogg"
+
+    def npy(array) -> bytes:
+        buffer = io.BytesIO()
+        np.save(buffer, array)
+        return buffer.getvalue()
+
+    def decode(_ffmpeg, path):
+        return np.load(path) if path.stat().st_size else None  # пустой файл ffmpeg не расшифрует
+
+    async with get_sessionmaker()() as s, s.begin():
+        local = await s.get(LocalRecording, uuid.UUID(rec["id"]))
+        seg = await s.get(RecordingSegment, local.segment_id)
+        local.client_started_ms = true_start_ms + 180
+        seg.started_at = datetime.fromtimestamp((true_start_ms + 180) / 1000, UTC)
+        await storage.write(seg.storage_key, npy(voice))
+        seg.size_bytes, seg.duration_ms, seg.status = 1, 60_000, SegmentStatus.COMPLETED
+        seg.ended_at = seg.started_at + timedelta(seconds=60)
+        local.status, local.sync_method = LocalRecordingStatus.READY, "client_clock"
+        s.add(
+            RecordingSegment(
+                workspace_id=account.workspace_id,
+                interview_id=seeded.interview_id,
+                device_key="computer",
+                role="respondent",
+                source=Source.MICROPHONE,
+                kind=TrackKind.AUDIO,
+                segment_no=1,
+                origin=RecordingOrigin.SERVER_EGRESS.value,
+                storage_key=server_key,
+                mime_type="audio/ogg",
+                status=SegmentStatus.COMPLETED,
+                started_at=datetime.fromtimestamp(server_start_ms / 1000, UTC),
+                ended_at=datetime.fromtimestamp((server_start_ms + 62_000) / 1000, UTC),
+            )
+        )
+        interview = await s.get(Interview, seeded.interview_id)
+        interview.status, interview.started_at, interview.ended_at = (
+            InterviewStatus.FINISHED,
+            datetime.fromtimestamp(server_start_ms / 1000, UTC),
+            utcnow(),
+        )
+    await storage.write(server_key, b"")  # Egress создал файл, но ещё не дописал
+
+    for _ in range(local_sync.MAX_ATTEMPTS + 1):
+        async with get_sessionmaker()() as s, s.begin():
+            assert await local_sync.align_pending(s, storage, settings, decode=decode) == 0
+    async with get_sessionmaker()() as s:
+        local = await s.get(LocalRecording, uuid.UUID(rec["id"]))
+        assert local.sync_attempts == 0 and local.sync_method == "client_clock"
+        assert (local.sync_details or {}).get("align") == "waiting_reference"
+
+    # предел ожидания вышел — попытка засчитывается
+    async with get_sessionmaker()() as s, s.begin():
+        interview = await s.get(Interview, seeded.interview_id)
+        interview.ended_at = utcnow() - local_sync.REFERENCE_WAIT - timedelta(minutes=1)
+    async with get_sessionmaker()() as s, s.begin():
+        assert await local_sync.align_pending(s, storage, settings, decode=decode) == 0
+    async with get_sessionmaker()() as s:
+        assert (await s.get(LocalRecording, uuid.UUID(rec["id"]))).sync_attempts == 1
+
+    await storage.write(server_key, npy(as_server_copy(voice, true_start_ms - server_start_ms)))
+    async with get_sessionmaker()() as s, s.begin():
+        assert await local_sync.align_pending(s, storage, settings, decode=decode) == 1
+    async with get_sessionmaker()() as s:
+        local = await s.get(LocalRecording, uuid.UUID(rec["id"]))
+        assert local.sync_method == "audio_xcorr"
+        assert local.sync_offset_ms == pytest.approx(-180, abs=1.5)

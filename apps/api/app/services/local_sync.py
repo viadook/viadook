@@ -32,6 +32,8 @@ from app.storage.base import StorageBackend
 
 log = logging.getLogger(__name__)
 MAX_ATTEMPTS = 3
+# Столько после конца интервью ждём, пока Egress допишет файлы серверных записей (опору совмещения)
+REFERENCE_WAIT = timedelta(minutes=10)
 
 Decoder = Callable[[str, Path], np.ndarray | None]
 
@@ -58,6 +60,22 @@ async def _reference_segments(db: AsyncSession, rec: LocalRecording, seg: Record
     )
 
 
+async def _references_written(storage: StorageBackend, refs: list[RecordingSegment]) -> bool:
+    """Все файлы серверных записей уже есть и не пусты."""
+    for ref in refs:
+        stored = await storage.stat(ref.storage_key) if ref.storage_key else None
+        if stored is None or stored.size_bytes == 0:
+            return False
+    return True
+
+
+async def _still_waiting(db: AsyncSession, rec: LocalRecording) -> bool:
+    """Ждём файлы опоры не дольше REFERENCE_WAIT после конца интервью, дальше совмещаем с тем, что есть."""
+    interview = await db.get(Interview, rec.interview_id)
+    ended_at = interview.ended_at if interview is not None else None
+    return ended_at is not None and utcnow() - ended_at < REFERENCE_WAIT
+
+
 async def align_recording(
     db: AsyncSession,
     storage: StorageBackend,
@@ -79,6 +97,11 @@ async def align_recording(
     if not refs_db:
         rec.sync_attempts = MAX_ATTEMPTS  # опоры нет и не появится
         rec.sync_details = {**(rec.sync_details or {}), "align": "no_reference"}
+        return False
+    if not await _references_written(storage, refs_db) and await _still_waiting(db, rec):
+        # Сегмент получает COMPLETED при остановке, а Egress дописывает файл позже: попытку не засчитываем.
+        rec.sync_attempts -= 1
+        rec.sync_details = {**(rec.sync_details or {}), "align": "waiting_reference"}
         return False
 
     local_audio = await asyncio.to_thread(decode, ffmpeg, local_path)
