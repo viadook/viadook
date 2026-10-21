@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { InterviewDetail, ResultFileOut, ResultsOut } from "@/api/generated/types.gen";
 import { EmptyState } from "@/components/empty-state";
+import { LineTabsList, LineTabsTrigger } from "@/components/line-tabs";
 import { ErrorAlert, ListSkeleton } from "@/components/query-states";
 import { Timecode } from "@/components/timecode";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -18,6 +19,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AnalysisView } from "@/features/analysis/analysis-view";
 import { useInterview } from "@/features/interviews/queries";
 import { StatusBadge } from "@/features/interviews/status-badge";
 import { interviewerTransport } from "@/features/recording/transports";
@@ -29,6 +31,9 @@ import { AgendaList } from "./marks-timeline";
 import { resultsKey, resultUrls, useInterviewMarks, useResults } from "./queries";
 import { SyncPlayer } from "./sync-player";
 import { buildTracks, formatBytes, formatClock, timelineDuration, trackKey } from "./timeline";
+
+/** За сколько до момента из анализа начинать просмотр. */
+const LEAD_IN_MS = 3000;
 
 function Stat({
   label,
@@ -215,11 +220,30 @@ function ResultsBody({ interview, results }: { interview: InterviewDetail; resul
     }
   }
 
+  const [view, setView] = useState<"record" | "analysis">("record");
+  const [seekRequest, setSeekRequest] = useState<{ ms: number; nonce: number } | null>(null);
+  /** Открыть запись чуть раньше нужного места, чтобы был виден повод. */
+  function watchAt(ms: number) {
+    setSeekRequest({ ms: Math.max(0, ms - LEAD_IN_MS), nonce: Date.now() });
+    setView("record");
+  }
+
   const notFinished = results.status !== "finished";
   const hasFiles = results.files.length > 0;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      <Tabs value={view} onValueChange={(value) => setView(value === "analysis" ? "analysis" : "record")}>
+        <LineTabsList aria-label={t("view.label")} className="bg-card px-4">
+          <LineTabsTrigger value="record">{t("view.record")}</LineTabsTrigger>
+          <LineTabsTrigger value="analysis">{t("view.analysis")}</LineTabsTrigger>
+        </LineTabsList>
+      </Tabs>
+      {view === "analysis" && (
+        <div className="min-h-0 flex-1 overflow-y-auto p-4" data-testid="analysis-view">
+          <AnalysisView interviewId={interview.id} onWatch={watchAt} />
+        </div>
+      )}
       {upload.busy && (
         <Alert className="rounded-none border-x-0" role="status" data-testid="device-upload">
           <AlertDescription>
@@ -230,18 +254,21 @@ function ResultsBody({ interview, results }: { interview: InterviewDetail; resul
           </AlertDescription>
         </Alert>
       )}
-      {notFinished && (
+      {notFinished && view === "record" && (
         <Alert className="rounded-none border-x-0">
           <AlertDescription>{t("notFinished")}</AlertDescription>
         </Alert>
       )}
-      {!hasFiles || results.track_file_count === 0 ? (
+      {view === "record" && (!hasFiles || results.track_file_count === 0) ? (
         <div className="p-4">
           <EmptyState text={originIso ? t("empty") : t("notStarted")} />
         </div>
       ) : null}
       {hasFiles && (
-        <div data-testid="sync-player" className="flex min-h-0 flex-1 flex-col">
+        <div
+          data-testid="sync-player"
+          className={view === "record" ? "flex min-h-0 flex-1 flex-col" : "hidden"}
+        >
           <SyncPlayer
             interviewId={interview.id}
             tracks={tracks}
@@ -252,6 +279,8 @@ function ResultsBody({ interview, results }: { interview: InterviewDetail; resul
             onMainChange={setMainChoice}
             audioKeys={audioKeys}
             onAudioToggle={toggleAudio}
+            seekTo={seekRequest}
+            suspended={view !== "record"}
             side={({ timeMs, seek }) => (
               <Tabs defaultValue="agenda" className="h-full min-h-0 gap-0">
                 <TabsList className="mx-3 mt-2 mb-1 w-auto self-stretch">

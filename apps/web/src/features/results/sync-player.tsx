@@ -42,6 +42,10 @@ type Props = {
   /** Какие аудиодорожки слышно сейчас (можно несколько сразу). */
   audioKeys: string[];
   onAudioToggle: (key: string) => void;
+  /** Просьба перемотать (например, из анализа): срабатывает при каждой смене `nonce`. */
+  seekTo?: { ms: number; nonce: number } | null;
+  /** Плеер скрыт другой вкладкой: остановить воспроизведение и не реагировать на клавиши. */
+  suspended?: boolean;
   /** Боковая панель справа; получает текущее время плеера и перемотку. */
   side: (api: { timeMs: number; seek: (ms: number) => void }) => ReactNode;
 };
@@ -67,6 +71,8 @@ export function SyncPlayer({
   onMainChange,
   audioKeys,
   onAudioToggle,
+  seekTo = null,
+  suspended = false,
   side,
 }: Props) {
   const t = useTranslations("results.player");
@@ -177,6 +183,17 @@ export function SyncPlayer({
     syncMedia(timeRef.current, "seek");
   }, [playing, rate, audioKeys, syncMedia]);
 
+  const suspendedRef = useRef(suspended);
+  suspendedRef.current = suspended;
+  useEffect(() => {
+    if (suspended) setPlaying(false);
+  }, [suspended]);
+  const seekToNonce = seekTo?.nonce;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: перематываем только по новой просьбе (nonce)
+  useEffect(() => {
+    if (seekTo) seek(seekTo.ms);
+  }, [seekToNonce]);
+
   const togglePlay = useCallback(() => {
     if (!playingRef.current && timeRef.current >= totalMs) seek(0);
     setPlaying((value) => !value);
@@ -184,6 +201,7 @@ export function SyncPlayer({
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
+      if (suspendedRef.current) return;
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
       if (isTypingTarget(event.target, event.key)) return;
       if (event.key === " ") {
