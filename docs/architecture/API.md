@@ -47,6 +47,8 @@
 - `POST /interviews/{id}/respondent-link` → `{token, url, expires_at}` (`url` = `{web_base_url}/r/{token}`); повторный
   вызов отзывает прежнюю ссылку. `DELETE` отзывает.
 - `GET /device-profiles` → `[{key, title, available, devices: [{device, sources}]}]`.
+- `GET /interviews/summary` → `{active, planned, finished}` — счётчики для вкладок списка (`active` = `waiting|running|paused`);
+  без архивных записей и записей архивных родителей, интервьюеру — только по клиентам своей команды.
 
 ## Комната интервьюера (ведущий)
 | Эндпоинт | Назначение |
@@ -111,3 +113,11 @@
 Запись на устройстве: `local_recording_disabled` 409 · `source_not_allowed` 422 · `unsupported_format` 422 · `clock_invalid` 422 ·
 `interview_not_started` 409 · `upload_window_closed` 410 · `chunk_index_invalid` 422 · `chunk_size_invalid` 422 · `checksum_mismatch` 422 ·
 `chunk_conflict` 409 · `recording_closed` 409 · `recording_too_large` 422 · `chunks_missing` 409 · `chunk_count_mismatch` 409.
+Доступ: `password_change_required` 403 (сначала сменить пароль) · `csrf_origin` 403 (чужой `Origin`) · `csrf_invalid` 403
+(нет или неверный CSRF-токен) · `webhook_signature` 401 (неверная подпись `POST /webhooks/livekit`).
+Респондент: `link_invalid` 404 · `interview_finished` 410 · `room_not_open` 409 (ведущий ещё не открыл комнату) ·
+`session_superseded` 401 (сессию заменила более новая).
+Метки: `stage_already_open` 409 · `stage_not_found` 404 · `stage_required` 409 (интервалу нужен этап) ·
+`label_required` 409 (свободной метке нужна подпись).
+Прочее: `user_not_found` 404 (`PUT /clients/{id}/members`: не интервьюер пространства) · `file_not_found` 404
+(`GET /interviews/{id}/files/{file_id}`).
