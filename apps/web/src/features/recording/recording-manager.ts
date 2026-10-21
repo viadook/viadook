@@ -65,6 +65,11 @@ export class RecordingManager {
     return this.active.get(source)?.recorder.active === true;
   }
 
+  /** В текущем сегменте источника есть звук микрофона (у камеры — клон микрофона для совмещения). */
+  hasSyncAudio(source: string): boolean {
+    return this.active.get(source)?.journal.hasSyncAudio === true;
+  }
+
   /** Начинает запись источника. false — формат не поддерживается или источник уже пишется. */
   async start(input: SourceStream): Promise<boolean> {
     if (this.isRecording(input.source)) return false;

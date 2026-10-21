@@ -137,9 +137,13 @@ export function useLocalRecording({
       for (const source of wanted) {
         if (cancelled) continue;
         if (manager.isRecording(source)) {
-          // Выключен или пропал: останавливаем сегмент; при включении начнётся новый (LOCAL_RECORDING.md §5)
-          if (!sourceIsLive(room, source)) await manager.stop(source);
-          continue;
+          // Выключен или пропал: останавливаем сегмент; при включении начнётся новый (LOCAL_RECORDING.md §5).
+          // В файле камеры есть клон микрофона: выключили микрофон — сегмент камеры переначинаем без звука
+          const micOff =
+            source === "camera" && manager.hasSyncAudio(source) && !sourceIsLive(room, "microphone");
+          if (sourceIsLive(room, source) && !micOff) continue;
+          await manager.stop(source);
+          if (cancelled || !sourceIsLive(room, source)) continue;
         }
         const stream = sourceStream(room, source);
         if (stream) await manager.start(stream);

@@ -55,6 +55,17 @@ describe("RecordingManager", () => {
     expect(transport.completed).toEqual([{ chunk_count: 2, total_bytes: 300, duration_ms: 0 }]);
   });
 
+  it("знает, есть ли в сегменте звук микрофона, и забывает после остановки", async () => {
+    const { manager } = setup();
+    await manager.start(input({ hasSyncAudio: true }));
+    expect(manager.hasSyncAudio("camera")).toBe(true);
+    await manager.stop("camera");
+    expect(manager.isRecording("camera")).toBe(false);
+    expect(manager.hasSyncAudio("camera")).toBe(false);
+    await manager.start(input({ hasSyncAudio: false }));
+    expect(manager.hasSyncAudio("camera")).toBe(false);
+  });
+
   it("не запускает источник дважды и освобождает дорожки после остановки", async () => {
     const { recorders, manager } = setup();
     let released = 0;
