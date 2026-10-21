@@ -1,4 +1,5 @@
 from app.models.accounts import AuthSession, LoginAttempt, Membership, User, Workspace, WorkspaceInvite
+from app.models.analysis import AnalysisRun
 from app.models.base import Base
 from app.models.interview_data import (
     InterviewEvent,
@@ -13,6 +14,7 @@ from app.models.interview_data import (
 from app.models.research import Client, ClientMember, Interview, InterviewStage, Project
 
 __all__ = [
+    "AnalysisRun",
     "AuthSession",
     "Base",
     "Client",

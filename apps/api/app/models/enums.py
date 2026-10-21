@@ -103,3 +103,10 @@ class SyncMethod(StrEnum):
 class RecordingOrigin(StrEnum):
     SERVER_EGRESS = "server_egress"
     CLIENT_LOCAL = "client_local"
+
+
+class AnalysisStatus(StrEnum):
+    QUEUED = "queued"
+    RUNNING = "running"
+    DONE = "done"
+    FAILED = "failed"

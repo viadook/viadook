@@ -158,17 +158,21 @@ class Sync(_Strict):
 
 
 class Analysis(_Strict):
-    """Где лежат результаты анализа состояния человека (сервис их не создаёт; формат — ANALYSIS_FORMAT.md).
+    """Где лежат результаты анализа записей (формат — ANALYSIS_FORMAT.md).
 
-    Каждый запуск модели пишет `analysis/<имя-модели>.jsonl` (окна сигналов, `analysis-signals.schema.json`), итоговая
-    оценка собирается в `analysis/assessment.json` (`analysis-assessment.schema.json`). Время везде — `offset_ms`.
+    `not_run` — анализ не запускали. `done` — в архиве есть `analysis/report.json` (итог: индекс затруднений по этапам,
+    моменты для просмотра, ход разговора), `analysis/transcript.json` (расшифровка, если она получилась) и посекундные
+    сигналы `analysis/signals-<модальность>.jsonl` (`analysis-signals.schema.json`). Время везде — `offset_ms`.
     """
 
-    status: Literal["not_run"]
+    status: Literal["not_run", "done"]
     outputs_dir: str
     record_format: str
     assessment_file: str
     time_base: str
+    run_id: str | None = None
+    generated_at: str | None = None
+    files: list[str] = []  # имена файлов анализа в архиве, относительно outputs_dir
 
 
 class Manifest(_Strict):

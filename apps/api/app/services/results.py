@@ -18,6 +18,7 @@ from app.core.clock import to_ms
 from app.core.errors import NotFoundError
 from app.deps import Principal
 from app.models import (
+    AnalysisRun,
     Client,
     Interview,
     InterviewEvent,
@@ -28,7 +29,7 @@ from app.models import (
     RecordingSegment,
     RespondentSession,
 )
-from app.models.enums import EventType, InterviewStatus, RecordingOrigin, SegmentStatus, SyncMethod
+from app.models.enums import AnalysisStatus, EventType, InterviewStatus, RecordingOrigin, SegmentStatus, SyncMethod
 from app.schemas.results import PauseInterval, ResultFileOut, ResultsOut
 from app.services.access import ensure_interview_visible
 from app.storage.base import StorageBackend
@@ -47,6 +48,7 @@ class ResultsData:
     stages: dict[uuid.UUID, InterviewStage]
     sessions: list[RespondentSession]
     local: dict[uuid.UUID, LocalRecording] = field(default_factory=dict)  # segment_id -> запись с устройства
+    analysis: AnalysisRun | None = None  # последний завершённый и не архивированный анализ
 
     def number(self, seg: RecordingSegment) -> int:
         """Порядковый номер сегмента для пользователя без «дыр» от неудавшихся стартов (в БД segment_no не меняется)."""
@@ -60,9 +62,15 @@ async def load(db: AsyncSession, principal: Principal, interview_id: uuid.UUID) 
     if interview is None:
         raise NotFoundError()
     await ensure_interview_visible(db, principal, interview)
+    return await collect(db, interview)
+
+
+async def collect(db: AsyncSession, interview: Interview) -> ResultsData:
+    """Всё, что нужно для результатов интервью, без проверки прав (права проверил вызывающий)."""
+    interview_id = interview.id
     project = await db.get(Project, interview.project_id)
     client = await db.get(Client, project.client_id) if project else None
-    ws = principal.workspace_id
+    ws = interview.workspace_id
     segments = (
         await db.scalars(
             select(RecordingSegment)
@@ -94,7 +102,19 @@ async def load(db: AsyncSession, principal: Principal, interview_id: uuid.UUID) 
             select(LocalRecording).where(LocalRecording.interview_id == interview_id, LocalRecording.workspace_id == ws)
         )
     ).all()
+    analysis = await db.scalar(
+        select(AnalysisRun)
+        .where(
+            AnalysisRun.interview_id == interview_id,
+            AnalysisRun.workspace_id == ws,
+            AnalysisRun.status == AnalysisStatus.DONE,
+            AnalysisRun.archived_at.is_(None),
+        )
+        .order_by(AnalysisRun.finished_at.desc())
+        .limit(1)
+    )
     return ResultsData(
+        analysis=analysis,
         local={r.segment_id: r for r in local},
         interview=interview,
         client_name=client.name if client else "",
@@ -447,13 +467,21 @@ def build_manifest(data: ResultsData) -> dict[str, Any]:
         "events": events,
         "timeline": timeline,
         "sync": _sync_summary(data, primary),
-        "analysis": {
-            "status": "not_run",
-            "outputs_dir": "analysis/",
-            "record_format": "jsonl",
-            "assessment_file": "analysis/assessment.json",
-            "time_base": "offset_ms от interview.started_at_ms",
-        },
+        "analysis": _analysis_section(data),
+    }
+
+
+def _analysis_section(data: ResultsData) -> dict[str, Any]:
+    run = data.analysis
+    return {
+        "status": "done" if run else "not_run",
+        "outputs_dir": "analysis/",
+        "record_format": "jsonl",
+        "assessment_file": "analysis/report.json",
+        "time_base": "offset_ms от interview.started_at_ms",
+        "run_id": str(run.id) if run else None,
+        "generated_at": _iso(run.finished_at) if run else None,
+        "files": [f["name"] for f in run.files or []] if run else [],
     }
 
 
@@ -515,6 +543,11 @@ def build_archive(data: ResultsData, storage: StorageBackend) -> Path:
             path = storage.local_path(seg.storage_key) if seg.storage_key and _has_file(seg) else None
             if path is not None:
                 archive.write(path, arcname=file_name(seg, data.number(seg)))
+        if data.analysis is not None:
+            for item in data.analysis.files or []:
+                path = storage.local_path(item["key"])
+                if path is not None and path.is_file():
+                    archive.write(path, arcname=f"analysis/{item['name']}")
         archive.writestr("manifest.json", manifest_json(data))
         archive.writestr("marks.csv", marks_csv(data))
     return Path(tmp.name)

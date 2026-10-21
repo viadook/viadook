@@ -2961,6 +2961,239 @@
     }
    }
   },
+  "/api/v1/interviews/{interview_id}/analysis": {
+   "get": {
+    "tags": [
+     "analysis"
+    ],
+    "summary": "Get Analysis",
+    "operationId": "analysis_get_analysis",
+    "parameters": [
+     {
+      "name": "interview_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Interview Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnalysisOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "analysis"
+    ],
+    "summary": "Start Analysis",
+    "operationId": "analysis_start_analysis",
+    "parameters": [
+     {
+      "name": "interview_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Interview Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AnalysisStartIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnalysisOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/interviews/{interview_id}/analysis/report": {
+   "get": {
+    "tags": [
+     "analysis"
+    ],
+    "summary": "Get Analysis Report",
+    "operationId": "analysis_get_analysis_report",
+    "parameters": [
+     {
+      "name": "interview_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Interview Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/InsightReport"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/interviews/{interview_id}/analysis/transcript": {
+   "get": {
+    "tags": [
+     "analysis"
+    ],
+    "summary": "Get Analysis Transcript",
+    "operationId": "analysis_get_analysis_transcript",
+    "parameters": [
+     {
+      "name": "interview_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Interview Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Transcript"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/interviews/{interview_id}/analysis/{run_id}/archive": {
+   "post": {
+    "tags": [
+     "analysis"
+    ],
+    "summary": "Archive Analysis",
+    "operationId": "analysis_archive_analysis",
+    "parameters": [
+     {
+      "name": "interview_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Interview Id"
+      }
+     },
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Run Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnalysisOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/webhooks/livekit": {
    "post": {
     "tags": [
@@ -3059,6 +3292,227 @@
      "display_name"
     ],
     "title": "AcceptInviteRequest"
+   },
+   "AnalysisCapabilities": {
+    "properties": {
+     "ffmpeg": {
+      "type": "boolean",
+      "title": "Ffmpeg"
+     },
+     "transcript": {
+      "type": "boolean",
+      "title": "Transcript"
+     },
+     "face": {
+      "type": "boolean",
+      "title": "Face"
+     }
+    },
+    "type": "object",
+    "required": [
+     "ffmpeg",
+     "transcript",
+     "face"
+    ],
+    "title": "AnalysisCapabilities",
+    "description": "Что умеет этот сервер: чего нет, из того будет пропущено, но анализ по остальному пройдёт."
+   },
+   "AnalysisOut": {
+    "properties": {
+     "capabilities": {
+      "$ref": "#/components/schemas/AnalysisCapabilities"
+     },
+     "can_start": {
+      "type": "boolean",
+      "title": "Can Start",
+      "description": "Интервью завершено, есть записанные дорожки, и анализ сейчас не идёт."
+     },
+     "cannot_start_reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cannot Start Reason",
+      "description": "Код причины, если запускать нельзя."
+     },
+     "run": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/AnalysisRunOut"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Последний запуск (любой статус)."
+     },
+     "report_run_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Report Run Id",
+      "description": "Запуск, чей отчёт показывается: последний завершённый."
+     }
+    },
+    "type": "object",
+    "required": [
+     "capabilities",
+     "can_start",
+     "cannot_start_reason",
+     "run",
+     "report_run_id"
+    ],
+    "title": "AnalysisOut"
+   },
+   "AnalysisRunOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "status": {
+      "$ref": "#/components/schemas/AnalysisStatus"
+     },
+     "phase": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Phase"
+     },
+     "progress": {
+      "type": "number",
+      "title": "Progress"
+     },
+     "error_code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error Code"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "started_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Started At"
+     },
+     "finished_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finished At"
+     },
+     "modules": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/ModuleOut"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Modules"
+     },
+     "pipeline_version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pipeline Version"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "status",
+     "phase",
+     "progress",
+     "error_code",
+     "created_at",
+     "started_at",
+     "finished_at",
+     "modules",
+     "pipeline_version"
+    ],
+    "title": "AnalysisRunOut"
+   },
+   "AnalysisStartIn": {
+    "properties": {
+     "confirm_consent": {
+      "type": "boolean",
+      "title": "Confirm Consent",
+      "description": "Подтверждаю, что респондент согласился на анализ записи."
+     },
+     "transcript": {
+      "type": "boolean",
+      "title": "Transcript",
+      "default": true
+     },
+     "face": {
+      "type": "boolean",
+      "title": "Face",
+      "default": true
+     }
+    },
+    "type": "object",
+    "required": [
+     "confirm_consent"
+    ],
+    "title": "AnalysisStartIn"
+   },
+   "AnalysisStatus": {
+    "type": "string",
+    "enum": [
+     "queued",
+     "running",
+     "done",
+     "failed"
+    ],
+    "title": "AnalysisStatus"
    },
    "ChangePasswordRequest": {
     "properties": {
@@ -3316,6 +3770,197 @@
     ],
     "title": "ClockOut"
    },
+   "ComponentScore": {
+    "properties": {
+     "key": {
+      "type": "string",
+      "enum": [
+       "hesitation",
+       "words",
+       "voice",
+       "face",
+       "screen"
+      ],
+      "title": "Key"
+     },
+     "score": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Score",
+      "description": "0–100; None — по этой составляющей данных нет."
+     },
+     "trust": {
+      "type": "number",
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Trust",
+      "description": "Доверие к составляющей как к признаку затруднения (параметр оценки)."
+     },
+     "coverage": {
+      "type": "number",
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Coverage",
+      "description": "Доля времени этапа, по которой есть данные."
+     },
+     "details": {
+      "additionalProperties": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "type": "object",
+      "title": "Details",
+      "description": "Исходные числа, из которых получен балл (для проверки)."
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "key",
+     "score",
+     "trust",
+     "coverage",
+     "details"
+    ],
+    "title": "ComponentScore"
+   },
+   "ConversationStats": {
+    "properties": {
+     "observed_ms": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Observed Ms",
+      "description": "Время без пауз интервью."
+     },
+     "respondent_talk_ms": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Respondent Talk Ms"
+     },
+     "interviewer_talk_ms": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Interviewer Talk Ms"
+     },
+     "silence_ms": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Silence Ms",
+      "description": "Никто не говорит."
+     },
+     "respondent_share": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Respondent Share",
+      "description": "Доля речи респондента среди всей речи; None без речи."
+     },
+     "respondent_turns": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Respondent Turns"
+     },
+     "interviewer_turns": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Interviewer Turns"
+     },
+     "longest_respondent_turn_ms": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Longest Respondent Turn Ms"
+     },
+     "longest_interviewer_turn_ms": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Longest Interviewer Turn Ms"
+     },
+     "answer_count": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Answer Count",
+      "description": "Сколько раз после реплики ведущего начался ответ."
+     },
+     "answer_latency_median_ms": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Answer Latency Median Ms"
+     },
+     "answer_latency_p90_ms": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Answer Latency P90 Ms"
+     },
+     "slow_answers": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Slow Answers",
+      "description": "Ответы, начатые позже порога."
+     },
+     "interviewer_interruptions": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Interviewer Interruptions",
+      "description": "Ведущий заговорил поверх респондента."
+     },
+     "respondent_interruptions": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Respondent Interruptions",
+      "description": "Респондент заговорил поверх ведущего."
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "observed_ms",
+     "respondent_talk_ms",
+     "interviewer_talk_ms",
+     "silence_ms",
+     "respondent_share",
+     "respondent_turns",
+     "interviewer_turns",
+     "longest_respondent_turn_ms",
+     "longest_interviewer_turn_ms",
+     "answer_count",
+     "answer_latency_median_ms",
+     "answer_latency_p90_ms",
+     "slow_answers",
+     "interviewer_interruptions",
+     "respondent_interruptions"
+    ],
+    "title": "ConversationStats",
+    "description": "Ход разговора на отрезке: кто и сколько говорил, как быстро отвечали, кто кого перебивал."
+   },
    "Device": {
     "type": "string",
     "enum": [
@@ -3444,6 +4089,98 @@
     },
     "type": "object",
     "title": "HTTPValidationError"
+   },
+   "InsightReport": {
+    "properties": {
+     "schema_version": {
+      "type": "integer",
+      "const": 1,
+      "title": "Schema Version",
+      "default": 1
+     },
+     "interview_id": {
+      "type": "string",
+      "title": "Interview Id"
+     },
+     "generated_at": {
+      "type": "string",
+      "title": "Generated At",
+      "description": "ISO 8601, UTC."
+     },
+     "duration_ms": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Duration Ms"
+     },
+     "language": {
+      "type": "string",
+      "title": "Language"
+     },
+     "overall": {
+      "$ref": "#/components/schemas/ConversationStats"
+     },
+     "stages": {
+      "items": {
+       "$ref": "#/components/schemas/StageInsight"
+      },
+      "type": "array",
+      "title": "Stages"
+     },
+     "moments": {
+      "items": {
+       "$ref": "#/components/schemas/Moment"
+      },
+      "type": "array",
+      "title": "Moments",
+      "description": "По времени. Для списка по значимости — сортировать по `score`."
+     },
+     "top_moment_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Top Moment Ids",
+      "description": "Самые значимые моменты затруднений (до 10)."
+     },
+     "positive_moment_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Positive Moment Ids",
+      "description": "Самые заметные положительные моменты (до 5)."
+     },
+     "series": {
+      "$ref": "#/components/schemas/Series"
+     },
+     "modules": {
+      "items": {
+       "$ref": "#/components/schemas/ModuleStatus"
+      },
+      "type": "array",
+      "title": "Modules"
+     },
+     "provenance": {
+      "$ref": "#/components/schemas/Provenance"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "interview_id",
+     "generated_at",
+     "duration_ms",
+     "language",
+     "overall",
+     "stages",
+     "moments",
+     "top_moment_ids",
+     "positive_moment_ids",
+     "series",
+     "modules",
+     "provenance"
+    ],
+    "title": "InsightReport"
    },
    "InterviewCreate": {
     "properties": {
@@ -4590,6 +5327,371 @@
     ],
     "title": "MemberPatch"
    },
+   "ModelRef": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "version": {
+      "type": "string",
+      "title": "Version"
+     },
+     "modality": {
+      "type": "string",
+      "enum": [
+       "face",
+       "voice",
+       "speech",
+       "text",
+       "screen"
+      ],
+      "title": "Modality"
+     },
+     "task": {
+      "type": "string",
+      "title": "Task",
+      "description": "Что даёт модель: например, 'blendshapes', 'valence_arousal', 'vad'."
+     },
+     "license": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "License"
+     },
+     "trained_on": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Trained On"
+     },
+     "calibrated": {
+      "type": "boolean",
+      "title": "Calibrated",
+      "description": "Проходила ли выходная уверенность калибровку (температурное масштабирование)."
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "name",
+     "version",
+     "modality",
+     "task",
+     "license",
+     "trained_on",
+     "calibrated"
+    ],
+    "title": "ModelRef"
+   },
+   "ModuleOut": {
+    "properties": {
+     "key": {
+      "type": "string",
+      "enum": [
+       "audio",
+       "transcript",
+       "screen",
+       "face"
+      ],
+      "title": "Key"
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "used",
+       "skipped",
+       "failed"
+      ],
+      "title": "State"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     },
+     "detail": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Detail"
+     }
+    },
+    "type": "object",
+    "required": [
+     "key",
+     "state"
+    ],
+    "title": "ModuleOut"
+   },
+   "ModuleStatus": {
+    "properties": {
+     "key": {
+      "type": "string",
+      "enum": [
+       "audio",
+       "screen",
+       "face",
+       "transcript"
+      ],
+      "title": "Key"
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "used",
+       "skipped",
+       "failed"
+      ],
+      "title": "State"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "no_track",
+         "not_installed",
+         "model_missing",
+         "no_ffmpeg",
+         "error",
+         "disabled"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     },
+     "detail": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Detail"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "key",
+     "state"
+    ],
+    "title": "ModuleStatus"
+   },
+   "Moment": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "offset_ms": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Offset Ms"
+     },
+     "end_offset_ms": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "End Offset Ms"
+     },
+     "stage_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Stage Id"
+     },
+     "polarity": {
+      "type": "string",
+      "enum": [
+       "difficulty",
+       "positive"
+      ],
+      "title": "Polarity"
+     },
+     "score": {
+      "type": "number",
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Score",
+      "description": "Значимость: чем больше независимых признаков и чем они сильнее, тем выше."
+     },
+     "level": {
+      "type": "string",
+      "enum": [
+       "weak",
+       "notable",
+       "strong"
+      ],
+      "title": "Level"
+     },
+     "modalities": {
+      "items": {
+       "type": "string",
+       "enum": [
+        "behavior",
+        "speech",
+        "voice",
+        "face",
+        "screen"
+       ]
+      },
+      "type": "array",
+      "title": "Modalities"
+     },
+     "signals": {
+      "items": {
+       "$ref": "#/components/schemas/MomentSignal"
+      },
+      "type": "array",
+      "title": "Signals"
+     },
+     "respondent_quote": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Respondent Quote",
+      "description": "Что респондент говорил в это время (из расшифровки)."
+     },
+     "interviewer_question": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Interviewer Question",
+      "description": "Последняя реплика ведущего перед моментом."
+     },
+     "mark_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Mark Ids",
+      "description": "Метки интервьюера рядом: что в этот момент происходило."
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "id",
+     "offset_ms",
+     "end_offset_ms",
+     "stage_id",
+     "polarity",
+     "score",
+     "level",
+     "modalities",
+     "signals",
+     "respondent_quote",
+     "interviewer_question",
+     "mark_ids"
+    ],
+    "title": "Moment"
+   },
+   "MomentSignal": {
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "stall",
+       "slow_answer",
+       "trouble_phrase",
+       "voice_tension",
+       "brow_tension",
+       "look_away",
+       "backtrack",
+       "positive_phrase",
+       "smile"
+      ],
+      "title": "Kind"
+     },
+     "strength": {
+      "type": "number",
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Strength"
+     },
+     "offset_ms": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Offset Ms"
+     },
+     "end_offset_ms": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "End Offset Ms"
+     },
+     "params": {
+      "additionalProperties": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "type": "object",
+      "title": "Params",
+      "description": "Числа и цитаты для подписи (секунды, фраза, отклонение)."
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "kind",
+     "strength",
+     "offset_ms",
+     "end_offset_ms",
+     "params"
+    ],
+    "title": "MomentSignal",
+    "description": "Одно наблюдение внутри момента: что именно заметили, где и насколько сильно."
+   },
    "Page_ClientOut_": {
     "properties": {
      "items": {
@@ -4906,6 +6008,65 @@
     },
     "type": "object",
     "title": "ProjectPatch"
+   },
+   "Provenance": {
+    "properties": {
+     "pipeline": {
+      "type": "string",
+      "title": "Pipeline"
+     },
+     "pipeline_version": {
+      "type": "string",
+      "title": "Pipeline Version"
+     },
+     "generated_at": {
+      "type": "string",
+      "title": "Generated At",
+      "description": "ISO 8601, UTC."
+     },
+     "manifest_sha256": {
+      "type": "string",
+      "title": "Manifest Sha256",
+      "description": "Контрольная сумма manifest.json, по которому считали."
+     },
+     "models": {
+      "items": {
+       "$ref": "#/components/schemas/ModelRef"
+      },
+      "type": "array",
+      "title": "Models"
+     },
+     "config": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Config",
+      "description": "Все параметры слияния и эпизодов: оценку можно повторить."
+     },
+     "analysis_consent": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Analysis Consent",
+      "description": "Дал ли респондент согласие на анализ; None — не фиксировалось."
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "pipeline",
+     "pipeline_version",
+     "generated_at",
+     "manifest_sha256",
+     "models",
+     "config",
+     "analysis_consent"
+    ],
+    "title": "Provenance"
    },
    "RefOut": {
     "properties": {
@@ -5406,6 +6567,104 @@
     ],
     "title": "SegmentStatus"
    },
+   "Series": {
+    "properties": {
+     "step_ms": {
+      "type": "integer",
+      "const": 1000,
+      "title": "Step Ms",
+      "default": 1000
+     },
+     "difficulty": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "type": "array",
+      "title": "Difficulty",
+      "description": "Сводный уровень затруднений 0–100."
+     },
+     "components": {
+      "additionalProperties": {
+       "items": {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "type": "array"
+      },
+      "type": "object",
+      "title": "Components",
+      "description": "По составляющим, 0–100."
+     },
+     "respondent_speech": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "type": "array",
+      "title": "Respondent Speech",
+      "description": "Доля секунды, когда говорит респондент."
+     },
+     "interviewer_speech": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "type": "array",
+      "title": "Interviewer Speech"
+     },
+     "screen_activity": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "type": "array",
+      "title": "Screen Activity",
+      "description": "Доля изменившейся картинки экрана."
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "difficulty",
+     "components",
+     "respondent_speech",
+     "interviewer_speech",
+     "screen_activity"
+    ],
+    "title": "Series",
+    "description": "Посекундные ряды для графика над видео. Индекс = секунда от начала интервью; null — данных нет или пауза."
+   },
    "Source": {
     "type": "string",
     "enum": [
@@ -5494,6 +6753,119 @@
      "title"
     ],
     "title": "StageIn"
+   },
+   "StageInsight": {
+    "properties": {
+     "stage_id": {
+      "type": "string",
+      "title": "Stage Id"
+     },
+     "path": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Path"
+     },
+     "offset_ms": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Offset Ms"
+     },
+     "end_offset_ms": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "End Offset Ms"
+     },
+     "duration_ms": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Duration Ms"
+     },
+     "index": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Index",
+      "description": "Индекс затруднений 0–100 относительно других этапов этого интервью."
+     },
+     "level": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "usual",
+         "raised",
+         "high"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Level"
+     },
+     "confidence": {
+      "type": "number",
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Confidence",
+      "description": "Сколько данных стоит за индексом (охват составляющих и время)."
+     },
+     "insufficient_data": {
+      "type": "boolean",
+      "title": "Insufficient Data"
+     },
+     "components": {
+      "items": {
+       "$ref": "#/components/schemas/ComponentScore"
+      },
+      "type": "array",
+      "title": "Components"
+     },
+     "conversation": {
+      "$ref": "#/components/schemas/ConversationStats"
+     },
+     "event_counts": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "type": "object",
+      "title": "Event Counts",
+      "description": "Вид момента → сколько таких моментов в этапе."
+     },
+     "moment_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Moment Ids",
+      "description": "Моменты этапа по убыванию значимости."
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "stage_id",
+     "path",
+     "offset_ms",
+     "end_offset_ms",
+     "duration_ms",
+     "index",
+     "level",
+     "confidence",
+     "insufficient_data",
+     "components",
+     "conversation",
+     "event_counts",
+     "moment_ids"
+    ],
+    "title": "StageInsight"
    },
    "StageOut": {
     "properties": {
@@ -5586,6 +6958,134 @@
      "audio"
     ],
     "title": "TrackKind"
+   },
+   "Transcript": {
+    "properties": {
+     "schema_version": {
+      "type": "integer",
+      "const": 1,
+      "title": "Schema Version",
+      "default": 1
+     },
+     "interview_id": {
+      "type": "string",
+      "title": "Interview Id"
+     },
+     "language": {
+      "type": "string",
+      "title": "Language"
+     },
+     "model": {
+      "$ref": "#/components/schemas/ModelRef"
+     },
+     "segments": {
+      "items": {
+       "$ref": "#/components/schemas/TranscriptSegment"
+      },
+      "type": "array",
+      "title": "Segments"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "interview_id",
+     "language",
+     "model",
+     "segments"
+    ],
+    "title": "Transcript"
+   },
+   "TranscriptHit": {
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "confusion",
+       "frustration",
+       "positive"
+      ],
+      "title": "Kind"
+     },
+     "phrase": {
+      "type": "string",
+      "title": "Phrase"
+     },
+     "offset_ms": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Offset Ms"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "kind",
+     "phrase",
+     "offset_ms"
+    ],
+    "title": "TranscriptHit"
+   },
+   "TranscriptSegment": {
+    "properties": {
+     "track_id": {
+      "type": "string",
+      "title": "Track Id"
+     },
+     "speaker": {
+      "type": "string",
+      "enum": [
+       "respondent",
+       "interviewer"
+      ],
+      "title": "Speaker"
+     },
+     "offset_ms": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Offset Ms"
+     },
+     "end_offset_ms": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "End Offset Ms"
+     },
+     "text": {
+      "type": "string",
+      "title": "Text"
+     },
+     "confidence": {
+      "type": "number",
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Confidence"
+     },
+     "hits": {
+      "items": {
+       "$ref": "#/components/schemas/TranscriptHit"
+      },
+      "type": "array",
+      "title": "Hits"
+     },
+     "fillers": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Fillers",
+      "description": "Слов-паразитов и повторов в реплике.",
+      "default": 0
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "track_id",
+     "speaker",
+     "offset_ms",
+     "end_offset_ms",
+     "text",
+     "confidence"
+    ],
+    "title": "TranscriptSegment"
    },
    "UserOut": {
     "properties": {

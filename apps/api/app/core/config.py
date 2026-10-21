@@ -49,6 +49,20 @@ class Settings(BaseSettings):
     postprocess_enabled: bool = True
     postprocess_interval_seconds: float = 10.0
 
+    # Анализ записей после интервью (ANALYSIS_FORMAT.md §6): отдельный процесс на запуск, одна задача за раз.
+    # Модели (face_landmarker.task, whisper-<имя>/) лежат в models_dir; нет модели — модуль пропускается, отчёт строится
+    # по остальным.
+    analysis_worker_enabled: bool = True
+    analysis_poll_seconds: float = 5.0
+    analysis_models_dir: Path = Path("../../infra/data/models")
+    analysis_whisper_model: str = "small"
+    analysis_language: str = "ru"
+    analysis_cpu_threads: int = 4
+    analysis_vad: str = "auto"  # auto — Silero, если установлена; energy — только по громкости (для тестов)
+    analysis_timeout_seconds: int = 4 * 3600
+    analysis_stale_seconds: int = 120  # столько без сигнала от воркера — запуск считается оборванным
+    analysis_max_attempts: int = 2
+
     recordings_dir: Path = Path("../../infra/data/recordings")
     # Путь, под которым Egress видит ту же папку (см. infra/docker-compose.yml)
     egress_out_dir: str = "/out"

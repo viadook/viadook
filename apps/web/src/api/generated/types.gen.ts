@@ -27,6 +27,123 @@ export type AcceptInviteRequest = {
 };
 
 /**
+ * AnalysisCapabilities
+ *
+ * Что умеет этот сервер: чего нет, из того будет пропущено, но анализ по остальному пройдёт.
+ */
+export type AnalysisCapabilities = {
+    /**
+     * Ffmpeg
+     */
+    ffmpeg: boolean;
+    /**
+     * Transcript
+     */
+    transcript: boolean;
+    /**
+     * Face
+     */
+    face: boolean;
+};
+
+/**
+ * AnalysisOut
+ */
+export type AnalysisOut = {
+    capabilities: AnalysisCapabilities;
+    /**
+     * Can Start
+     *
+     * Интервью завершено, есть записанные дорожки, и анализ сейчас не идёт.
+     */
+    can_start: boolean;
+    /**
+     * Cannot Start Reason
+     *
+     * Код причины, если запускать нельзя.
+     */
+    cannot_start_reason: string | null;
+    /**
+     * Последний запуск (любой статус).
+     */
+    run: AnalysisRunOut | null;
+    /**
+     * Report Run Id
+     *
+     * Запуск, чей отчёт показывается: последний завершённый.
+     */
+    report_run_id: string | null;
+};
+
+/**
+ * AnalysisRunOut
+ */
+export type AnalysisRunOut = {
+    /**
+     * Id
+     */
+    id: string;
+    status: AnalysisStatus;
+    /**
+     * Phase
+     */
+    phase: string | null;
+    /**
+     * Progress
+     */
+    progress: number;
+    /**
+     * Error Code
+     */
+    error_code: string | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Started At
+     */
+    started_at: string | null;
+    /**
+     * Finished At
+     */
+    finished_at: string | null;
+    /**
+     * Modules
+     */
+    modules: Array<ModuleOut> | null;
+    /**
+     * Pipeline Version
+     */
+    pipeline_version: string | null;
+};
+
+/**
+ * AnalysisStartIn
+ */
+export type AnalysisStartIn = {
+    /**
+     * Confirm Consent
+     *
+     * Подтверждаю, что респондент согласился на анализ записи.
+     */
+    confirm_consent: boolean;
+    /**
+     * Transcript
+     */
+    transcript?: boolean;
+    /**
+     * Face
+     */
+    face?: boolean;
+};
+
+/**
+ * AnalysisStatus
+ */
+export type AnalysisStatus = 'queued' | 'running' | 'done' | 'failed';
+
+/**
  * ChangePasswordRequest
  */
 export type ChangePasswordRequest = {
@@ -185,6 +302,124 @@ export type ClockOut = {
 };
 
 /**
+ * ComponentScore
+ */
+export type ComponentScore = {
+    /**
+     * Key
+     */
+    key: 'hesitation' | 'words' | 'voice' | 'face' | 'screen';
+    /**
+     * Score
+     *
+     * 0–100; None — по этой составляющей данных нет.
+     */
+    score: number | null;
+    /**
+     * Trust
+     *
+     * Доверие к составляющей как к признаку затруднения (параметр оценки).
+     */
+    trust: number;
+    /**
+     * Coverage
+     *
+     * Доля времени этапа, по которой есть данные.
+     */
+    coverage: number;
+    /**
+     * Details
+     *
+     * Исходные числа, из которых получен балл (для проверки).
+     */
+    details: {
+        [key: string]: number | null;
+    };
+};
+
+/**
+ * ConversationStats
+ *
+ * Ход разговора на отрезке: кто и сколько говорил, как быстро отвечали, кто кого перебивал.
+ */
+export type ConversationStats = {
+    /**
+     * Observed Ms
+     *
+     * Время без пауз интервью.
+     */
+    observed_ms: number;
+    /**
+     * Respondent Talk Ms
+     */
+    respondent_talk_ms: number;
+    /**
+     * Interviewer Talk Ms
+     */
+    interviewer_talk_ms: number;
+    /**
+     * Silence Ms
+     *
+     * Никто не говорит.
+     */
+    silence_ms: number;
+    /**
+     * Respondent Share
+     *
+     * Доля речи респондента среди всей речи; None без речи.
+     */
+    respondent_share: number | null;
+    /**
+     * Respondent Turns
+     */
+    respondent_turns: number;
+    /**
+     * Interviewer Turns
+     */
+    interviewer_turns: number;
+    /**
+     * Longest Respondent Turn Ms
+     */
+    longest_respondent_turn_ms: number;
+    /**
+     * Longest Interviewer Turn Ms
+     */
+    longest_interviewer_turn_ms: number;
+    /**
+     * Answer Count
+     *
+     * Сколько раз после реплики ведущего начался ответ.
+     */
+    answer_count: number;
+    /**
+     * Answer Latency Median Ms
+     */
+    answer_latency_median_ms: number | null;
+    /**
+     * Answer Latency P90 Ms
+     */
+    answer_latency_p90_ms: number | null;
+    /**
+     * Slow Answers
+     *
+     * Ответы, начатые позже порога.
+     */
+    slow_answers: number;
+    /**
+     * Interviewer Interruptions
+     *
+     * Ведущий заговорил поверх респондента.
+     */
+    interviewer_interruptions: number;
+    /**
+     * Respondent Interruptions
+     *
+     * Респондент заговорил поверх ведущего.
+     */
+    respondent_interruptions: number;
+};
+
+/**
  * Device
  */
 export type Device = 'computer' | 'phone';
@@ -260,6 +495,63 @@ export type HttpValidationError = {
      * Detail
      */
     detail?: Array<ValidationError>;
+};
+
+/**
+ * InsightReport
+ */
+export type InsightReport = {
+    /**
+     * Schema Version
+     */
+    schema_version?: 1;
+    /**
+     * Interview Id
+     */
+    interview_id: string;
+    /**
+     * Generated At
+     *
+     * ISO 8601, UTC.
+     */
+    generated_at: string;
+    /**
+     * Duration Ms
+     */
+    duration_ms: number;
+    /**
+     * Language
+     */
+    language: string;
+    overall: ConversationStats;
+    /**
+     * Stages
+     */
+    stages: Array<StageInsight>;
+    /**
+     * Moments
+     *
+     * По времени. Для списка по значимости — сортировать по `score`.
+     */
+    moments: Array<Moment>;
+    /**
+     * Top Moment Ids
+     *
+     * Самые значимые моменты затруднений (до 10).
+     */
+    top_moment_ids: Array<string>;
+    /**
+     * Positive Moment Ids
+     *
+     * Самые заметные положительные моменты (до 5).
+     */
+    positive_moment_ids: Array<string>;
+    series: Series;
+    /**
+     * Modules
+     */
+    modules: Array<ModuleStatus>;
+    provenance: Provenance;
 };
 
 /**
@@ -856,6 +1148,182 @@ export type MemberPatch = {
 };
 
 /**
+ * ModelRef
+ */
+export type ModelRef = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Version
+     */
+    version: string;
+    /**
+     * Modality
+     */
+    modality: 'face' | 'voice' | 'speech' | 'text' | 'screen';
+    /**
+     * Task
+     *
+     * Что даёт модель: например, 'blendshapes', 'valence_arousal', 'vad'.
+     */
+    task: string;
+    /**
+     * License
+     */
+    license: string | null;
+    /**
+     * Trained On
+     */
+    trained_on: string | null;
+    /**
+     * Calibrated
+     *
+     * Проходила ли выходная уверенность калибровку (температурное масштабирование).
+     */
+    calibrated: boolean;
+};
+
+/**
+ * ModuleOut
+ */
+export type ModuleOut = {
+    /**
+     * Key
+     */
+    key: 'audio' | 'transcript' | 'screen' | 'face';
+    /**
+     * State
+     */
+    state: 'used' | 'skipped' | 'failed';
+    /**
+     * Reason
+     */
+    reason?: string | null;
+    /**
+     * Detail
+     */
+    detail?: string | null;
+};
+
+/**
+ * ModuleStatus
+ */
+export type ModuleStatus = {
+    /**
+     * Key
+     */
+    key: 'audio' | 'screen' | 'face' | 'transcript';
+    /**
+     * State
+     */
+    state: 'used' | 'skipped' | 'failed';
+    /**
+     * Reason
+     */
+    reason?: 'no_track' | 'not_installed' | 'model_missing' | 'no_ffmpeg' | 'error' | 'disabled' | null;
+    /**
+     * Detail
+     */
+    detail?: string | null;
+};
+
+/**
+ * Moment
+ */
+export type Moment = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Offset Ms
+     */
+    offset_ms: number;
+    /**
+     * End Offset Ms
+     */
+    end_offset_ms: number;
+    /**
+     * Stage Id
+     */
+    stage_id: string | null;
+    /**
+     * Polarity
+     */
+    polarity: 'difficulty' | 'positive';
+    /**
+     * Score
+     *
+     * Значимость: чем больше независимых признаков и чем они сильнее, тем выше.
+     */
+    score: number;
+    /**
+     * Level
+     */
+    level: 'weak' | 'notable' | 'strong';
+    /**
+     * Modalities
+     */
+    modalities: Array<'behavior' | 'speech' | 'voice' | 'face' | 'screen'>;
+    /**
+     * Signals
+     */
+    signals: Array<MomentSignal>;
+    /**
+     * Respondent Quote
+     *
+     * Что респондент говорил в это время (из расшифровки).
+     */
+    respondent_quote: string | null;
+    /**
+     * Interviewer Question
+     *
+     * Последняя реплика ведущего перед моментом.
+     */
+    interviewer_question: string | null;
+    /**
+     * Mark Ids
+     *
+     * Метки интервьюера рядом: что в этот момент происходило.
+     */
+    mark_ids: Array<string>;
+};
+
+/**
+ * MomentSignal
+ *
+ * Одно наблюдение внутри момента: что именно заметили, где и насколько сильно.
+ */
+export type MomentSignal = {
+    /**
+     * Kind
+     */
+    kind: 'stall' | 'slow_answer' | 'trouble_phrase' | 'voice_tension' | 'brow_tension' | 'look_away' | 'backtrack' | 'positive_phrase' | 'smile';
+    /**
+     * Strength
+     */
+    strength: number;
+    /**
+     * Offset Ms
+     */
+    offset_ms: number;
+    /**
+     * End Offset Ms
+     */
+    end_offset_ms: number;
+    /**
+     * Params
+     *
+     * Числа и цитаты для подписи (секунды, фраза, отклонение).
+     */
+    params: {
+        [key: string]: number | string | null;
+    };
+};
+
+/**
  * Page[ClientOut]
  */
 export type PageClientOut = {
@@ -1015,6 +1483,50 @@ export type ProjectPatch = {
      * Script Template
      */
     script_template?: Array<StageIn> | null;
+};
+
+/**
+ * Provenance
+ */
+export type Provenance = {
+    /**
+     * Pipeline
+     */
+    pipeline: string;
+    /**
+     * Pipeline Version
+     */
+    pipeline_version: string;
+    /**
+     * Generated At
+     *
+     * ISO 8601, UTC.
+     */
+    generated_at: string;
+    /**
+     * Manifest Sha256
+     *
+     * Контрольная сумма manifest.json, по которому считали.
+     */
+    manifest_sha256: string;
+    /**
+     * Models
+     */
+    models: Array<ModelRef>;
+    /**
+     * Config
+     *
+     * Все параметры слияния и эпизодов: оценку можно повторить.
+     */
+    config: {
+        [key: string]: unknown;
+    };
+    /**
+     * Analysis Consent
+     *
+     * Дал ли респондент согласие на анализ; None — не фиксировалось.
+     */
+    analysis_consent: boolean | null;
 };
 
 /**
@@ -1313,6 +1825,48 @@ export type RoomTokenOut = {
 export type SegmentStatus = 'recording' | 'completed' | 'failed';
 
 /**
+ * Series
+ *
+ * Посекундные ряды для графика над видео. Индекс = секунда от начала интервью; null — данных нет или пауза.
+ */
+export type Series = {
+    /**
+     * Step Ms
+     */
+    step_ms?: 1000;
+    /**
+     * Difficulty
+     *
+     * Сводный уровень затруднений 0–100.
+     */
+    difficulty: Array<number | null>;
+    /**
+     * Components
+     *
+     * По составляющим, 0–100.
+     */
+    components: {
+        [key: string]: Array<number | null>;
+    };
+    /**
+     * Respondent Speech
+     *
+     * Доля секунды, когда говорит респондент.
+     */
+    respondent_speech: Array<number | null>;
+    /**
+     * Interviewer Speech
+     */
+    interviewer_speech: Array<number | null>;
+    /**
+     * Screen Activity
+     *
+     * Доля изменившейся картинки экрана.
+     */
+    screen_activity: Array<number | null>;
+};
+
+/**
  * Source
  */
 export type Source = 'camera' | 'microphone' | 'screen';
@@ -1358,6 +1912,71 @@ export type StageIn = {
      * Children
      */
     children?: Array<SubstageIn>;
+};
+
+/**
+ * StageInsight
+ */
+export type StageInsight = {
+    /**
+     * Stage Id
+     */
+    stage_id: string;
+    /**
+     * Path
+     */
+    path: Array<string>;
+    /**
+     * Offset Ms
+     */
+    offset_ms: number;
+    /**
+     * End Offset Ms
+     */
+    end_offset_ms: number;
+    /**
+     * Duration Ms
+     */
+    duration_ms: number;
+    /**
+     * Index
+     *
+     * Индекс затруднений 0–100 относительно других этапов этого интервью.
+     */
+    index: number | null;
+    /**
+     * Level
+     */
+    level: 'usual' | 'raised' | 'high' | null;
+    /**
+     * Confidence
+     *
+     * Сколько данных стоит за индексом (охват составляющих и время).
+     */
+    confidence: number;
+    /**
+     * Insufficient Data
+     */
+    insufficient_data: boolean;
+    /**
+     * Components
+     */
+    components: Array<ComponentScore>;
+    conversation: ConversationStats;
+    /**
+     * Event Counts
+     *
+     * Вид момента → сколько таких моментов в этапе.
+     */
+    event_counts: {
+        [key: string]: number;
+    };
+    /**
+     * Moment Ids
+     *
+     * Моменты этапа по убыванию значимости.
+     */
+    moment_ids: Array<string>;
 };
 
 /**
@@ -1424,6 +2043,87 @@ export type TemporaryPassword = {
  * TrackKind
  */
 export type TrackKind = 'video' | 'audio';
+
+/**
+ * Transcript
+ */
+export type Transcript = {
+    /**
+     * Schema Version
+     */
+    schema_version?: 1;
+    /**
+     * Interview Id
+     */
+    interview_id: string;
+    /**
+     * Language
+     */
+    language: string;
+    model: ModelRef;
+    /**
+     * Segments
+     */
+    segments: Array<TranscriptSegment>;
+};
+
+/**
+ * TranscriptHit
+ */
+export type TranscriptHit = {
+    /**
+     * Kind
+     */
+    kind: 'confusion' | 'frustration' | 'positive';
+    /**
+     * Phrase
+     */
+    phrase: string;
+    /**
+     * Offset Ms
+     */
+    offset_ms: number;
+};
+
+/**
+ * TranscriptSegment
+ */
+export type TranscriptSegment = {
+    /**
+     * Track Id
+     */
+    track_id: string;
+    /**
+     * Speaker
+     */
+    speaker: 'respondent' | 'interviewer';
+    /**
+     * Offset Ms
+     */
+    offset_ms: number;
+    /**
+     * End Offset Ms
+     */
+    end_offset_ms: number;
+    /**
+     * Text
+     */
+    text: string;
+    /**
+     * Confidence
+     */
+    confidence: number;
+    /**
+     * Hits
+     */
+    hits?: Array<TranscriptHit>;
+    /**
+     * Fillers
+     *
+     * Слов-паразитов и повторов в реплике.
+     */
+    fillers?: number;
+};
 
 /**
  * UserOut
@@ -3411,6 +4111,160 @@ export type ResultsGetArchiveResponses = {
      */
     200: unknown;
 };
+
+export type AnalysisGetAnalysisData = {
+    body?: never;
+    path: {
+        /**
+         * Interview Id
+         */
+        interview_id: string;
+    };
+    query?: never;
+    url: '/api/v1/interviews/{interview_id}/analysis';
+};
+
+export type AnalysisGetAnalysisErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AnalysisGetAnalysisError = AnalysisGetAnalysisErrors[keyof AnalysisGetAnalysisErrors];
+
+export type AnalysisGetAnalysisResponses = {
+    /**
+     * Successful Response
+     */
+    200: AnalysisOut;
+};
+
+export type AnalysisGetAnalysisResponse = AnalysisGetAnalysisResponses[keyof AnalysisGetAnalysisResponses];
+
+export type AnalysisStartAnalysisData = {
+    body: AnalysisStartIn;
+    path: {
+        /**
+         * Interview Id
+         */
+        interview_id: string;
+    };
+    query?: never;
+    url: '/api/v1/interviews/{interview_id}/analysis';
+};
+
+export type AnalysisStartAnalysisErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AnalysisStartAnalysisError = AnalysisStartAnalysisErrors[keyof AnalysisStartAnalysisErrors];
+
+export type AnalysisStartAnalysisResponses = {
+    /**
+     * Successful Response
+     */
+    202: AnalysisOut;
+};
+
+export type AnalysisStartAnalysisResponse = AnalysisStartAnalysisResponses[keyof AnalysisStartAnalysisResponses];
+
+export type AnalysisGetAnalysisReportData = {
+    body?: never;
+    path: {
+        /**
+         * Interview Id
+         */
+        interview_id: string;
+    };
+    query?: never;
+    url: '/api/v1/interviews/{interview_id}/analysis/report';
+};
+
+export type AnalysisGetAnalysisReportErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AnalysisGetAnalysisReportError = AnalysisGetAnalysisReportErrors[keyof AnalysisGetAnalysisReportErrors];
+
+export type AnalysisGetAnalysisReportResponses = {
+    /**
+     * Successful Response
+     */
+    200: InsightReport;
+};
+
+export type AnalysisGetAnalysisReportResponse = AnalysisGetAnalysisReportResponses[keyof AnalysisGetAnalysisReportResponses];
+
+export type AnalysisGetAnalysisTranscriptData = {
+    body?: never;
+    path: {
+        /**
+         * Interview Id
+         */
+        interview_id: string;
+    };
+    query?: never;
+    url: '/api/v1/interviews/{interview_id}/analysis/transcript';
+};
+
+export type AnalysisGetAnalysisTranscriptErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AnalysisGetAnalysisTranscriptError = AnalysisGetAnalysisTranscriptErrors[keyof AnalysisGetAnalysisTranscriptErrors];
+
+export type AnalysisGetAnalysisTranscriptResponses = {
+    /**
+     * Successful Response
+     */
+    200: Transcript;
+};
+
+export type AnalysisGetAnalysisTranscriptResponse = AnalysisGetAnalysisTranscriptResponses[keyof AnalysisGetAnalysisTranscriptResponses];
+
+export type AnalysisArchiveAnalysisData = {
+    body?: never;
+    path: {
+        /**
+         * Interview Id
+         */
+        interview_id: string;
+        /**
+         * Run Id
+         */
+        run_id: string;
+    };
+    query?: never;
+    url: '/api/v1/interviews/{interview_id}/analysis/{run_id}/archive';
+};
+
+export type AnalysisArchiveAnalysisErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AnalysisArchiveAnalysisError = AnalysisArchiveAnalysisErrors[keyof AnalysisArchiveAnalysisErrors];
+
+export type AnalysisArchiveAnalysisResponses = {
+    /**
+     * Successful Response
+     */
+    200: AnalysisOut;
+};
+
+export type AnalysisArchiveAnalysisResponse = AnalysisArchiveAnalysisResponses[keyof AnalysisArchiveAnalysisResponses];
 
 export type WebhooksLivekitWebhookData = {
     body?: never;

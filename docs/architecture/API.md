@@ -87,6 +87,19 @@
 | `GET /interviews/{id}/marks.csv` | метки в CSV |
 | `GET /interviews/{id}/archive.zip` (P1) | все файлы дорожек, `manifest.json` и `marks.csv` одним архивом (без сжатия) |
 
+## Анализ записей
+Считается в фоне отдельным процессом после завершения интервью (методика и формат — ANALYSIS_FORMAT.md §6).
+
+| Эндпоинт | Назначение |
+|---|---|
+| `GET /interviews/{id}/analysis` | состояние: что умеет сервер (`capabilities`: ffmpeg, расшифровка, лицо), можно ли запустить (`can_start`, `cannot_start_reason`), последний запуск (статус, фаза, доля), запуск, чей отчёт показывается (`report_run_id`) |
+| `POST /interviews/{id}/analysis` | поставить в очередь `{confirm_consent, transcript, face}` → 202. 422 `consent_required` (без отметки, что респондент согласен на анализ); 409 `interview_not_finished`, `no_tracks`, `analysis_in_progress` |
+| `GET /interviews/{id}/analysis/report` | `report.json`: индекс затруднений по этапам, моменты, ход разговора, ряды для графика; 404 `analysis_not_found` |
+| `GET /interviews/{id}/analysis/transcript` | расшифровка с подсветкой; 404 `transcript_not_found` |
+| `POST /interviews/{id}/analysis/{run_id}/archive` | убрать запуск из показа и архива (только администратор) |
+
+Видеть и запускать может тот, кто видит интервью. Файлы анализа попадают в `manifest.json` (раздел `analysis`) и в `archive.zip`.
+
 ## Служебное
 `GET /health` · `GET /clock` (серверное время в мс для оценки сдвига часов устройства, без авторизации) · `POST /webhooks/livekit` (подпись JWT от LiveKit, без cookie).
 

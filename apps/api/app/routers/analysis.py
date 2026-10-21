@@ -1,0 +1,40 @@
+"""Анализ записей интервью: запуск, статус, отчёт и расшифровка."""
+
+import uuid
+
+from fastapi import APIRouter
+
+from app.analysis.report import InsightReport, Transcript
+from app.deps import CurrentPrincipal, DbSession
+from app.schemas.analysis import AnalysisOut, AnalysisStartIn
+from app.services import analysis as service
+from app.storage import Storage
+
+router = APIRouter(tags=["analysis"])
+
+
+@router.get("/interviews/{interview_id}/analysis", response_model=AnalysisOut)
+async def get_analysis(interview_id: uuid.UUID, principal: CurrentPrincipal, db: DbSession):
+    return await service.get_status(db, principal, interview_id)
+
+
+@router.post("/interviews/{interview_id}/analysis", response_model=AnalysisOut, status_code=202)
+async def start_analysis(interview_id: uuid.UUID, body: AnalysisStartIn, principal: CurrentPrincipal, db: DbSession):
+    return await service.start_run(db, principal, interview_id, body)
+
+
+@router.get("/interviews/{interview_id}/analysis/report", response_model=InsightReport)
+async def get_analysis_report(interview_id: uuid.UUID, principal: CurrentPrincipal, db: DbSession, storage: Storage):
+    return await service.get_report(db, principal, storage, interview_id)
+
+
+@router.get("/interviews/{interview_id}/analysis/transcript", response_model=Transcript)
+async def get_analysis_transcript(
+    interview_id: uuid.UUID, principal: CurrentPrincipal, db: DbSession, storage: Storage
+):
+    return await service.get_transcript(db, principal, storage, interview_id)
+
+
+@router.post("/interviews/{interview_id}/analysis/{run_id}/archive", response_model=AnalysisOut)
+async def archive_analysis(interview_id: uuid.UUID, run_id: uuid.UUID, principal: CurrentPrincipal, db: DbSession):
+    return await service.archive_run(db, principal, interview_id, run_id)

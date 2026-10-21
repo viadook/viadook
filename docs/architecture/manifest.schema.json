@@ -2,10 +2,13 @@
   "$defs": {
     "Analysis": {
       "additionalProperties": false,
-      "description": "Где лежат результаты анализа состояния человека (сервис их не создаёт; формат — ANALYSIS_FORMAT.md).\n\nКаждый запуск модели пишет `analysis/<имя-модели>.jsonl` (окна сигналов, `analysis-signals.schema.json`), итоговая\nоценка собирается в `analysis/assessment.json` (`analysis-assessment.schema.json`). Время везде — `offset_ms`.",
+      "description": "Где лежат результаты анализа записей (формат — ANALYSIS_FORMAT.md).\n\n`not_run` — анализ не запускали. `done` — в архиве есть `analysis/report.json` (итог: индекс затруднений по этапам,\nмоменты для просмотра, ход разговора), `analysis/transcript.json` (расшифровка, если она получилась) и посекундные\nсигналы `analysis/signals-<модальность>.jsonl` (`analysis-signals.schema.json`). Время везде — `offset_ms`.",
       "properties": {
         "status": {
-          "const": "not_run",
+          "enum": [
+            "not_run",
+            "done"
+          ],
           "title": "Status",
           "type": "string"
         },
@@ -24,6 +27,38 @@
         "time_base": {
           "title": "Time Base",
           "type": "string"
+        },
+        "run_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Run Id"
+        },
+        "generated_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Generated At"
+        },
+        "files": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Files",
+          "type": "array"
         }
       },
       "required": [
