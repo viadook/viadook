@@ -32,6 +32,10 @@ function file(partial: Partial<ResultFileOut> & { id: string }): ResultFileOut {
     duration_ms: 10_000,
     size_bytes: 1000,
     available: true,
+    origin: "server_egress",
+    primary: true,
+    sync_method: "server_clock",
+    sync_error_ms: null,
     ...partial,
   };
 }
@@ -54,6 +58,18 @@ describe("buildTracks", () => {
       ["s1", 0, 10_000],
       ["s2", 15_000, 10_000],
     ]);
+  });
+
+  it("на шкалу идут только основные файлы: запасная копия не дублирует дорожку", () => {
+    const tracks = buildTracks(
+      [
+        file({ id: "server", source: "camera" }),
+        file({ id: "device", source: "camera", origin: "client_local", primary: false }),
+      ],
+      ORIGIN,
+    );
+    expect(tracks).toHaveLength(1);
+    expect(tracks[0]?.segments.map((x) => x.fileId)).toEqual(["server"]);
   });
 
   it("разные роли и устройства — разные дорожки", () => {

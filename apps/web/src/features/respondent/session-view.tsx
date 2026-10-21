@@ -3,15 +3,19 @@
 import { RoomContext } from "@livekit/components-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ConnectionState } from "livekit-client";
-import { CircleCheck, Hourglass, Link2Off } from "lucide-react";
+import { CircleCheck, Hourglass, Link2Off, UploadCloud } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RespondentLinkInfoOut, Source } from "@/api/generated/types.gen";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { classifyEnableError, type EnableFailure, enableSource } from "@/features/livekit/sources";
 import { useLivekitRoom } from "@/features/livekit/use-livekit-room";
 import { useSourceWatch } from "@/features/livekit/use-source-watch";
+import { respondentTransport } from "@/features/recording/transports";
+import { useLocalRecording } from "@/features/recording/use-local-recording";
+import { formatBytes } from "@/features/results/timeline";
 import { ApiError } from "@/lib/api";
 import { CheckSteps } from "./check-steps";
 import { CallStage, InterviewerAudio, InterviewerVideo } from "./local-preview";
@@ -32,13 +36,15 @@ const ROOM_POLL_MS = 2000;
 
 interface SessionViewProps {
   info: RespondentLinkInfoOut;
+  /** Токен ссылки: по нему на устройстве находятся недосланные куски записи. */
+  linkToken: string;
   sessionToken: string;
   /** Сессия недействительна (не «заменена»): вернуться к согласию. */
   onSessionLost: () => void;
 }
 
 /** Живая часть респондента: серверное состояние, комната LiveKit, мастер, пауза, конец. */
-export function SessionView({ info, sessionToken, onSessionLost }: SessionViewProps) {
+export function SessionView({ info, linkToken, sessionToken, onSessionLost }: SessionViewProps) {
   const t = useTranslations("respondent");
   const queryClient = useQueryClient();
 
@@ -89,6 +95,21 @@ export function SessionView({ info, sessionToken, onSessionLost }: SessionViewPr
     });
   });
 
+  // Запись на устройстве: идёт, пока интервью идёт; по концу досылается, и только потом «спасибо»
+  const tokenRef = useRef(sessionToken);
+  tokenRef.current = sessionToken;
+  const transport = useMemo(() => respondentTransport(() => tokenRef.current), []);
+  const deviceSources = useMemo(() => wizardSteps(info.devices).map((step) => step.source), [info.devices]);
+  const local = useLocalRecording({
+    room,
+    sources: deviceSources,
+    recording: state?.status === "running",
+    finished,
+    scope: `respondent:${linkToken}`,
+    transport,
+    enabled: !superseded && !sessionInvalid,
+  });
+
   const [pending, setPending] = useState<Partial<Record<Source, boolean>>>({});
   const [failures, setFailures] = useState<Partial<Record<Source, EnableFailure>>>({});
   const [tried, setTried] = useState<Partial<Record<Source, boolean>>>({});
@@ -119,6 +140,35 @@ export function SessionView({ info, sessionToken, onSessionLost }: SessionViewPr
           title={t("superseded.title")}
           description={t("superseded.description")}
         />
+      </RespondentShell>
+    );
+  }
+  if (finished && !local.uploaded) {
+    const { uploadedBytes, pendingBytes, blocked } = local.progress;
+    return (
+      <RespondentShell title={title}>
+        <MessageScreen
+          icon={UploadCloud}
+          title={t("uploading.title")}
+          description={t("uploading.description")}
+        >
+          <p role="status" className="text-sm tabular-nums text-muted-foreground">
+            {t("uploading.progress", {
+              done: formatBytes(uploadedBytes),
+              total: formatBytes(uploadedBytes + pendingBytes),
+            })}
+          </p>
+          {blocked ? (
+            <Alert variant="destructive" role="alert">
+              <AlertDescription className="flex flex-col items-start gap-3">
+                {t("uploading.blocked")}
+                <Button variant="outline" size="sm" onClick={local.retry}>
+                  {t("uploading.retry")}
+                </Button>
+              </AlertDescription>
+            </Alert>
+          ) : null}
+        </MessageScreen>
       </RespondentShell>
     );
   }

@@ -109,7 +109,8 @@ export function RespondentFlow({ linkToken }: { linkToken: string }) {
     );
   }
 
-  if (info.status === "finished") {
+  // С токеном сессии показываем SessionView: он докачает запись с устройства и скажет «спасибо»
+  if (info.status === "finished" && !sessionToken) {
     return (
       <RespondentShell title={info.interview_title}>
         <MessageScreen
@@ -123,7 +124,14 @@ export function RespondentFlow({ linkToken }: { linkToken: string }) {
   }
 
   if (sessionToken) {
-    return <SessionView info={info} sessionToken={sessionToken} onSessionLost={handleSessionLost} />;
+    return (
+      <SessionView
+        info={info}
+        linkToken={linkToken}
+        sessionToken={sessionToken}
+        onSessionLost={handleSessionLost}
+      />
+    );
   }
 
   const needsScreen = info.devices.some((d) => d.sources.includes("screen"));

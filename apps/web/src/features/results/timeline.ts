@@ -38,11 +38,14 @@ export function isPlayable(file: ResultFileOut): boolean {
   return file.available && file.started_at !== null && (file.duration_ms ?? 0) > 0;
 }
 
-/** Склеивает доступные файлы одного источника в дорожки; сегменты упорядочены по смещению. */
+/**
+ * Склеивает доступные файлы одного источника в дорожки; сегменты упорядочены по смещению.
+ * На шкалу идут только основные файлы: запись с устройства и серверная копия того же времени не дублируются.
+ */
 export function buildTracks(files: ResultFileOut[], originIso: string): Track[] {
   const byKey = new Map<string, Track>();
   for (const file of files) {
-    if (!isPlayable(file) || file.started_at === null) continue;
+    if (!file.primary || !isPlayable(file) || file.started_at === null) continue;
     const key = trackKey(file);
     let track = byKey.get(key);
     if (!track) {

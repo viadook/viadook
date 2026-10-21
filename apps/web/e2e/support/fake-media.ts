@@ -25,12 +25,35 @@ function writeVideo(file: string) {
   fs.writeFileSync(file, Buffer.concat(chunks));
 }
 
+/**
+ * Похожий на речь звук без повторов: шум со слоговой огибающей. Chrome крутит файл по кругу, поэтому он
+ * длинный: совмещение записей по звуку (RECORDING_AND_SYNC.md) не должно путать соседние повторы.
+ */
 function writeAudio(file: string) {
   const rate = 48_000;
-  const samples = rate * 2;
+  const seconds = 40;
+  const samples = rate * seconds;
   const data = Buffer.alloc(samples * 2);
-  for (let i = 0; i < samples; i += 1)
-    data.writeInt16LE(Math.round(3000 * Math.sin((2 * Math.PI * 440 * i) / rate)), i * 2);
+  let seed = 12345;
+  const random = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 0x1_0000_0000;
+  };
+  let low = 0;
+  let i = 0;
+  while (i < samples) {
+    const syllable = Math.floor(rate * (0.08 + random() * 0.17));
+    const gap = Math.floor(rate * (random() < 0.3 ? 0.25 + random() * 0.4 : 0.02 + random() * 0.05));
+    const pitch = 90 + random() * 160;
+    for (let k = 0; k < syllable && i < samples; k += 1, i += 1) {
+      const envelope = Math.sin((Math.PI * k) / syllable) ** 2;
+      low += 0.15 * (random() * 2 - 1 - low);
+      const voiced =
+        Math.sin((2 * Math.PI * pitch * k) / rate) + 0.5 * Math.sin((4 * Math.PI * pitch * k) / rate);
+      data.writeInt16LE(Math.round(envelope * (2200 * voiced + 9000 * low)), i * 2);
+    }
+    i += gap;
+  }
   const header = Buffer.alloc(44);
   header.write("RIFF", 0);
   header.writeUInt32LE(36 + data.length, 4);
@@ -52,7 +75,7 @@ export function fakeMediaArgs(): string[] {
   const dir = path.join(os.tmpdir(), "ux-e2e-fake-media");
   fs.mkdirSync(dir, { recursive: true });
   const video = path.join(dir, "video.y4m");
-  const audio = path.join(dir, "audio.wav");
+  const audio = path.join(dir, "audio-speech-like.wav");
   if (!fs.existsSync(video)) writeVideo(video);
   if (!fs.existsSync(audio)) writeAudio(audio);
   return [

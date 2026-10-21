@@ -12,6 +12,8 @@ import type { InterviewDetail, InterviewerStateOut } from "@/api/generated/types
 import { Timecode } from "@/components/timecode";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useLivekitRoom } from "@/features/livekit/use-livekit-room";
+import { interviewerTransport } from "@/features/recording/transports";
+import { useLocalRecording } from "@/features/recording/use-local-recording";
 import { ApiError } from "@/lib/api";
 import { PrepCard } from "./prep-card";
 import { useRefreshRoom, useRoomToken } from "./room-api";
@@ -30,6 +32,9 @@ import {
 import { TimelinePanel } from "./timeline-panel";
 import { useRoomErrorMessage } from "./use-room-error";
 import { useServerNow } from "./use-server-now";
+
+/** Что интервьюер пишет у себя: экран у него не публикуется. */
+const LOCAL_SOURCES = ["camera", "microphone"];
 
 interface RoomViewProps {
   interviewId: string;
@@ -53,6 +58,17 @@ export function RoomView({ interviewId, interview, state }: RoomViewProps) {
   const onConnectFailed = useCallback(() => void refetchToken(), [refetchToken]);
   const { room, connectionState } = useLivekitRoom({ credentials, onConnectFailed });
   const connected = connectionState === ConnectionState.Connected;
+
+  // Запись камеры и микрофона на этом компьютере: качество источника не зависит от канала
+  const uploadTransport = useMemo(() => interviewerTransport(interviewId), [interviewId]);
+  useLocalRecording({
+    room,
+    sources: LOCAL_SOURCES,
+    recording: state.status === "running",
+    finished: state.status === "finished",
+    scope: `interviewer:${interviewId}`,
+    transport: uploadTransport,
+  });
 
   const [devicesFailed, setDevicesFailed] = useState(false);
   useEffect(() => {

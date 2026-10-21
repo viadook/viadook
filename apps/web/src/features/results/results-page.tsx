@@ -1,9 +1,10 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ChevronDown, Download, FileJson, FileSpreadsheet } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { InterviewDetail, ResultFileOut, ResultsOut } from "@/api/generated/types.gen";
 import { EmptyState } from "@/components/empty-state";
 import { ErrorAlert, ListSkeleton } from "@/components/query-states";
@@ -19,11 +20,13 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useInterview } from "@/features/interviews/queries";
 import { StatusBadge } from "@/features/interviews/status-badge";
+import { interviewerTransport } from "@/features/recording/transports";
+import { useLocalRecording } from "@/features/recording/use-local-recording";
 import { useFormatDateTime } from "@/lib/use-format-date";
 import { FilesList } from "./files-table";
 import { buildMarks, buildPauses, stageDepths, stageTitles } from "./marks";
 import { AgendaList } from "./marks-timeline";
-import { resultUrls, useInterviewMarks, useResults } from "./queries";
+import { resultsKey, resultUrls, useInterviewMarks, useResults } from "./queries";
 import { SyncPlayer } from "./sync-player";
 import { buildTracks, formatBytes, formatClock, timelineDuration, trackKey } from "./timeline";
 
@@ -131,8 +134,31 @@ function Header({ interview, results }: { interview: InterviewDetail; results: R
   );
 }
 
+/** Недосланная запись с компьютера интервьюера (страницу закрыли до конца загрузки) докачивается здесь. */
+function useDeviceUploadNotice(interviewId: string, finished: boolean) {
+  const queryClient = useQueryClient();
+  const transport = useMemo(() => interviewerTransport(interviewId), [interviewId]);
+  const local = useLocalRecording({
+    room: null,
+    sources: [],
+    recording: false,
+    finished,
+    scope: `interviewer:${interviewId}`,
+    transport,
+  });
+  const wasBusy = useRef(false);
+  useEffect(() => {
+    // Новые файлы появились на сервере: обновляем список
+    if (wasBusy.current && !local.busy)
+      void queryClient.invalidateQueries({ queryKey: [...resultsKey, interviewId] });
+    wasBusy.current = local.busy;
+  }, [local.busy, queryClient, interviewId]);
+  return local;
+}
+
 function ResultsBody({ interview, results }: { interview: InterviewDetail; results: ResultsOut }) {
   const t = useTranslations("results");
+  const upload = useDeviceUploadNotice(interview.id, results.status === "finished");
   const marksQuery = useInterviewMarks(interview.id);
   const originIso = results.started_at;
 
@@ -194,6 +220,16 @@ function ResultsBody({ interview, results }: { interview: InterviewDetail; resul
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      {upload.busy && (
+        <Alert className="rounded-none border-x-0" role="status" data-testid="device-upload">
+          <AlertDescription>
+            {t("deviceUpload", {
+              done: formatBytes(upload.progress.uploadedBytes),
+              total: formatBytes(upload.progress.uploadedBytes + upload.progress.pendingBytes),
+            })}
+          </AlertDescription>
+        </Alert>
+      )}
       {notFinished && (
         <Alert className="rounded-none border-x-0">
           <AlertDescription>{t("notFinished")}</AlertDescription>

@@ -78,12 +78,26 @@ export function FilesList({ interviewId, files, startedAt, onWatch }: Props) {
                 </dd>
               </div>
               <div className="flex gap-1">
+                <dt>{t("origin")}</dt>
+                <dd>{t(file.origin === "client_local" ? "origin_client_local" : "origin_server_egress")}</dd>
+              </div>
+              <div className="flex gap-1">
                 <dt>{t("size")}</dt>
                 <dd>
                   <Timecode>{file.size_bytes !== null ? formatBytes(file.size_bytes) : "—"}</Timecode>
                 </dd>
               </div>
             </dl>
+            {file.available && file.origin === "client_local" ? (
+              <p className="text-xs text-muted-foreground" data-testid="file-sync">
+                {file.sync_method === "audio_xcorr"
+                  ? t("syncAudio", { ms: Math.max(1, Math.round(file.sync_error_ms ?? 0)) })
+                  : t("syncClock")}
+              </p>
+            ) : null}
+            {file.available && !file.primary ? (
+              <p className="text-xs text-muted-foreground">{t("spare")}</p>
+            ) : null}
             {file.available ? null : (
               <p className="text-xs">
                 {file.status === "failed" ? t("unavailableFailed") : t("unavailable")}
