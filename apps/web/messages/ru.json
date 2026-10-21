@@ -1129,7 +1129,8 @@
       "brow_tension": "Нахмурился ({seconds} с)",
       "look_away": "Смотрел в сторону от экрана ({seconds} с)",
       "backtrack": "Вернулся на уже виденные экраны ({count} раз)",
-      "smile": "Улыбался ({seconds} с)"
+      "smile": "Улыбался ({seconds} с)",
+      "phrases": "Сказал: {phrases}"
     },
     "talk": {
       "title": "Ход разговора",

@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { formatClock } from "@/features/results/timeline";
 import { cn } from "@/lib/utils";
 import { momentsByScore } from "./model";
-import { useSignalText } from "./use-signal-text";
+import { useSignalLines } from "./use-signal-text";
 
 type Filter = "difficulty" | "positive" | "all";
 const PAGE = 8;
@@ -25,7 +25,7 @@ function MomentItem({
   onWatch: (ms: number) => void;
 }) {
   const t = useTranslations("analysis.moments");
-  const signalText = useSignalText();
+  const signalLines = useSignalLines();
   const time = formatClock(moment.offset_ms);
   return (
     <li className="flex flex-col gap-2 border-b py-3 last:border-b-0" data-testid="moment">
@@ -47,8 +47,8 @@ function MomentItem({
             ) : null}
           </div>
           <ul className="mt-1 flex flex-col gap-0.5 text-sm">
-            {moment.signals.map((signal) => (
-              <li key={`${signal.kind}-${signal.offset_ms}`}>{signalText(signal)}</li>
+            {signalLines(moment.signals).map((line) => (
+              <li key={line}>{line}</li>
             ))}
           </ul>
         </div>

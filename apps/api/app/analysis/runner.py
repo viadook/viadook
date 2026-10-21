@@ -593,7 +593,7 @@ def main(argv: list[str]) -> int:
         return 2
 
     def emit(event: dict[str, Any]) -> None:
-        sys.stdout.write(json.dumps(event, ensure_ascii=False) + "\n")
+        sys.stdout.write(json.dumps(event) + "\n")  # ASCII: не зависит от кодировки консоли
         sys.stdout.flush()
 
     try:

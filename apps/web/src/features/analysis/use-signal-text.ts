@@ -30,3 +30,23 @@ export function useSignalText() {
     }
   };
 }
+
+/** Подписи всех наблюдений момента; сказанные фразы одного рода сливаются в одну строку. */
+export function useSignalLines() {
+  const t = useTranslations("analysis.signal");
+  const text = useSignalText();
+  return (signals: MomentSignal[]): string[] => {
+    const lines: string[] = [];
+    const phrases: string[] = [];
+    for (const signal of signals) {
+      if (signal.kind === "trouble_phrase" || signal.kind === "positive_phrase") {
+        const phrase = `«${String(signal.params.phrase ?? "")}»`;
+        if (!phrases.includes(phrase)) phrases.push(phrase);
+      } else {
+        lines.push(text(signal));
+      }
+    }
+    if (phrases.length > 0) lines.push(t("phrases", { phrases: phrases.join(", ") }));
+    return lines;
+  };
+}

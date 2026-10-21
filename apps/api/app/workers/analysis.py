@@ -10,6 +10,7 @@ import asyncio
 import hashlib
 import json
 import logging
+import os
 import queue
 import subprocess
 import sys
@@ -128,6 +129,8 @@ def _run_process(job: Path, events: "queue.Queue[dict[str, Any] | None]", cancel
             stderr=err,
             text=True,
             encoding="utf-8",
+            errors="replace",
+            env={**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"},  # на Windows иначе кодировка консоли
         )
         timed_out = threading.Event()
         timer = threading.Timer(timeout, lambda: (timed_out.set(), proc.kill()))
