@@ -1,0 +1,198 @@
+{
+  "additionalProperties": false,
+  "description": "Одно окно сигналов одной модели: строка файла `analysis/<модель>.jsonl`.",
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "track_id": {
+      "description": "`tracks[].id` из manifest.json: файл, из которого взяты сигналы.",
+      "title": "Track Id",
+      "type": "string"
+    },
+    "modality": {
+      "enum": [
+        "face",
+        "voice",
+        "speech",
+        "text"
+      ],
+      "title": "Modality",
+      "type": "string"
+    },
+    "model": {
+      "minLength": 1,
+      "title": "Model",
+      "type": "string"
+    },
+    "model_version": {
+      "minLength": 1,
+      "title": "Model Version",
+      "type": "string"
+    },
+    "offset_ms": {
+      "minimum": 0,
+      "title": "Offset Ms",
+      "type": "integer"
+    },
+    "end_offset_ms": {
+      "minimum": 0,
+      "title": "End Offset Ms",
+      "type": "integer"
+    },
+    "signals": {
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "description": "Имя → значение. Допустимые имена — в ANALYSIS_FORMAT.md; None — не удалось измерить.",
+      "title": "Signals",
+      "type": "object"
+    },
+    "quality": {
+      "description": "Насколько можно доверять окну; 0 — данных нет.",
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Quality",
+      "type": "number"
+    },
+    "quality_flags": {
+      "items": {
+        "enum": [
+          "face_not_found",
+          "face_small",
+          "blur",
+          "low_light",
+          "interviewer_speaking",
+          "noise",
+          "dropped_frames",
+          "clipping",
+          "other"
+        ],
+        "type": "string"
+      },
+      "title": "Quality Flags",
+      "type": "array"
+    },
+    "abstain": {
+      "default": false,
+      "description": "Модель воздержалась: окно не должно участвовать в оценке.",
+      "title": "Abstain",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "track_id",
+    "modality",
+    "model",
+    "model_version",
+    "offset_ms",
+    "end_offset_ms",
+    "signals",
+    "quality"
+  ],
+  "title": "viadook analysis signal record (one line of analysis/<model>.jsonl)",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "x-known-signals": {
+    "valence": {
+      "unit": "",
+      "min": -1,
+      "max": 1,
+      "description": "Валентность: от неприятного (−1) к приятному (+1). Оценка модели или слияния."
+    },
+    "arousal": {
+      "unit": "",
+      "min": -1,
+      "max": 1,
+      "description": "Возбуждение: от спокойного (−1) к активному (+1)."
+    },
+    "head.yaw": {
+      "unit": "градусы",
+      "min": -180,
+      "max": 180,
+      "description": "Поворот головы влево-вправо."
+    },
+    "head.pitch": {
+      "unit": "градусы",
+      "min": -180,
+      "max": 180,
+      "description": "Наклон головы вверх-вниз."
+    },
+    "head.roll": {
+      "unit": "градусы",
+      "min": -180,
+      "max": 180,
+      "description": "Наклон головы к плечу."
+    },
+    "face.size_ratio": {
+      "unit": "доля кадра",
+      "min": 0,
+      "max": 1,
+      "description": "Высота лица относительно высоты кадра."
+    },
+    "voice.f0_hz": {
+      "unit": "Гц",
+      "min": 0,
+      "max": 1000,
+      "description": "Основной тон; в безголосых окнах не задаётся."
+    },
+    "voice.rms_db": {
+      "unit": "дБFS",
+      "min": -120,
+      "max": 0,
+      "description": "Громкость окна."
+    },
+    "voice.jitter": {
+      "unit": "доля",
+      "min": 0,
+      "max": 1,
+      "description": "Дрожание основного тона."
+    },
+    "voice.speech_rate": {
+      "unit": "слогов/с",
+      "min": 0,
+      "max": 20,
+      "description": "Темп речи."
+    },
+    "voice.pause_ratio": {
+      "unit": "доля окна",
+      "min": 0,
+      "max": 1,
+      "description": "Доля окна без речи."
+    },
+    "speech.active": {
+      "unit": "вероятность",
+      "min": 0,
+      "max": 1,
+      "description": "Идёт ли речь респондента (VAD)."
+    },
+    "text.sentiment": {
+      "unit": "",
+      "min": -1,
+      "max": 1,
+      "description": "Тональность произнесённого текста."
+    },
+    "au.*": {
+      "unit": "балл FACS",
+      "min": 0,
+      "max": 5,
+      "description": "Интенсивность лицевой единицы."
+    },
+    "blendshape.*": {
+      "unit": "",
+      "min": 0,
+      "max": 1,
+      "description": "Коэффициент blendshape (MediaPipe Face Landmarker)."
+    }
+  }
+}

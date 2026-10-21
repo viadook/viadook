@@ -1,0 +1,620 @@
+{
+  "$defs": {
+    "Coverage": {
+      "additionalProperties": false,
+      "properties": {
+        "observed_ms": {
+          "minimum": 0,
+          "title": "Observed Ms",
+          "type": "integer"
+        },
+        "abstained_ms": {
+          "minimum": 0,
+          "title": "Abstained Ms",
+          "type": "integer"
+        },
+        "paused_ms": {
+          "minimum": 0,
+          "title": "Paused Ms",
+          "type": "integer"
+        },
+        "observed_ratio": {
+          "description": "Доля непаузной части, по которой есть оценка.",
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Observed Ratio",
+          "type": "number"
+        }
+      },
+      "required": [
+        "observed_ms",
+        "abstained_ms",
+        "paused_ms",
+        "observed_ratio"
+      ],
+      "title": "Coverage",
+      "type": "object"
+    },
+    "Episode": {
+      "additionalProperties": false,
+      "description": "Отрезок, где наблюдаемое состояние заметно отклонилось от нормы респондента.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "valence_drop",
+            "valence_rise",
+            "arousal_rise",
+            "arousal_drop"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "offset_ms": {
+          "minimum": 0,
+          "title": "Offset Ms",
+          "type": "integer"
+        },
+        "end_offset_ms": {
+          "minimum": 0,
+          "title": "End Offset Ms",
+          "type": "integer"
+        },
+        "peak_z": {
+          "description": "Наибольшее по модулю отклонение внутри эпизода (со знаком).",
+          "title": "Peak Z",
+          "type": "number"
+        },
+        "strength": {
+          "description": "Сила от 0 до 1 с учётом глубины, длительности и уверенности.",
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Strength",
+          "type": "number"
+        },
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "stage_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Stage Id"
+        },
+        "mark_ids": {
+          "description": "Метки интервьюера рядом (в пределах ±2 с): что в этот момент происходило.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Mark Ids",
+          "type": "array"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "wording": {
+          "description": "Осторожная формулировка для людей; не называет эмоцию.",
+          "title": "Wording",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "offset_ms",
+        "end_offset_ms",
+        "peak_z",
+        "strength",
+        "confidence",
+        "stage_id",
+        "mark_ids",
+        "evidence",
+        "wording"
+      ],
+      "title": "Episode",
+      "type": "object"
+    },
+    "Estimate": {
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "maximum": 1,
+          "minimum": -1,
+          "title": "Value",
+          "type": "number"
+        },
+        "confidence": {
+          "description": "Уверенность в значении после слияния и калибровки.",
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "z": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Отклонение от собственной нормы респондента в робастных σ; None без нормы.",
+          "title": "Z"
+        }
+      },
+      "required": [
+        "value",
+        "confidence",
+        "z"
+      ],
+      "title": "Estimate",
+      "type": "object"
+    },
+    "Evidence": {
+      "additionalProperties": false,
+      "description": "На что опирается утверждение: сигнал, модальность, интервал.",
+      "properties": {
+        "signal": {
+          "title": "Signal",
+          "type": "string"
+        },
+        "modality": {
+          "enum": [
+            "face",
+            "voice",
+            "speech",
+            "text"
+          ],
+          "title": "Modality",
+          "type": "string"
+        },
+        "track_id": {
+          "title": "Track Id",
+          "type": "string"
+        },
+        "offset_ms": {
+          "minimum": 0,
+          "title": "Offset Ms",
+          "type": "integer"
+        },
+        "end_offset_ms": {
+          "minimum": 0,
+          "title": "End Offset Ms",
+          "type": "integer"
+        },
+        "mean": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Mean"
+        },
+        "z": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Z"
+        }
+      },
+      "required": [
+        "signal",
+        "modality",
+        "track_id",
+        "offset_ms",
+        "end_offset_ms",
+        "mean",
+        "z"
+      ],
+      "title": "Evidence",
+      "type": "object"
+    },
+    "ModelRef": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "string"
+        },
+        "modality": {
+          "enum": [
+            "face",
+            "voice",
+            "speech",
+            "text"
+          ],
+          "title": "Modality",
+          "type": "string"
+        },
+        "task": {
+          "description": "Что даёт модель: например, 'blendshapes', 'valence_arousal', 'vad'.",
+          "title": "Task",
+          "type": "string"
+        },
+        "license": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "License"
+        },
+        "trained_on": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Trained On"
+        },
+        "calibrated": {
+          "description": "Проходила ли выходная уверенность калибровку (температурное масштабирование).",
+          "title": "Calibrated",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "modality",
+        "task",
+        "license",
+        "trained_on",
+        "calibrated"
+      ],
+      "title": "ModelRef",
+      "type": "object"
+    },
+    "Provenance": {
+      "additionalProperties": false,
+      "properties": {
+        "pipeline": {
+          "title": "Pipeline",
+          "type": "string"
+        },
+        "pipeline_version": {
+          "title": "Pipeline Version",
+          "type": "string"
+        },
+        "generated_at": {
+          "description": "ISO 8601, UTC.",
+          "title": "Generated At",
+          "type": "string"
+        },
+        "manifest_sha256": {
+          "description": "Контрольная сумма manifest.json, по которому считали.",
+          "title": "Manifest Sha256",
+          "type": "string"
+        },
+        "models": {
+          "items": {
+            "$ref": "#/$defs/ModelRef"
+          },
+          "title": "Models",
+          "type": "array"
+        },
+        "config": {
+          "additionalProperties": true,
+          "description": "Все параметры слияния и эпизодов: оценку можно повторить.",
+          "title": "Config",
+          "type": "object"
+        },
+        "analysis_consent": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Дал ли респондент согласие на анализ; None — не фиксировалось.",
+          "title": "Analysis Consent"
+        }
+      },
+      "required": [
+        "pipeline",
+        "pipeline_version",
+        "generated_at",
+        "manifest_sha256",
+        "models",
+        "config",
+        "analysis_consent"
+      ],
+      "title": "Provenance",
+      "type": "object"
+    },
+    "StageSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "stage_id": {
+          "title": "Stage Id",
+          "type": "string"
+        },
+        "path": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Path",
+          "type": "array"
+        },
+        "offset_ms": {
+          "minimum": 0,
+          "title": "Offset Ms",
+          "type": "integer"
+        },
+        "end_offset_ms": {
+          "minimum": 0,
+          "title": "End Offset Ms",
+          "type": "integer"
+        },
+        "summary": {
+          "$ref": "#/$defs/Summary"
+        }
+      },
+      "required": [
+        "stage_id",
+        "path",
+        "offset_ms",
+        "end_offset_ms",
+        "summary"
+      ],
+      "title": "StageSummary",
+      "type": "object"
+    },
+    "Summary": {
+      "additionalProperties": false,
+      "properties": {
+        "coverage": {
+          "$ref": "#/$defs/Coverage"
+        },
+        "mean_valence": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Среднее по окнам с оценкой; None, если оценённых окон нет.",
+          "title": "Mean Valence"
+        },
+        "mean_arousal": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Mean Arousal"
+        },
+        "episode_counts": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Episode Counts",
+          "type": "object"
+        },
+        "top_episode_ids": {
+          "description": "Моменты для просмотра по убыванию силы.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Top Episode Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "coverage",
+        "mean_valence",
+        "mean_arousal",
+        "episode_counts",
+        "top_episode_ids"
+      ],
+      "title": "Summary",
+      "type": "object"
+    },
+    "Window": {
+      "additionalProperties": false,
+      "properties": {
+        "offset_ms": {
+          "minimum": 0,
+          "title": "Offset Ms",
+          "type": "integer"
+        },
+        "end_offset_ms": {
+          "minimum": 0,
+          "title": "End Offset Ms",
+          "type": "integer"
+        },
+        "state": {
+          "enum": [
+            "observed",
+            "abstain"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "valence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Estimate"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "arousal": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Estimate"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "quality": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Quality",
+          "type": "number"
+        },
+        "quality_flags": {
+          "items": {
+            "enum": [
+              "face_not_found",
+              "face_small",
+              "blur",
+              "low_light",
+              "interviewer_speaking",
+              "noise",
+              "dropped_frames",
+              "clipping",
+              "other"
+            ],
+            "type": "string"
+          },
+          "title": "Quality Flags",
+          "type": "array"
+        },
+        "stage_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Самый глубокий этап сценария в этом окне.",
+          "title": "Stage Id"
+        },
+        "in_pause": {
+          "description": "Окно попало в паузу интервью; такие окна не оцениваются.",
+          "title": "In Pause",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "offset_ms",
+        "end_offset_ms",
+        "state",
+        "valence",
+        "arousal",
+        "quality",
+        "quality_flags",
+        "stage_id",
+        "in_pause"
+      ],
+      "title": "Window",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "interview_id": {
+      "title": "Interview Id",
+      "type": "string"
+    },
+    "respondent_track_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Respondent Track Ids",
+      "type": "array"
+    },
+    "windows": {
+      "items": {
+        "$ref": "#/$defs/Window"
+      },
+      "title": "Windows",
+      "type": "array"
+    },
+    "episodes": {
+      "items": {
+        "$ref": "#/$defs/Episode"
+      },
+      "title": "Episodes",
+      "type": "array"
+    },
+    "summary": {
+      "$ref": "#/$defs/Summary"
+    },
+    "stages": {
+      "items": {
+        "$ref": "#/$defs/StageSummary"
+      },
+      "title": "Stages",
+      "type": "array"
+    },
+    "limitations": {
+      "description": "Что результат не означает; выводится рядом с любым показом оценки.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Limitations",
+      "type": "array"
+    },
+    "provenance": {
+      "$ref": "#/$defs/Provenance"
+    }
+  },
+  "required": [
+    "interview_id",
+    "respondent_track_ids",
+    "windows",
+    "episodes",
+    "summary",
+    "stages",
+    "limitations",
+    "provenance"
+  ],
+  "title": "viadook analysis assessment (analysis/assessment.json)",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}
