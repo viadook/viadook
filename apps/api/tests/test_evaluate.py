@@ -147,6 +147,8 @@ def test_top_hit() -> None:
 def test_window_labels() -> None:
     assert window_labels([Span(5, 5), Span(15, 25)], 40, 10) == [True, True, True, False]
     assert window_labels([Span(10, 20)], 40, 10) == [False, True, False, False]
+    # точка ровно на конце записи не теряется
+    assert window_labels([Span(30, 30)], 30, 10) == [False, False, True]
 
 
 def test_cohen_kappa_by_hand() -> None:

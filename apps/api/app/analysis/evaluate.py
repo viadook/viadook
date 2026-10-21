@@ -235,11 +235,12 @@ def top_hit(view: ReportView, reference: Sequence[Span], tolerance: float, k: in
 def window_labels(spans: Sequence[Span], duration_s: float, window_s: float) -> list[bool]:
     """Окно [k·w, (k+1)·w) помечено, если в нём есть отметка.
 
-    Отрезок занимает окна как полуинтервал, точка — своё окно.
+    Отрезок занимает окна как полуинтервал, точка — своё окно. Последнее окно закрыто справа: точка ровно на конце
+    записи («1:00» при 60 с) попадает в него, а не теряется.
     """
     labels = [False] * max(1, math.ceil(duration_s / window_s))
     for span in spans:
-        first = int(span.start // window_s)
+        first = min(int(span.start // window_s), len(labels) - 1)
         last = first if span.end <= span.start else max(first, math.ceil(span.end / window_s) - 1)
         for k in range(first, min(last, len(labels) - 1) + 1):
             labels[k] = True
