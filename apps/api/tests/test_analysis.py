@@ -2,6 +2,7 @@
 
 import json
 import math
+import uuid
 from pathlib import Path
 from typing import ClassVar
 
@@ -225,3 +226,29 @@ def test_build_in_directory_names_the_bad_line_and_unknown_tracks(tmp_path):
 def test_schema_files_are_up_to_date():
     assert schema.SIGNALS_SCHEMA_PATH.read_text(encoding="utf-8") == schema._text(schema.signals_json_schema())
     assert schema.ASSESSMENT_SCHEMA_PATH.read_text(encoding="utf-8") == schema._text(schema.assessment_json_schema())
+
+
+async def test_worker_stops_process_when_progress_update_fails(monkeypatch, tmp_path):
+    # Сбой записи прогресса не должен оставлять процесс анализа работать над удалённой временной папкой.
+    from app.core.config import get_settings
+    from app.workers import analysis as worker
+
+    seen: dict[str, bool] = {}
+
+    async def fake_prepare(*_args: object) -> Path:
+        return tmp_path / "job.json"
+
+    def fake_process(_job, events, cancel, _timeout):
+        seen["stopped"] = cancel.wait(timeout=10)
+        events.put(None)
+        return 0, "", False
+
+    async def failing_update(*_args: object, **_values: object) -> None:
+        raise RuntimeError("db down")
+
+    monkeypatch.setattr(worker, "_prepare", fake_prepare)
+    monkeypatch.setattr(worker, "_run_process", fake_process)
+    monkeypatch.setattr(worker, "_update", failing_update)
+    with pytest.raises(RuntimeError, match="db down"):
+        await worker.run_one(uuid.uuid4(), get_settings())
+    assert seen == {"stopped": True}

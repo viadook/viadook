@@ -7,6 +7,7 @@
 """
 
 import asyncio
+import contextlib
 import hashlib
 import json
 import logging
@@ -203,8 +204,12 @@ async def run_one(run_id: uuid.UUID, settings: Settings | None = None, storage: 
                 if progress is not None:
                     values |= {"phase": progress.get("phase"), "progress": float(progress.get("fraction", 0.0))}
                 await _update(run_id, **values)
-        except asyncio.CancelledError:
-            cancel.set()  # остановка API: процесс убираем, запуск вернётся в очередь по таймауту сигнала
+        except BaseException:
+            # Остановка API или сбой записи прогресса: процесс убираем (запуск вернётся в очередь по таймауту сигнала
+            # или будет закрыт ошибкой) и ждём поток, иначе временная папка удалится из-под работающего процесса.
+            cancel.set()
+            with contextlib.suppress(BaseException):
+                await process
             raise
         code, stderr_tail, timed_out = await process
         if timed_out:

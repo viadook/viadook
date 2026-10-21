@@ -27,7 +27,7 @@ def download_face(models_dir: Path) -> None:
         print(f"уже есть: {target}")
         return
     with tempfile.NamedTemporaryFile(dir=models_dir, delete=False) as tmp:
-        with urllib.request.urlopen(FACE_URL, timeout=60) as response:  # noqa: S310 - адрес зафиксирован выше
+        with urllib.request.urlopen(FACE_URL, timeout=60) as response:
             shutil.copyfileobj(response, tmp)
     os.replace(tmp.name, target)
     print(f"скачано: {target} ({target.stat().st_size // 1024} КБ)")

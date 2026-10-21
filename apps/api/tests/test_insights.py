@@ -210,6 +210,18 @@ def test_independent_signals_raise_moment_score_and_chains_are_cut():
     assert len(build_moments(chain, [], [], lambda t: None, config)) >= 2  # 70 с одной цепочкой не бывает
 
 
+def test_moments_starting_at_the_same_second_get_distinct_ids():
+    # Короткий признак открывает момент, длинный простой с той же секунды в него не влезает (> 30 с) и открывает второй.
+    config = MomentConfig()
+    signals = [
+        RawSignal("voice_tension", 100_000, 104_000, 0.9, {}),
+        RawSignal("stall", 100_000, 140_000, 0.9, {"seconds": 40.0}),
+    ]
+    moments = build_moments(signals, [], [], lambda t: None, config)
+    assert len(moments) == 2
+    assert len({m.id for m in moments}) == 2
+
+
 def test_positive_only_cluster_is_positive_and_context_is_attached():
     config = MomentConfig()
     segments = [

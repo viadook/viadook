@@ -264,6 +264,7 @@ def build_moments(
     """Объединяет наблюдения в моменты. stage_at(мс) → id самого глубокого этапа или None."""
     trust = dict(config.trust)
     moments: list[Moment] = []
+    used_ids: set[str] = set()
     for cluster in _clusters(signals, config.cluster_gap_s * 1000, config.cluster_max_s * 1000):
         score = _score(cluster.signals, trust)
         if score < config.min_score:
@@ -272,9 +273,16 @@ def build_moments(
         polarity: Polarity = "positive" if kinds <= _POSITIVE_KINDS else "difficulty"
         level: MomentLevel = "strong" if score >= config.strong else "notable" if score >= config.notable else "weak"
         start, end = cluster.start, cluster.end
+        # Длинный признак, не влезший в цепочку, открывает новый момент с тем же началом: id должен остаться уникальным,
+        # на него ссылаются этапы и списки лучших моментов.
+        moment_id, copy = f"m-{start}", 1
+        while moment_id in used_ids:
+            copy += 1
+            moment_id = f"m-{start}-{copy}"
+        used_ids.add(moment_id)
         moments.append(
             Moment(
-                id=f"m-{start}",
+                id=moment_id,
                 offset_ms=start,
                 end_offset_ms=max(end, start + 1),
                 stage_id=stage_at((start + end) // 2),
