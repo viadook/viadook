@@ -1,0 +1,159 @@
+"""Точное совмещение записей с устройств со шкалой сервера после конца интервью (RECORDING_AND_SYNC.md, §4).
+
+Для каждой записи с устройства, в которой есть звук микрофона, находим сдвиг относительно серверных записей того же
+микрофона (`sync_align.align`) и сдвигаем начало файла. Результат — метод `audio_xcorr`, оценка ошибки и дрейф.
+"""
+
+import asyncio
+import logging
+from collections.abc import Callable
+from datetime import timedelta
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.clock import to_ms, utcnow
+from app.core.config import Settings
+from app.models import Interview, LocalRecording, RecordingSegment
+from app.models.enums import (
+    InterviewStatus,
+    LocalRecordingStatus,
+    RecordingOrigin,
+    SegmentStatus,
+    Source,
+    SyncMethod,
+)
+from app.services import media_tools
+from app.services.sync_align import RATE, ReferenceAudio, align
+from app.storage.base import StorageBackend
+
+log = logging.getLogger(__name__)
+MAX_ATTEMPTS = 3
+
+Decoder = Callable[[str, Path], np.ndarray | None]
+
+
+async def _reference_segments(db: AsyncSession, rec: LocalRecording, seg: RecordingSegment) -> list[RecordingSegment]:
+    """Серверные записи того же микрофона (того же устройства и роли)."""
+    return list(
+        (
+            await db.scalars(
+                select(RecordingSegment)
+                .where(
+                    RecordingSegment.interview_id == rec.interview_id,
+                    RecordingSegment.role == seg.role,
+                    RecordingSegment.device_key == seg.device_key,
+                    RecordingSegment.source == Source.MICROPHONE,
+                    RecordingSegment.origin == RecordingOrigin.SERVER_EGRESS.value,
+                    RecordingSegment.status == SegmentStatus.COMPLETED,
+                    RecordingSegment.storage_key.is_not(None),
+                    RecordingSegment.started_at.is_not(None),
+                )
+                .order_by(RecordingSegment.segment_no)
+            )
+        ).all()
+    )
+
+
+async def align_recording(
+    db: AsyncSession,
+    storage: StorageBackend,
+    settings: Settings,
+    rec: LocalRecording,
+    seg: RecordingSegment,
+    *,
+    decode: Decoder = media_tools.decode_audio,
+) -> bool:
+    """Одна попытка совмещения. True — сдвиг найден и применён."""
+    rec.sync_attempts += 1
+    rec.sync_checked_at = utcnow()
+    ffmpeg = media_tools.ffmpeg_path(settings.ffmpeg_path) or settings.ffmpeg_path
+    local_path = storage.local_path(seg.storage_key) if seg.storage_key else None
+    if local_path is None:
+        rec.sync_details = {**(rec.sync_details or {}), "align": "no_local_file"}
+        return False
+    refs_db = await _reference_segments(db, rec, seg)
+    if not refs_db:
+        rec.sync_attempts = MAX_ATTEMPTS  # опоры нет и не появится
+        rec.sync_details = {**(rec.sync_details or {}), "align": "no_reference"}
+        return False
+
+    local_audio = await asyncio.to_thread(decode, ffmpeg, local_path)
+    if local_audio is None:
+        rec.sync_details = {**(rec.sync_details or {}), "align": "no_audio"}
+        return False
+    refs: list[ReferenceAudio] = []
+    for ref in refs_db:
+        path = storage.local_path(ref.storage_key) if ref.storage_key else None
+        samples = await asyncio.to_thread(decode, ffmpeg, path) if path is not None else None
+        if samples is not None and ref.started_at is not None:
+            refs.append(ReferenceAudio(float(to_ms(ref.started_at)), samples, str(ref.id)))
+    started = float(to_ms(seg.started_at)) if seg.started_at else rec.client_started_ms
+    result = await asyncio.to_thread(align, local_audio, started, refs)
+    if result is None:
+        rec.sync_details = {**(rec.sync_details or {}), "align": "no_match"}
+        return False
+
+    shift = timedelta(milliseconds=result.offset_ms)
+    if seg.started_at is not None:
+        seg.started_at = seg.started_at + shift
+    if seg.ended_at is not None:
+        seg.ended_at = seg.ended_at + shift
+    if seg.duration_ms is None:
+        seg.duration_ms = round(len(local_audio) * 1000 / RATE)
+    rec.sync_method = SyncMethod.AUDIO_XCORR.value
+    rec.sync_offset_ms = result.offset_ms
+    rec.sync_drift_ppm = result.drift_ppm
+    rec.sync_error_ms = result.error_ms
+    rec.sync_confidence = result.confidence
+    details: dict[str, Any] = {
+        **(rec.sync_details or {}),
+        "align": "ok",
+        "windows_used": result.windows_used,
+        "windows_total": result.windows_total,
+        "warnings": result.warnings,
+        "references": sorted({f.ref_id for f in result.fits}),
+        "shifts_ms": [round(f.shift_ms, 2) for f in result.fits],
+    }
+    rec.sync_details = details
+    rec.updated_at = utcnow()
+    log.info(
+        "aligned %s: offset %.1f ms, drift %.1f ppm, error %.2f ms",
+        rec.id,
+        result.offset_ms,
+        result.drift_ppm,
+        result.error_ms,
+    )
+    return True
+
+
+async def align_pending(
+    db: AsyncSession, storage: StorageBackend, settings: Settings, *, decode: Decoder = media_tools.decode_audio
+) -> int:
+    """Совмещает готовые записи завершённых интервью. Возвращает число записей, для которых сдвиг применён."""
+    rows = (
+        await db.execute(
+            select(LocalRecording, RecordingSegment)
+            .join(RecordingSegment, RecordingSegment.id == LocalRecording.segment_id)
+            .join(Interview, Interview.id == LocalRecording.interview_id)
+            .where(
+                LocalRecording.status.in_([LocalRecordingStatus.READY, LocalRecordingStatus.INCOMPLETE]),
+                LocalRecording.has_sync_audio.is_(True),
+                LocalRecording.sync_method == SyncMethod.CLIENT_CLOCK.value,
+                LocalRecording.sync_attempts < MAX_ATTEMPTS,
+                Interview.status == InterviewStatus.FINISHED,
+            )
+            .with_for_update(of=LocalRecording, skip_locked=True)
+        )
+    ).all()
+    done = 0
+    for rec, seg in rows:
+        try:
+            done += await align_recording(db, storage, settings, rec, seg, decode=decode)
+        except Exception:
+            log.exception("align failed for %s", rec.id)
+            rec.sync_attempts += 1
+    return done

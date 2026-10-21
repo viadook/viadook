@@ -107,7 +107,7 @@ async def test_results_manifest_and_csv(lead, anon, seed_interview, media, stora
     }
 
     manifest = json.loads((await client.get(f"/interviews/{seeded.interview_id}/manifest.json")).text)
-    assert manifest["schema_version"] == 2 and manifest["sync"]["method"] == "server_clock"
+    assert manifest["schema_version"] == 3 and manifest["sync"]["method"] == "server_clock"
     assert len(manifest["tracks"]) == 3 and manifest["tracks"][0]["duration_ms"] == 5000
     assert manifest["interview"]["status"] == "finished" and {m["stage"] for m in manifest["marks"]} == {
         "Задача 1",

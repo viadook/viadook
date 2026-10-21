@@ -35,6 +35,20 @@ class Settings(BaseSettings):
     # Через сколько секунд после завершения интервью закрывать комнату (дать Egress дописать файлы)
     room_close_delay_seconds: float = 10.0
 
+    # Запись на устройстве участника (LOCAL_RECORDING.md)
+    local_recording_enabled: bool = True
+    local_chunk_max_bytes: int = 32 * 1024 * 1024
+    local_recording_max_chunks: int = 20_000  # при куске в 4 с — больше 20 часов
+    local_recording_max_bytes: int = 24 * 1024**3
+    local_upload_grace_hours: int = 72  # сколько после конца интервью принимаем недогруженные куски
+    local_stale_minutes: int = 30  # без новых кусков столько — склеиваем непрерывное начало (INCOMPLETE)
+    clock_max_skew_seconds: int = 600  # больше — часы устройства считаем неисправными
+    # Внешняя программа ffmpeg: ремукс WebM (длительность и индекс перемотки) и расшифровка звука для совмещения.
+    # Не найдена — эти шаги пропускаются, запись и загрузка работают.
+    ffmpeg_path: str = "ffmpeg"
+    postprocess_enabled: bool = True
+    postprocess_interval_seconds: float = 10.0
+
     recordings_dir: Path = Path("../../infra/data/recordings")
     # Путь, под которым Egress видит ту же папку (см. infra/docker-compose.yml)
     egress_out_dir: str = "/out"

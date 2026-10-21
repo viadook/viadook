@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AuthAcceptInviteData, AuthAcceptInviteErrors, AuthAcceptInviteResponses, AuthChangePasswordData, AuthChangePasswordErrors, AuthChangePasswordResponses, AuthInviteInfoData, AuthInviteInfoErrors, AuthInviteInfoResponses, AuthLoginData, AuthLoginErrors, AuthLoginResponses, AuthLogoutData, AuthLogoutResponses, AuthMeData, AuthMeResponses, ClientsArchiveClientData, ClientsArchiveClientErrors, ClientsArchiveClientResponses, ClientsCreateClientData, ClientsCreateClientErrors, ClientsCreateClientResponses, ClientsGetClientData, ClientsGetClientErrors, ClientsGetClientResponses, ClientsListClientsData, ClientsListClientsErrors, ClientsListClientsResponses, ClientsListTeamData, ClientsListTeamErrors, ClientsListTeamResponses, ClientsSetTeamData, ClientsSetTeamErrors, ClientsSetTeamResponses, ClientsUnarchiveClientData, ClientsUnarchiveClientErrors, ClientsUnarchiveClientResponses, ClientsUpdateClientData, ClientsUpdateClientErrors, ClientsUpdateClientResponses, HealthHealthData, HealthHealthResponses, InterviewsArchiveInterviewData, InterviewsArchiveInterviewErrors, InterviewsArchiveInterviewResponses, InterviewsCreateInterviewData, InterviewsCreateInterviewErrors, InterviewsCreateInterviewResponses, InterviewsDeviceProfilesData, InterviewsDeviceProfilesResponses, InterviewsGetInterviewData, InterviewsGetInterviewErrors, InterviewsGetInterviewResponses, InterviewsInterviewsSummaryData, InterviewsInterviewsSummaryResponses, InterviewsIssueRespondentLinkData, InterviewsIssueRespondentLinkErrors, InterviewsIssueRespondentLinkResponses, InterviewsListInterviewsData, InterviewsListInterviewsErrors, InterviewsListInterviewsResponses, InterviewsRevokeRespondentLinkData, InterviewsRevokeRespondentLinkErrors, InterviewsRevokeRespondentLinkResponses, InterviewsUnarchiveInterviewData, InterviewsUnarchiveInterviewErrors, InterviewsUnarchiveInterviewResponses, InterviewsUpdateInterviewData, InterviewsUpdateInterviewErrors, InterviewsUpdateInterviewResponses, ProjectsArchiveProjectData, ProjectsArchiveProjectErrors, ProjectsArchiveProjectResponses, ProjectsCreateProjectData, ProjectsCreateProjectErrors, ProjectsCreateProjectResponses, ProjectsGetProjectData, ProjectsGetProjectErrors, ProjectsGetProjectResponses, ProjectsListProjectsData, ProjectsListProjectsErrors, ProjectsListProjectsResponses, ProjectsUnarchiveProjectData, ProjectsUnarchiveProjectErrors, ProjectsUnarchiveProjectResponses, ProjectsUpdateProjectData, ProjectsUpdateProjectErrors, ProjectsUpdateProjectResponses, RespondentCreateSessionData, RespondentCreateSessionErrors, RespondentCreateSessionResponses, RespondentLinkInfoData, RespondentLinkInfoErrors, RespondentLinkInfoResponses, RespondentRoomTokenData, RespondentRoomTokenResponses, RespondentSourceReportData, RespondentSourceReportErrors, RespondentSourceReportResponses, RespondentStateData, RespondentStateErrors, RespondentStateResponses, ResultsGetArchiveData, ResultsGetArchiveErrors, ResultsGetArchiveResponses, ResultsGetFileData, ResultsGetFileErrors, ResultsGetFileResponses, ResultsGetManifestData, ResultsGetManifestErrors, ResultsGetManifestResponses, ResultsGetMarksCsvData, ResultsGetMarksCsvErrors, ResultsGetMarksCsvResponses, ResultsGetResultsData, ResultsGetResultsErrors, ResultsGetResultsResponses, RoomCreateMarkData, RoomCreateMarkErrors, RoomCreateMarkResponses, RoomEndMarkData, RoomEndMarkErrors, RoomEndMarkResponses, RoomFinishData, RoomFinishErrors, RoomFinishResponses, RoomListMarksData, RoomListMarksErrors, RoomListMarksResponses, RoomOpenRoomData, RoomOpenRoomErrors, RoomOpenRoomResponses, RoomPatchMarkData, RoomPatchMarkErrors, RoomPatchMarkResponses, RoomRoomTokenData, RoomRoomTokenErrors, RoomRoomTokenResponses, RoomStartData, RoomStartErrors, RoomStartResponses, RoomStateData, RoomStateErrors, RoomStateResponses, WebhooksLivekitWebhookData, WebhooksLivekitWebhookResponses, WorkspaceChangeRoleData, WorkspaceChangeRoleErrors, WorkspaceChangeRoleResponses, WorkspaceCreateInviteData, WorkspaceCreateInviteErrors, WorkspaceCreateInviteResponses, WorkspaceCreateMemberData, WorkspaceCreateMemberErrors, WorkspaceCreateMemberResponses, WorkspaceListInvitesData, WorkspaceListInvitesResponses, WorkspaceListMembersData, WorkspaceListMembersResponses, WorkspaceRemoveMemberData, WorkspaceRemoveMemberErrors, WorkspaceRemoveMemberResponses, WorkspaceResetPasswordData, WorkspaceResetPasswordErrors, WorkspaceResetPasswordResponses, WorkspaceRevokeInviteData, WorkspaceRevokeInviteErrors, WorkspaceRevokeInviteResponses } from './types.gen';
+import type { AuthAcceptInviteData, AuthAcceptInviteErrors, AuthAcceptInviteResponses, AuthChangePasswordData, AuthChangePasswordErrors, AuthChangePasswordResponses, AuthInviteInfoData, AuthInviteInfoErrors, AuthInviteInfoResponses, AuthLoginData, AuthLoginErrors, AuthLoginResponses, AuthLogoutData, AuthLogoutResponses, AuthMeData, AuthMeResponses, ClientsArchiveClientData, ClientsArchiveClientErrors, ClientsArchiveClientResponses, ClientsCreateClientData, ClientsCreateClientErrors, ClientsCreateClientResponses, ClientsGetClientData, ClientsGetClientErrors, ClientsGetClientResponses, ClientsListClientsData, ClientsListClientsErrors, ClientsListClientsResponses, ClientsListTeamData, ClientsListTeamErrors, ClientsListTeamResponses, ClientsSetTeamData, ClientsSetTeamErrors, ClientsSetTeamResponses, ClientsUnarchiveClientData, ClientsUnarchiveClientErrors, ClientsUnarchiveClientResponses, ClientsUpdateClientData, ClientsUpdateClientErrors, ClientsUpdateClientResponses, HealthClockData, HealthClockResponses, HealthHealthData, HealthHealthResponses, InterviewsArchiveInterviewData, InterviewsArchiveInterviewErrors, InterviewsArchiveInterviewResponses, InterviewsCreateInterviewData, InterviewsCreateInterviewErrors, InterviewsCreateInterviewResponses, InterviewsDeviceProfilesData, InterviewsDeviceProfilesResponses, InterviewsGetInterviewData, InterviewsGetInterviewErrors, InterviewsGetInterviewResponses, InterviewsInterviewsSummaryData, InterviewsInterviewsSummaryResponses, InterviewsIssueRespondentLinkData, InterviewsIssueRespondentLinkErrors, InterviewsIssueRespondentLinkResponses, InterviewsListInterviewsData, InterviewsListInterviewsErrors, InterviewsListInterviewsResponses, InterviewsRevokeRespondentLinkData, InterviewsRevokeRespondentLinkErrors, InterviewsRevokeRespondentLinkResponses, InterviewsUnarchiveInterviewData, InterviewsUnarchiveInterviewErrors, InterviewsUnarchiveInterviewResponses, InterviewsUpdateInterviewData, InterviewsUpdateInterviewErrors, InterviewsUpdateInterviewResponses, ProjectsArchiveProjectData, ProjectsArchiveProjectErrors, ProjectsArchiveProjectResponses, ProjectsCreateProjectData, ProjectsCreateProjectErrors, ProjectsCreateProjectResponses, ProjectsGetProjectData, ProjectsGetProjectErrors, ProjectsGetProjectResponses, ProjectsListProjectsData, ProjectsListProjectsErrors, ProjectsListProjectsResponses, ProjectsUnarchiveProjectData, ProjectsUnarchiveProjectErrors, ProjectsUnarchiveProjectResponses, ProjectsUpdateProjectData, ProjectsUpdateProjectErrors, ProjectsUpdateProjectResponses, RecordingsInterviewerCompleteRecordingData, RecordingsInterviewerCompleteRecordingErrors, RecordingsInterviewerCompleteRecordingResponses, RecordingsInterviewerListRecordingsData, RecordingsInterviewerListRecordingsErrors, RecordingsInterviewerListRecordingsResponses, RecordingsInterviewerPutChunkData, RecordingsInterviewerPutChunkErrors, RecordingsInterviewerPutChunkResponses, RecordingsInterviewerStartRecordingData, RecordingsInterviewerStartRecordingErrors, RecordingsInterviewerStartRecordingResponses, RecordingsRespondentCompleteRecordingData, RecordingsRespondentCompleteRecordingErrors, RecordingsRespondentCompleteRecordingResponses, RecordingsRespondentListRecordingsData, RecordingsRespondentListRecordingsResponses, RecordingsRespondentPutChunkData, RecordingsRespondentPutChunkErrors, RecordingsRespondentPutChunkResponses, RecordingsRespondentStartRecordingData, RecordingsRespondentStartRecordingErrors, RecordingsRespondentStartRecordingResponses, RespondentCreateSessionData, RespondentCreateSessionErrors, RespondentCreateSessionResponses, RespondentLinkInfoData, RespondentLinkInfoErrors, RespondentLinkInfoResponses, RespondentRoomTokenData, RespondentRoomTokenResponses, RespondentSourceReportData, RespondentSourceReportErrors, RespondentSourceReportResponses, RespondentStateData, RespondentStateErrors, RespondentStateResponses, ResultsGetArchiveData, ResultsGetArchiveErrors, ResultsGetArchiveResponses, ResultsGetFileData, ResultsGetFileErrors, ResultsGetFileResponses, ResultsGetManifestData, ResultsGetManifestErrors, ResultsGetManifestResponses, ResultsGetMarksCsvData, ResultsGetMarksCsvErrors, ResultsGetMarksCsvResponses, ResultsGetResultsData, ResultsGetResultsErrors, ResultsGetResultsResponses, RoomCreateMarkData, RoomCreateMarkErrors, RoomCreateMarkResponses, RoomEndMarkData, RoomEndMarkErrors, RoomEndMarkResponses, RoomFinishData, RoomFinishErrors, RoomFinishResponses, RoomListMarksData, RoomListMarksErrors, RoomListMarksResponses, RoomOpenRoomData, RoomOpenRoomErrors, RoomOpenRoomResponses, RoomPatchMarkData, RoomPatchMarkErrors, RoomPatchMarkResponses, RoomRoomTokenData, RoomRoomTokenErrors, RoomRoomTokenResponses, RoomStartData, RoomStartErrors, RoomStartResponses, RoomStateData, RoomStateErrors, RoomStateResponses, WebhooksLivekitWebhookData, WebhooksLivekitWebhookResponses, WorkspaceChangeRoleData, WorkspaceChangeRoleErrors, WorkspaceChangeRoleResponses, WorkspaceCreateInviteData, WorkspaceCreateInviteErrors, WorkspaceCreateInviteResponses, WorkspaceCreateMemberData, WorkspaceCreateMemberErrors, WorkspaceCreateMemberResponses, WorkspaceListInvitesData, WorkspaceListInvitesResponses, WorkspaceListMembersData, WorkspaceListMembersResponses, WorkspaceRemoveMemberData, WorkspaceRemoveMemberErrors, WorkspaceRemoveMemberResponses, WorkspaceResetPasswordData, WorkspaceResetPasswordErrors, WorkspaceResetPasswordResponses, WorkspaceRevokeInviteData, WorkspaceRevokeInviteErrors, WorkspaceRevokeInviteResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -400,6 +400,74 @@ export const respondentSourceReport = <ThrowOnError extends boolean = false>(opt
 });
 
 /**
+ * Respondent List Recordings
+ */
+export const recordingsRespondentListRecordings = <ThrowOnError extends boolean = false>(options?: Options<RecordingsRespondentListRecordingsData, ThrowOnError>): RequestResult<RecordingsRespondentListRecordingsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<RecordingsRespondentListRecordingsResponses, unknown, ThrowOnError>({ url: '/api/v1/respondent/recordings', ...options });
+
+/**
+ * Respondent Start Recording
+ */
+export const recordingsRespondentStartRecording = <ThrowOnError extends boolean = false>(options: Options<RecordingsRespondentStartRecordingData, ThrowOnError>): RequestResult<RecordingsRespondentStartRecordingResponses, RecordingsRespondentStartRecordingErrors, ThrowOnError> => (options.client ?? client).post<RecordingsRespondentStartRecordingResponses, RecordingsRespondentStartRecordingErrors, ThrowOnError>({
+    url: '/api/v1/respondent/recordings',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Respondent Put Chunk
+ */
+export const recordingsRespondentPutChunk = <ThrowOnError extends boolean = false>(options: Options<RecordingsRespondentPutChunkData, ThrowOnError>): RequestResult<RecordingsRespondentPutChunkResponses, RecordingsRespondentPutChunkErrors, ThrowOnError> => (options.client ?? client).put<RecordingsRespondentPutChunkResponses, RecordingsRespondentPutChunkErrors, ThrowOnError>({ url: '/api/v1/respondent/recordings/{recording_id}/chunks/{index}', ...options });
+
+/**
+ * Respondent Complete Recording
+ */
+export const recordingsRespondentCompleteRecording = <ThrowOnError extends boolean = false>(options: Options<RecordingsRespondentCompleteRecordingData, ThrowOnError>): RequestResult<RecordingsRespondentCompleteRecordingResponses, RecordingsRespondentCompleteRecordingErrors, ThrowOnError> => (options.client ?? client).post<RecordingsRespondentCompleteRecordingResponses, RecordingsRespondentCompleteRecordingErrors, ThrowOnError>({
+    url: '/api/v1/respondent/recordings/{recording_id}/complete',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Interviewer List Recordings
+ */
+export const recordingsInterviewerListRecordings = <ThrowOnError extends boolean = false>(options: Options<RecordingsInterviewerListRecordingsData, ThrowOnError>): RequestResult<RecordingsInterviewerListRecordingsResponses, RecordingsInterviewerListRecordingsErrors, ThrowOnError> => (options.client ?? client).get<RecordingsInterviewerListRecordingsResponses, RecordingsInterviewerListRecordingsErrors, ThrowOnError>({ url: '/api/v1/interviews/{interview_id}/recordings', ...options });
+
+/**
+ * Interviewer Start Recording
+ */
+export const recordingsInterviewerStartRecording = <ThrowOnError extends boolean = false>(options: Options<RecordingsInterviewerStartRecordingData, ThrowOnError>): RequestResult<RecordingsInterviewerStartRecordingResponses, RecordingsInterviewerStartRecordingErrors, ThrowOnError> => (options.client ?? client).post<RecordingsInterviewerStartRecordingResponses, RecordingsInterviewerStartRecordingErrors, ThrowOnError>({
+    url: '/api/v1/interviews/{interview_id}/recordings',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Interviewer Put Chunk
+ */
+export const recordingsInterviewerPutChunk = <ThrowOnError extends boolean = false>(options: Options<RecordingsInterviewerPutChunkData, ThrowOnError>): RequestResult<RecordingsInterviewerPutChunkResponses, RecordingsInterviewerPutChunkErrors, ThrowOnError> => (options.client ?? client).put<RecordingsInterviewerPutChunkResponses, RecordingsInterviewerPutChunkErrors, ThrowOnError>({ url: '/api/v1/interviews/{interview_id}/recordings/{recording_id}/chunks/{index}', ...options });
+
+/**
+ * Interviewer Complete Recording
+ */
+export const recordingsInterviewerCompleteRecording = <ThrowOnError extends boolean = false>(options: Options<RecordingsInterviewerCompleteRecordingData, ThrowOnError>): RequestResult<RecordingsInterviewerCompleteRecordingResponses, RecordingsInterviewerCompleteRecordingErrors, ThrowOnError> => (options.client ?? client).post<RecordingsInterviewerCompleteRecordingResponses, RecordingsInterviewerCompleteRecordingErrors, ThrowOnError>({
+    url: '/api/v1/interviews/{interview_id}/recordings/{recording_id}/complete',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * Get Results
  */
 export const resultsGetResults = <ThrowOnError extends boolean = false>(options: Options<ResultsGetResultsData, ThrowOnError>): RequestResult<ResultsGetResultsResponses, ResultsGetResultsErrors, ThrowOnError> => (options.client ?? client).get<ResultsGetResultsResponses, ResultsGetResultsErrors, ThrowOnError>({ url: '/api/v1/interviews/{interview_id}/results', ...options });
@@ -437,3 +505,10 @@ export const webhooksLivekitWebhook = <ThrowOnError extends boolean = false>(opt
  * Health
  */
 export const healthHealth = <ThrowOnError extends boolean = false>(options?: Options<HealthHealthData, ThrowOnError>): RequestResult<HealthHealthResponses, unknown, ThrowOnError> => (options?.client ?? client).get<HealthHealthResponses, unknown, ThrowOnError>({ url: '/api/v1/health', ...options });
+
+/**
+ * Clock
+ *
+ * Серверное время для оценки сдвига часов устройства (алгоритм Кристиана, см. RECORDING_AND_SYNC.md §4).
+ */
+export const healthClock = <ThrowOnError extends boolean = false>(options?: Options<HealthClockData, ThrowOnError>): RequestResult<HealthClockResponses, unknown, ThrowOnError> => (options?.client ?? client).get<HealthClockResponses, unknown, ThrowOnError>({ url: '/api/v1/clock', ...options });

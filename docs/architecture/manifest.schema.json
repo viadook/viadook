@@ -2,7 +2,7 @@
   "$defs": {
     "Analysis": {
       "additionalProperties": false,
-      "description": "Место под результаты анализа состояния человека (ещё не заполняется сервисом).\n\nДоговорённость для будущих конвейеров: каждый запуск пишет `analysis/<имя-модели>.jsonl` рядом с файлами интервью,\nодна строка JSON на отрезок: `{\"track_id\", \"offset_ms\", \"end_offset_ms\", \"label\", \"score\", \"model\",\n\"model_version\"}`.",
+      "description": "Где лежат результаты анализа состояния человека (сервис их не создаёт; формат — ANALYSIS_FORMAT.md).\n\nКаждый запуск модели пишет `analysis/<имя-модели>.jsonl` (окна сигналов, `analysis-signals.schema.json`), итоговая\nоценка собирается в `analysis/assessment.json` (`analysis-assessment.schema.json`). Время везде — `offset_ms`.",
       "properties": {
         "status": {
           "const": "not_run",
@@ -17,6 +17,10 @@
           "title": "Record Format",
           "type": "string"
         },
+        "assessment_file": {
+          "title": "Assessment File",
+          "type": "string"
+        },
         "time_base": {
           "title": "Time Base",
           "type": "string"
@@ -26,6 +30,7 @@
         "status",
         "outputs_dir",
         "record_format",
+        "assessment_file",
         "time_base"
       ],
       "title": "Analysis",
@@ -558,15 +563,17 @@
     },
     "Sync": {
       "additionalProperties": false,
+      "description": "Сводка по совмещению основных дорожек. Подробности — в `tracks[].sync`, правила — в RECORDING_AND_SYNC.md.",
       "properties": {
         "method": {
+          "description": "Лучший применённый способ: audio_xcorr — точное совмещение по общему звуку.",
+          "enum": [
+            "server_clock",
+            "client_clock",
+            "audio_xcorr"
+          ],
           "title": "Method",
           "type": "string"
-        },
-        "beeps": {
-          "items": {},
-          "title": "Beeps",
-          "type": "array"
         },
         "estimated_error_ms": {
           "anyOf": [
@@ -577,13 +584,35 @@
               "type": "null"
             }
           ],
+          "description": "Наибольшая оценка ошибки среди совмещённых по звуку дорожек.",
           "title": "Estimated Error Ms"
+        },
+        "primary_tracks": {
+          "title": "Primary Tracks",
+          "type": "integer"
+        },
+        "aligned_tracks": {
+          "title": "Aligned Tracks",
+          "type": "integer"
+        },
+        "max_abs_drift_ppm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Max Abs Drift Ppm"
         }
       },
       "required": [
         "method",
-        "beeps",
-        "estimated_error_ms"
+        "estimated_error_ms",
+        "primary_tracks",
+        "aligned_tracks",
+        "max_abs_drift_ppm"
       ],
       "title": "Sync",
       "type": "object"
@@ -711,8 +740,21 @@
           "type": "integer"
         },
         "origin": {
+          "description": "Кто записал: сервер из WebRTC-потока или устройство участника (качество источника).",
+          "enum": [
+            "server_egress",
+            "client_local"
+          ],
           "title": "Origin",
           "type": "string"
+        },
+        "primary": {
+          "description": "Основная версия дорожки: для анализа и показа берите только такие (запись с устройства, а там, где её нет, серверную).",
+          "title": "Primary",
+          "type": "boolean"
+        },
+        "sync": {
+          "$ref": "#/$defs/TrackSync"
         },
         "file": {
           "description": "Имя файла рядом с manifest.json (в ZIP) и в скачивании.",
@@ -816,6 +858,8 @@
         "kind",
         "segment_no",
         "origin",
+        "primary",
+        "sync",
         "file",
         "mime_type",
         "codec",
@@ -828,12 +872,91 @@
       ],
       "title": "Track",
       "type": "object"
+    },
+    "TrackSync": {
+      "additionalProperties": false,
+      "description": "Как начало файла привязано к шкале сервера.",
+      "properties": {
+        "method": {
+          "enum": [
+            "server_clock",
+            "client_clock",
+            "audio_xcorr"
+          ],
+          "title": "Method",
+          "type": "string"
+        },
+        "error_ms": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Оценка разброса относительно звука сервера (только audio_xcorr).",
+          "title": "Error Ms"
+        },
+        "drift_ppm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Уход часов устройства относительно записи сервера, частей на миллион.",
+          "title": "Drift Ppm"
+        },
+        "confidence": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Confidence"
+        },
+        "clock_rtt_ms": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Круговая задержка обмена, давшего сдвиг часов устройства.",
+          "title": "Clock Rtt Ms"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "method",
+        "error_ms",
+        "drift_ppm",
+        "confidence",
+        "clock_rtt_ms",
+        "warnings"
+      ],
+      "title": "TrackSync",
+      "type": "object"
     }
   },
   "additionalProperties": false,
   "properties": {
     "schema_version": {
-      "const": 2,
+      "const": 3,
       "title": "Schema Version",
       "type": "integer"
     },

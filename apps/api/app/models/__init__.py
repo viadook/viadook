@@ -3,6 +3,8 @@ from app.models.base import Base
 from app.models.interview_data import (
     InterviewEvent,
     InterviewSource,
+    LocalRecording,
+    LocalRecordingChunk,
     Mark,
     RecordingSegment,
     RespondentLink,
@@ -19,6 +21,8 @@ __all__ = [
     "InterviewEvent",
     "InterviewSource",
     "InterviewStage",
+    "LocalRecording",
+    "LocalRecordingChunk",
     "LoginAttempt",
     "Mark",
     "Membership",

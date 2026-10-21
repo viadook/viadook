@@ -6,7 +6,7 @@ import json
 import tempfile
 import uuid
 import zipfile
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -22,17 +22,18 @@ from app.models import (
     Interview,
     InterviewEvent,
     InterviewStage,
+    LocalRecording,
     Mark,
     Project,
     RecordingSegment,
     RespondentSession,
 )
-from app.models.enums import EventType, InterviewStatus, SegmentStatus
+from app.models.enums import EventType, InterviewStatus, RecordingOrigin, SegmentStatus, SyncMethod
 from app.schemas.results import PauseInterval, ResultFileOut, ResultsOut
 from app.services.access import ensure_interview_visible
 from app.storage.base import StorageBackend
 
-MANIFEST_VERSION = 2
+MANIFEST_VERSION = 3
 
 
 @dataclass
@@ -45,6 +46,7 @@ class ResultsData:
     marks: list[Mark]
     stages: dict[uuid.UUID, InterviewStage]
     sessions: list[RespondentSession]
+    local: dict[uuid.UUID, LocalRecording] = field(default_factory=dict)  # segment_id -> запись с устройства
 
     def number(self, seg: RecordingSegment) -> int:
         """Порядковый номер сегмента для пользователя без «дыр» от неудавшихся стартов (в БД segment_no не меняется)."""
@@ -87,7 +89,13 @@ async def load(db: AsyncSession, principal: Principal, interview_id: uuid.UUID) 
             .order_by(RespondentSession.created_at)
         )
     ).all()
+    local = (
+        await db.scalars(
+            select(LocalRecording).where(LocalRecording.interview_id == interview_id, LocalRecording.workspace_id == ws)
+        )
+    ).all()
     return ResultsData(
+        local={r.segment_id: r for r in local},
         interview=interview,
         client_name=client.name if client else "",
         project_name=project.name if project else "",
@@ -104,12 +112,12 @@ def _is_hidden(seg: RecordingSegment) -> bool:
 
 
 def _display_numbers(segments: list[RecordingSegment]) -> dict[uuid.UUID, int]:
-    counters: dict[tuple[str, str, str], int] = {}
+    counters: dict[tuple[str, str, str, str], int] = {}
     numbers: dict[uuid.UUID, int] = {}
-    for seg in sorted(segments, key=lambda s: (s.role, s.device_key, s.source.value, s.segment_no)):
+    for seg in sorted(segments, key=lambda s: (s.role, s.device_key, s.source.value, s.origin, s.segment_no)):
         if _is_hidden(seg):
             continue
-        key = (seg.role, seg.device_key, seg.source.value)
+        key = (seg.role, seg.device_key, seg.source.value, seg.origin)
         counters[key] = counters.get(key, 0) + 1
         numbers[seg.id] = counters[key]
     return numbers
@@ -117,7 +125,8 @@ def _display_numbers(segments: list[RecordingSegment]) -> dict[uuid.UUID, int]:
 
 def file_name(seg: RecordingSegment, number: int | None = None) -> str:
     ext = PurePosixPath(seg.storage_key).suffix if seg.storage_key else ""
-    return f"{seg.role}-{seg.device_key}-{seg.source.value}-{number or seg.segment_no}{ext}"
+    origin = "local-" if seg.origin == RecordingOrigin.CLIENT_LOCAL.value else ""
+    return f"{seg.role}-{seg.device_key}-{seg.source.value}-{origin}{number or seg.segment_no}{ext}"
 
 
 def pauses(data: ResultsData) -> list[PauseInterval]:
@@ -140,7 +149,59 @@ def _has_file(seg: RecordingSegment) -> bool:
     return seg.status != SegmentStatus.FAILED and seg.storage_key is not None and (seg.size_bytes or 0) > 0
 
 
+def _covered(seg: RecordingSegment, others: list[RecordingSegment]) -> bool:
+    """Серверный сегмент почти целиком (≥ 50 %) перекрыт записью с устройства — показывать его вместо неё незачем."""
+    if seg.started_at is None or seg.ended_at is None or seg.ended_at <= seg.started_at:
+        return False
+    covered = 0.0
+    for o in others:
+        if o.started_at is None or o.ended_at is None:
+            continue
+        lo, hi = max(seg.started_at, o.started_at), min(seg.ended_at, o.ended_at)
+        if hi > lo:
+            covered += (hi - lo).total_seconds()
+    return covered >= 0.5 * (seg.ended_at - seg.started_at).total_seconds()
+
+
+def primary_ids(data: ResultsData) -> set[uuid.UUID]:
+    """Какие сегменты считаются основными. Запись с устройства лучше серверной (качество источника, а не канала);
+    серверный сегмент остаётся основным там, где записи с устройства нет."""
+    groups: dict[tuple[str, str, str], list[RecordingSegment]] = {}
+    for seg in data.segments:
+        if _has_file(seg):
+            groups.setdefault((seg.role, seg.device_key, seg.source.value), []).append(seg)
+    result: set[uuid.UUID] = set()
+    for segs in groups.values():
+        local = [s for s in segs if s.origin == RecordingOrigin.CLIENT_LOCAL.value]
+        for seg in segs:
+            if seg.origin == RecordingOrigin.CLIENT_LOCAL.value or not _covered(seg, local):
+                result.add(seg.id)
+    return result
+
+
+def sync_info(data: ResultsData, seg: RecordingSegment) -> dict[str, Any]:
+    rec = data.local.get(seg.id)
+    if rec is None:
+        return {
+            "method": SyncMethod.SERVER_CLOCK.value,
+            "error_ms": None,
+            "drift_ppm": None,
+            "confidence": None,
+            "clock_rtt_ms": None,
+            "warnings": [],
+        }
+    return {
+        "method": rec.sync_method or SyncMethod.CLIENT_CLOCK.value,
+        "error_ms": rec.sync_error_ms,
+        "drift_ppm": rec.sync_drift_ppm,
+        "confidence": rec.sync_confidence,
+        "clock_rtt_ms": rec.clock_rtt_ms,
+        "warnings": (rec.sync_details or {}).get("warnings", []),
+    }
+
+
 def build_results(data: ResultsData) -> ResultsOut:
+    primary = primary_ids(data)
     files = [
         ResultFileOut(
             id=s.id,
@@ -157,6 +218,10 @@ def build_results(data: ResultsData) -> ResultsOut:
             duration_ms=s.duration_ms,
             size_bytes=s.size_bytes,
             available=_has_file(s),
+            origin=s.origin,
+            primary=s.id in primary,
+            sync_method=sync_info(data, s)["method"],
+            sync_error_ms=sync_info(data, s)["error_ms"],
         )
         for s in data.segments
         if not _is_hidden(s)  # неудавшийся старт без данных не показываем
@@ -221,6 +286,7 @@ def build_manifest(data: ResultsData) -> dict[str, Any]:
     i = data.interview
     origin = _origin_ms(data)
     tracks = []
+    primary = primary_ids(data)
     for s in data.segments:
         if not _has_file(s):
             continue
@@ -233,6 +299,8 @@ def build_manifest(data: ResultsData) -> dict[str, Any]:
                 "kind": s.kind.value,
                 "segment_no": data.number(s),
                 "origin": s.origin,
+                "primary": s.id in primary,
+                "sync": sync_info(data, s),
                 "file": file_name(s, data.number(s)),
                 "mime_type": s.mime_type,
                 "codec": s.codec,
@@ -378,13 +446,32 @@ def build_manifest(data: ResultsData) -> dict[str, Any]:
         "marks": marks,
         "events": events,
         "timeline": timeline,
-        "sync": {"method": "server_clock", "beeps": [], "estimated_error_ms": None},
+        "sync": _sync_summary(data, primary),
         "analysis": {
             "status": "not_run",
             "outputs_dir": "analysis/",
             "record_format": "jsonl",
+            "assessment_file": "analysis/assessment.json",
             "time_base": "offset_ms от interview.started_at_ms",
         },
+    }
+
+
+def _sync_summary(data: ResultsData, primary: set[uuid.UUID]) -> dict[str, Any]:
+    """Как совмещены основные дорожки со шкалой сервера и с какой ошибкой (RECORDING_AND_SYNC.md)."""
+    local = [(s, sync_info(data, s)) for s in data.segments if s.id in primary and s.origin == "client_local"]
+    aligned = [info for _, info in local if info["method"] == SyncMethod.AUDIO_XCORR.value]
+    errors = [info["error_ms"] for info in aligned if info["error_ms"] is not None]
+    drifts = [abs(info["drift_ppm"]) for info in aligned if info["drift_ppm"] is not None]
+    method = (
+        SyncMethod.AUDIO_XCORR if aligned else SyncMethod.CLIENT_CLOCK if local else SyncMethod.SERVER_CLOCK
+    ).value
+    return {
+        "method": method,
+        "estimated_error_ms": max(errors) if errors else None,
+        "primary_tracks": sum(1 for s in data.segments if s.id in primary),
+        "aligned_tracks": len(aligned),
+        "max_abs_drift_ppm": max(drifts) if drifts else None,
     }
 
 

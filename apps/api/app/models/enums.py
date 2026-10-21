@@ -85,3 +85,21 @@ class SegmentStatus(StrEnum):
 class TrackKind(StrEnum):
     VIDEO = "video"
     AUDIO = "audio"
+
+
+class LocalRecordingStatus(StrEnum):
+    UPLOADING = "uploading"  # куски ещё приходят
+    READY = "ready"  # все куски на месте, файл собран
+    INCOMPLETE = "incomplete"  # связь с устройством потеряна: собран только непрерывный начальный участок
+    FAILED = "failed"
+
+
+class SyncMethod(StrEnum):
+    SERVER_CLOCK = "server_clock"  # время старта файла задачи записи на сервере
+    CLIENT_CLOCK = "client_clock"  # старт записи на устройстве по оценке сдвига часов устройства
+    AUDIO_XCORR = "audio_xcorr"  # точное совмещение по общему звуку (взаимная корреляция)
+
+
+class RecordingOrigin(StrEnum):
+    SERVER_EGRESS = "server_egress"
+    CLIENT_LOCAL = "client_local"

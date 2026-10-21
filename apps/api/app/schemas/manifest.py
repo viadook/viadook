@@ -1,4 +1,4 @@
-"""Контракт `manifest.json` (schema_version 2) — вход для конвейеров анализа (модели, нейросети, скрипты).
+"""Контракт `manifest.json` (schema_version 3) — вход для конвейеров анализа (модели, нейросети, скрипты).
 
 Правила для читателя:
 * все времена — миллисекунды; `*_ms` без `offset` — Unix UTC по серверным часам, `offset_ms` — от начала интервью
@@ -49,6 +49,17 @@ class Stage(_Strict):
     path: list[str] = Field(description="Названия от группы до этапа: ['Введение', 'Знакомство'].")
 
 
+class TrackSync(_Strict):
+    """Как начало файла привязано к шкале сервера."""
+
+    method: Literal["server_clock", "client_clock", "audio_xcorr"]
+    error_ms: float | None = Field(description="Оценка разброса относительно звука сервера (только audio_xcorr).")
+    drift_ppm: float | None = Field(description="Уход часов устройства относительно записи сервера, частей на миллион.")
+    confidence: float | None
+    clock_rtt_ms: float | None = Field(description="Круговая задержка обмена, давшего сдвиг часов устройства.")
+    warnings: list[str]
+
+
 class Track(_Strict):
     id: str
     role: Literal["respondent", "interviewer"]
@@ -56,7 +67,14 @@ class Track(_Strict):
     source: Literal["camera", "microphone", "screen"]
     kind: Literal["video", "audio"]
     segment_no: int
-    origin: str
+    origin: Literal["server_egress", "client_local"] = Field(
+        description="Кто записал: сервер из WebRTC-потока или устройство участника (качество источника)."
+    )
+    primary: bool = Field(
+        description="Основная версия дорожки: для анализа и показа берите только такие (запись с устройства, а там, "
+        "где её нет, серверную)."
+    )
+    sync: TrackSync
     file: str = Field(description="Имя файла рядом с manifest.json (в ZIP) и в скачивании.")
     mime_type: str | None
     codec: str | None
@@ -128,27 +146,33 @@ class TimelineItem(_Strict):
 
 
 class Sync(_Strict):
-    method: str
-    beeps: list[Any]
-    estimated_error_ms: float | None
+    """Сводка по совмещению основных дорожек. Подробности — в `tracks[].sync`, правила — в RECORDING_AND_SYNC.md."""
+
+    method: Literal["server_clock", "client_clock", "audio_xcorr"] = Field(
+        description="Лучший применённый способ: audio_xcorr — точное совмещение по общему звуку."
+    )
+    estimated_error_ms: float | None = Field(description="Наибольшая оценка ошибки среди совмещённых по звуку дорожек.")
+    primary_tracks: int
+    aligned_tracks: int
+    max_abs_drift_ppm: float | None
 
 
 class Analysis(_Strict):
-    """Место под результаты анализа состояния человека (ещё не заполняется сервисом).
+    """Где лежат результаты анализа состояния человека (сервис их не создаёт; формат — ANALYSIS_FORMAT.md).
 
-    Договорённость для будущих конвейеров: каждый запуск пишет `analysis/<имя-модели>.jsonl` рядом с файлами интервью,
-    одна строка JSON на отрезок: `{"track_id", "offset_ms", "end_offset_ms", "label", "score", "model",
-    "model_version"}`.
+    Каждый запуск модели пишет `analysis/<имя-модели>.jsonl` (окна сигналов, `analysis-signals.schema.json`), итоговая
+    оценка собирается в `analysis/assessment.json` (`analysis-assessment.schema.json`). Время везде — `offset_ms`.
     """
 
     status: Literal["not_run"]
     outputs_dir: str
     record_format: str
+    assessment_file: str
     time_base: str
 
 
 class Manifest(_Strict):
-    schema_version: Literal[2]
+    schema_version: Literal[3]
     clock: Clock
     interview: InterviewInfo
     device_profile: dict[str, Any]

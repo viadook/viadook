@@ -21,6 +21,10 @@ class ResultFileOut(ApiModel):
     duration_ms: int | None
     size_bytes: int | None
     available: bool  # файл есть и его можно смотреть/скачать
+    origin: str  # server_egress | client_local
+    primary: bool  # эту версию дорожки показывает плеер и берёт анализ (локальная, если она есть)
+    sync_method: str | None  # server_clock | client_clock | audio_xcorr
+    sync_error_ms: float | None
 
 
 class PauseInterval(ApiModel):

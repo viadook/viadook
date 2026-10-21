@@ -41,6 +41,30 @@ export type ChangePasswordRequest = {
 };
 
 /**
+ * ChunkAck
+ */
+export type ChunkAck = {
+    /**
+     * Index
+     */
+    index: number;
+    /**
+     * Duplicate
+     *
+     * Этот кусок уже был принят с тем же содержимым.
+     */
+    duplicate: boolean;
+    /**
+     * Received Chunks
+     */
+    received_chunks: number;
+    /**
+     * Received Bytes
+     */
+    received_bytes: number;
+};
+
+/**
  * ClientCreate
  */
 export type ClientCreate = {
@@ -146,6 +170,18 @@ export type ClientTeamIn = {
      * User Ids
      */
     user_ids?: Array<string>;
+};
+
+/**
+ * ClockOut
+ */
+export type ClockOut = {
+    /**
+     * Server Time Ms
+     *
+     * Серверное время (Unix UTC) в миллисекундах, с долями.
+     */
+    server_time_ms: number;
 };
 
 /**
@@ -492,6 +528,133 @@ export type InviteOut = {
      */
     expires_at: string;
 };
+
+/**
+ * LocalRecordingComplete
+ */
+export type LocalRecordingComplete = {
+    /**
+     * Chunk Count
+     *
+     * Сколько кусков записано всего (номера от 0).
+     */
+    chunk_count: number;
+    /**
+     * Total Bytes
+     */
+    total_bytes: number;
+    /**
+     * Duration Ms
+     *
+     * Длительность записи по часам устройства.
+     */
+    duration_ms: number;
+    /**
+     * Sha256
+     *
+     * SHA-256 склеенного файла (hex).
+     */
+    sha256?: string | null;
+};
+
+/**
+ * LocalRecordingIn
+ */
+export type LocalRecordingIn = {
+    source: Source;
+    /**
+     * Mime Type
+     *
+     * Как отдал MediaRecorder, например video/webm;codecs=vp9,opus.
+     */
+    mime_type: string;
+    /**
+     * Has Sync Audio
+     *
+     * В файле есть звук микрофона для точного совмещения со шкалой.
+     */
+    has_sync_audio?: boolean;
+    /**
+     * Started At Ms
+     *
+     * Момент старта MediaRecorder в серверных часах: время устройства плюс измеренный сдвиг часов.
+     */
+    started_at_ms: number;
+    /**
+     * Clock Offset Ms
+     *
+     * Сдвиг часов устройства относительно сервера (оценка).
+     */
+    clock_offset_ms?: number | null;
+    /**
+     * Clock Rtt Ms
+     *
+     * Круговая задержка обмена, давшего оценку сдвига.
+     */
+    clock_rtt_ms?: number | null;
+};
+
+/**
+ * LocalRecordingOut
+ */
+export type LocalRecordingOut = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Segment Id
+     */
+    segment_id: string;
+    source: Source;
+    kind: TrackKind;
+    /**
+     * Segment No
+     */
+    segment_no: number;
+    status: LocalRecordingStatus;
+    /**
+     * Chunk Count
+     *
+     * Число кусков; известно после завершения.
+     */
+    chunk_count: number | null;
+    /**
+     * Received Chunks
+     */
+    received_chunks: number;
+    /**
+     * Received Bytes
+     */
+    received_bytes: number;
+    /**
+     * Received Ranges
+     *
+     * Номера принятых кусков отрезками [от, до] включительно: клиент знает, что докачивать.
+     */
+    received_ranges: Array<Array<number>>;
+    /**
+     * Chunk Max Bytes
+     */
+    chunk_max_bytes: number;
+    /**
+     * Started At
+     */
+    started_at: string | null;
+    /**
+     * Duration Ms
+     */
+    duration_ms: number | null;
+    /**
+     * Size Bytes
+     */
+    size_bytes: number | null;
+};
+
+/**
+ * LocalRecordingStatus
+ */
+export type LocalRecordingStatus = 'uploading' | 'ready' | 'incomplete' | 'failed';
 
 /**
  * LoginRequest
@@ -1056,6 +1219,22 @@ export type ResultFileOut = {
      * Available
      */
     available: boolean;
+    /**
+     * Origin
+     */
+    origin: string;
+    /**
+     * Primary
+     */
+    primary: boolean;
+    /**
+     * Sync Method
+     */
+    sync_method: string | null;
+    /**
+     * Sync Error Ms
+     */
+    sync_error_ms: number | null;
 };
 
 /**
@@ -2827,6 +3006,259 @@ export type RespondentSourceReportResponses = {
 
 export type RespondentSourceReportResponse = RespondentSourceReportResponses[keyof RespondentSourceReportResponses];
 
+export type RecordingsRespondentListRecordingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/respondent/recordings';
+};
+
+export type RecordingsRespondentListRecordingsResponses = {
+    /**
+     * Response Recordings Respondent List Recordings
+     *
+     * Successful Response
+     */
+    200: Array<LocalRecordingOut>;
+};
+
+export type RecordingsRespondentListRecordingsResponse = RecordingsRespondentListRecordingsResponses[keyof RecordingsRespondentListRecordingsResponses];
+
+export type RecordingsRespondentStartRecordingData = {
+    body: LocalRecordingIn;
+    path?: never;
+    query?: never;
+    url: '/api/v1/respondent/recordings';
+};
+
+export type RecordingsRespondentStartRecordingErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RecordingsRespondentStartRecordingError = RecordingsRespondentStartRecordingErrors[keyof RecordingsRespondentStartRecordingErrors];
+
+export type RecordingsRespondentStartRecordingResponses = {
+    /**
+     * Successful Response
+     */
+    201: LocalRecordingOut;
+};
+
+export type RecordingsRespondentStartRecordingResponse = RecordingsRespondentStartRecordingResponses[keyof RecordingsRespondentStartRecordingResponses];
+
+export type RecordingsRespondentPutChunkData = {
+    body?: never;
+    headers?: {
+        /**
+         * X-Content-Sha256
+         */
+        'x-content-sha256'?: string | null;
+    };
+    path: {
+        /**
+         * Recording Id
+         */
+        recording_id: string;
+        /**
+         * Index
+         */
+        index: number;
+    };
+    query?: never;
+    url: '/api/v1/respondent/recordings/{recording_id}/chunks/{index}';
+};
+
+export type RecordingsRespondentPutChunkErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RecordingsRespondentPutChunkError = RecordingsRespondentPutChunkErrors[keyof RecordingsRespondentPutChunkErrors];
+
+export type RecordingsRespondentPutChunkResponses = {
+    /**
+     * Successful Response
+     */
+    200: ChunkAck;
+};
+
+export type RecordingsRespondentPutChunkResponse = RecordingsRespondentPutChunkResponses[keyof RecordingsRespondentPutChunkResponses];
+
+export type RecordingsRespondentCompleteRecordingData = {
+    body: LocalRecordingComplete;
+    path: {
+        /**
+         * Recording Id
+         */
+        recording_id: string;
+    };
+    query?: never;
+    url: '/api/v1/respondent/recordings/{recording_id}/complete';
+};
+
+export type RecordingsRespondentCompleteRecordingErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RecordingsRespondentCompleteRecordingError = RecordingsRespondentCompleteRecordingErrors[keyof RecordingsRespondentCompleteRecordingErrors];
+
+export type RecordingsRespondentCompleteRecordingResponses = {
+    /**
+     * Successful Response
+     */
+    200: LocalRecordingOut;
+};
+
+export type RecordingsRespondentCompleteRecordingResponse = RecordingsRespondentCompleteRecordingResponses[keyof RecordingsRespondentCompleteRecordingResponses];
+
+export type RecordingsInterviewerListRecordingsData = {
+    body?: never;
+    path: {
+        /**
+         * Interview Id
+         */
+        interview_id: string;
+    };
+    query?: never;
+    url: '/api/v1/interviews/{interview_id}/recordings';
+};
+
+export type RecordingsInterviewerListRecordingsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RecordingsInterviewerListRecordingsError = RecordingsInterviewerListRecordingsErrors[keyof RecordingsInterviewerListRecordingsErrors];
+
+export type RecordingsInterviewerListRecordingsResponses = {
+    /**
+     * Response Recordings Interviewer List Recordings
+     *
+     * Successful Response
+     */
+    200: Array<LocalRecordingOut>;
+};
+
+export type RecordingsInterviewerListRecordingsResponse = RecordingsInterviewerListRecordingsResponses[keyof RecordingsInterviewerListRecordingsResponses];
+
+export type RecordingsInterviewerStartRecordingData = {
+    body: LocalRecordingIn;
+    path: {
+        /**
+         * Interview Id
+         */
+        interview_id: string;
+    };
+    query?: never;
+    url: '/api/v1/interviews/{interview_id}/recordings';
+};
+
+export type RecordingsInterviewerStartRecordingErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RecordingsInterviewerStartRecordingError = RecordingsInterviewerStartRecordingErrors[keyof RecordingsInterviewerStartRecordingErrors];
+
+export type RecordingsInterviewerStartRecordingResponses = {
+    /**
+     * Successful Response
+     */
+    201: LocalRecordingOut;
+};
+
+export type RecordingsInterviewerStartRecordingResponse = RecordingsInterviewerStartRecordingResponses[keyof RecordingsInterviewerStartRecordingResponses];
+
+export type RecordingsInterviewerPutChunkData = {
+    body?: never;
+    headers?: {
+        /**
+         * X-Content-Sha256
+         */
+        'x-content-sha256'?: string | null;
+    };
+    path: {
+        /**
+         * Interview Id
+         */
+        interview_id: string;
+        /**
+         * Recording Id
+         */
+        recording_id: string;
+        /**
+         * Index
+         */
+        index: number;
+    };
+    query?: never;
+    url: '/api/v1/interviews/{interview_id}/recordings/{recording_id}/chunks/{index}';
+};
+
+export type RecordingsInterviewerPutChunkErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RecordingsInterviewerPutChunkError = RecordingsInterviewerPutChunkErrors[keyof RecordingsInterviewerPutChunkErrors];
+
+export type RecordingsInterviewerPutChunkResponses = {
+    /**
+     * Successful Response
+     */
+    200: ChunkAck;
+};
+
+export type RecordingsInterviewerPutChunkResponse = RecordingsInterviewerPutChunkResponses[keyof RecordingsInterviewerPutChunkResponses];
+
+export type RecordingsInterviewerCompleteRecordingData = {
+    body: LocalRecordingComplete;
+    path: {
+        /**
+         * Interview Id
+         */
+        interview_id: string;
+        /**
+         * Recording Id
+         */
+        recording_id: string;
+    };
+    query?: never;
+    url: '/api/v1/interviews/{interview_id}/recordings/{recording_id}/complete';
+};
+
+export type RecordingsInterviewerCompleteRecordingErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RecordingsInterviewerCompleteRecordingError = RecordingsInterviewerCompleteRecordingErrors[keyof RecordingsInterviewerCompleteRecordingErrors];
+
+export type RecordingsInterviewerCompleteRecordingResponses = {
+    /**
+     * Successful Response
+     */
+    200: LocalRecordingOut;
+};
+
+export type RecordingsInterviewerCompleteRecordingResponse = RecordingsInterviewerCompleteRecordingResponses[keyof RecordingsInterviewerCompleteRecordingResponses];
+
 export type ResultsGetResultsData = {
     body?: never;
     path: {
@@ -3015,3 +3447,19 @@ export type HealthHealthResponses = {
 };
 
 export type HealthHealthResponse = HealthHealthResponses[keyof HealthHealthResponses];
+
+export type HealthClockData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/clock';
+};
+
+export type HealthClockResponses = {
+    /**
+     * Successful Response
+     */
+    200: ClockOut;
+};
+
+export type HealthClockResponse = HealthClockResponses[keyof HealthClockResponses];

@@ -10,6 +10,7 @@ from app.routers import (
     health,
     interviews,
     projects,
+    recordings,
     respondent,
     results,
     room,
@@ -27,14 +28,17 @@ def operation_id(route: APIRoute) -> str:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    # Фоновая сверка состояний интервью подключается здесь
+    # Фоновая сверка состояний интервью и обработка записей с устройств подключаются здесь
+    from app.workers.postprocess import start_postprocess, stop_postprocess
     from app.workers.reconciler import start_reconciler, stop_reconciler
 
     task = start_reconciler()
+    post = start_postprocess()
     try:
         yield
     finally:
         await stop_reconciler(task)
+        await stop_postprocess(post)
 
 
 def create_app() -> FastAPI:
@@ -51,6 +55,7 @@ def create_app() -> FastAPI:
         interviews,
         room,
         respondent,
+        recordings,
         results,
         webhooks,
         health,

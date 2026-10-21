@@ -6,6 +6,9 @@ ENV PYTHONUNBUFFERED=1 \
     UV_LINK_MODE=copy \
     UV_PROJECT_ENVIRONMENT=/srv/.venv \
     PATH="/srv/.venv/bin:$PATH"
+# ffmpeg — внешняя программа для записей с устройств (docs/LICENSES.md: выбор сборки за владельцем продукта)
+ARG INSTALL_FFMPEG=true
+RUN if [ "$INSTALL_FFMPEG" = "true" ]; then       apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*;     fi
 COPY --from=ghcr.io/astral-sh/uv:0.12.24 /uv /usr/local/bin/uv
 WORKDIR /srv
 # Зависимости отдельным слоем: пересобираются только при изменении lock-файла

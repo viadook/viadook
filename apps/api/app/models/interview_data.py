@@ -7,7 +7,10 @@ from typing import Any
 from sqlalchemy import (
     JSON,
     BigInteger,
+    Boolean,
     DateTime,
+    Float,
+    ForeignKey,
     ForeignKeyConstraint,
     Index,
     Integer,
@@ -19,7 +22,17 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, created_col, pk, str_enum
-from app.models.enums import Actor, EventType, MarkKind, SegmentStatus, Source, SourceState, TrackKind
+from app.models.enums import (
+    Actor,
+    EventType,
+    LocalRecordingStatus,
+    MarkKind,
+    RecordingOrigin,
+    SegmentStatus,
+    Source,
+    SourceState,
+    TrackKind,
+)
 
 
 def _interview_fk() -> ForeignKeyConstraint:
@@ -113,7 +126,7 @@ class RecordingSegment(Base):
     __tablename__ = "recording_segments"
     __table_args__ = (
         _interview_fk(),
-        UniqueConstraint("interview_id", "device_key", "role", "source", "segment_no"),
+        UniqueConstraint("interview_id", "device_key", "role", "source", "origin", "segment_no"),
     )
     id: Mapped[uuid.UUID] = pk()
     workspace_id: Mapped[uuid.UUID] = mapped_column(Uuid)
@@ -123,7 +136,7 @@ class RecordingSegment(Base):
     source: Mapped[Source] = mapped_column(str_enum(Source))
     kind: Mapped[TrackKind] = mapped_column(str_enum(TrackKind))
     segment_no: Mapped[int] = mapped_column(Integer)
-    origin: Mapped[str] = mapped_column(String(24), default="server_egress")  # server_egress | client_local (P2)
+    origin: Mapped[str] = mapped_column(String(24), default=RecordingOrigin.SERVER_EGRESS.value)
     track_sid: Mapped[str | None] = mapped_column(String(64))
     egress_id: Mapped[str | None] = mapped_column(String(64), index=True)
     storage_key: Mapped[str | None] = mapped_column(String(500))
@@ -135,4 +148,56 @@ class RecordingSegment(Base):
     duration_ms: Mapped[int | None] = mapped_column(BigInteger)
     size_bytes: Mapped[int | None] = mapped_column(BigInteger)
     error: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = created_col()
+
+
+class LocalRecording(Base):
+    """Запись на устройстве участника: куски приходят по одному, при завершении склеиваются в файл сегмента.
+
+    Сегмент (`recording_segments`, origin = client_local) создаётся сразу и обновляется по мере загрузки,
+    поэтому результаты, манифест и плеер видят локальную запись так же, как серверную.
+    """
+
+    __tablename__ = "local_recordings"
+    __table_args__ = (_interview_fk(),)
+    id: Mapped[uuid.UUID] = pk()
+    workspace_id: Mapped[uuid.UUID] = mapped_column(Uuid)
+    interview_id: Mapped[uuid.UUID] = mapped_column(Uuid, index=True)
+    segment_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("recording_segments.id"), unique=True)
+    # Кто пишет: респондент (его сессия) или интервьюер (аккаунт)
+    respondent_session_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("respondent_sessions.id"))
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    status: Mapped[LocalRecordingStatus] = mapped_column(
+        str_enum(LocalRecordingStatus), default=LocalRecordingStatus.UPLOADING
+    )
+    mime_type: Mapped[str] = mapped_column(String(100))
+    has_sync_audio: Mapped[bool] = mapped_column(Boolean, default=False)  # в файле есть звук микрофона для совмещения
+    # Старт записи по часам сервера, оценка устройства: сдвиг часов измерен до старта (CLIENT_CLOCK)
+    client_started_ms: Mapped[float] = mapped_column(Float)
+    clock_offset_ms: Mapped[float | None] = mapped_column(Float)
+    clock_rtt_ms: Mapped[float | None] = mapped_column(Float)
+    chunk_count: Mapped[int | None] = mapped_column(Integer)  # известно после complete
+    received_chunks: Mapped[int] = mapped_column(Integer, default=0)
+    received_bytes: Mapped[int] = mapped_column(BigInteger, default=0)
+    sha256: Mapped[str | None] = mapped_column(String(64))
+    # Результат совмещения со шкалой сервера (SYNC): метод, поправка к старту, дрейф, оценка ошибки
+    sync_method: Mapped[str | None] = mapped_column(String(24))
+    sync_offset_ms: Mapped[float | None] = mapped_column(Float)  # прибавлена к client_started_ms
+    sync_drift_ppm: Mapped[float | None] = mapped_column(Float)
+    sync_error_ms: Mapped[float | None] = mapped_column(Float)
+    sync_confidence: Mapped[float | None] = mapped_column(Float)
+    sync_details: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    sync_attempts: Mapped[int] = mapped_column(Integer, default=0)
+    sync_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = created_col()
+    updated_at: Mapped[datetime] = created_col()
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class LocalRecordingChunk(Base):
+    __tablename__ = "local_recording_chunks"
+    recording_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("local_recordings.id"), primary_key=True)
+    idx: Mapped[int] = mapped_column(Integer, primary_key=True)
+    size_bytes: Mapped[int] = mapped_column(BigInteger)
+    sha256: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = created_col()

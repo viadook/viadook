@@ -2307,6 +2307,430 @@
     }
    }
   },
+  "/api/v1/respondent/recordings": {
+   "get": {
+    "tags": [
+     "recordings"
+    ],
+    "summary": "Respondent List Recordings",
+    "operationId": "recordings_respondent_list_recordings",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/LocalRecordingOut"
+         },
+         "type": "array",
+         "title": "Response Recordings Respondent List Recordings"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "recordings"
+    ],
+    "summary": "Respondent Start Recording",
+    "operationId": "recordings_respondent_start_recording",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LocalRecordingIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LocalRecordingOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/respondent/recordings/{recording_id}/chunks/{index}": {
+   "put": {
+    "tags": [
+     "recordings"
+    ],
+    "summary": "Respondent Put Chunk",
+    "operationId": "recordings_respondent_put_chunk",
+    "parameters": [
+     {
+      "name": "recording_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Recording Id"
+      }
+     },
+     {
+      "name": "index",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Index"
+      }
+     },
+     {
+      "name": "x-content-sha256",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Content-Sha256"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ChunkAck"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/respondent/recordings/{recording_id}/complete": {
+   "post": {
+    "tags": [
+     "recordings"
+    ],
+    "summary": "Respondent Complete Recording",
+    "operationId": "recordings_respondent_complete_recording",
+    "parameters": [
+     {
+      "name": "recording_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Recording Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LocalRecordingComplete"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LocalRecordingOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/interviews/{interview_id}/recordings": {
+   "get": {
+    "tags": [
+     "recordings"
+    ],
+    "summary": "Interviewer List Recordings",
+    "operationId": "recordings_interviewer_list_recordings",
+    "parameters": [
+     {
+      "name": "interview_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Interview Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/LocalRecordingOut"
+         },
+         "title": "Response Recordings Interviewer List Recordings"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "recordings"
+    ],
+    "summary": "Interviewer Start Recording",
+    "operationId": "recordings_interviewer_start_recording",
+    "parameters": [
+     {
+      "name": "interview_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Interview Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LocalRecordingIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LocalRecordingOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/interviews/{interview_id}/recordings/{recording_id}/chunks/{index}": {
+   "put": {
+    "tags": [
+     "recordings"
+    ],
+    "summary": "Interviewer Put Chunk",
+    "operationId": "recordings_interviewer_put_chunk",
+    "parameters": [
+     {
+      "name": "interview_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Interview Id"
+      }
+     },
+     {
+      "name": "recording_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Recording Id"
+      }
+     },
+     {
+      "name": "index",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Index"
+      }
+     },
+     {
+      "name": "x-content-sha256",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Content-Sha256"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ChunkAck"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/interviews/{interview_id}/recordings/{recording_id}/complete": {
+   "post": {
+    "tags": [
+     "recordings"
+    ],
+    "summary": "Interviewer Complete Recording",
+    "operationId": "recordings_interviewer_complete_recording",
+    "parameters": [
+     {
+      "name": "interview_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Interview Id"
+      }
+     },
+     {
+      "name": "recording_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Recording Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LocalRecordingComplete"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LocalRecordingOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/interviews/{interview_id}/results": {
    "get": {
     "tags": [
@@ -2576,6 +3000,29 @@
      }
     }
    }
+  },
+  "/api/v1/clock": {
+   "get": {
+    "tags": [
+     "health",
+     "clock"
+    ],
+    "summary": "Clock",
+    "description": "Серверное время для оценки сдвига часов устройства (алгоритм Кристиана, см. RECORDING_AND_SYNC.md §4).",
+    "operationId": "health_clock",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ClockOut"
+        }
+       }
+      }
+     }
+    }
+   }
   }
  },
  "components": {
@@ -2634,6 +3081,35 @@
      "new_password"
     ],
     "title": "ChangePasswordRequest"
+   },
+   "ChunkAck": {
+    "properties": {
+     "index": {
+      "type": "integer",
+      "title": "Index"
+     },
+     "duplicate": {
+      "type": "boolean",
+      "title": "Duplicate",
+      "description": "Этот кусок уже был принят с тем же содержимым."
+     },
+     "received_chunks": {
+      "type": "integer",
+      "title": "Received Chunks"
+     },
+     "received_bytes": {
+      "type": "integer",
+      "title": "Received Bytes"
+     }
+    },
+    "type": "object",
+    "required": [
+     "index",
+     "duplicate",
+     "received_chunks",
+     "received_bytes"
+    ],
+    "title": "ChunkAck"
    },
    "ClientCreate": {
     "properties": {
@@ -2825,6 +3301,20 @@
     },
     "type": "object",
     "title": "ClientTeamIn"
+   },
+   "ClockOut": {
+    "properties": {
+     "server_time_ms": {
+      "type": "number",
+      "title": "Server Time Ms",
+      "description": "Серверное время (Unix UTC) в миллисекундах, с долями."
+     }
+    },
+    "type": "object",
+    "required": [
+     "server_time_ms"
+    ],
+    "title": "ClockOut"
    },
    "Device": {
     "type": "string",
@@ -3507,6 +3997,228 @@
      "expires_at"
     ],
     "title": "InviteOut"
+   },
+   "LocalRecordingComplete": {
+    "properties": {
+     "chunk_count": {
+      "type": "integer",
+      "minimum": 1.0,
+      "title": "Chunk Count",
+      "description": "Сколько кусков записано всего (номера от 0)."
+     },
+     "total_bytes": {
+      "type": "integer",
+      "minimum": 1.0,
+      "title": "Total Bytes"
+     },
+     "duration_ms": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Duration Ms",
+      "description": "Длительность записи по часам устройства."
+     },
+     "sha256": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 64,
+        "minLength": 64
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sha256",
+      "description": "SHA-256 склеенного файла (hex)."
+     }
+    },
+    "type": "object",
+    "required": [
+     "chunk_count",
+     "total_bytes",
+     "duration_ms"
+    ],
+    "title": "LocalRecordingComplete"
+   },
+   "LocalRecordingIn": {
+    "properties": {
+     "source": {
+      "$ref": "#/components/schemas/Source"
+     },
+     "mime_type": {
+      "type": "string",
+      "maxLength": 100,
+      "title": "Mime Type",
+      "description": "Как отдал MediaRecorder, например video/webm;codecs=vp9,opus."
+     },
+     "has_sync_audio": {
+      "type": "boolean",
+      "title": "Has Sync Audio",
+      "description": "В файле есть звук микрофона для точного совмещения со шкалой.",
+      "default": false
+     },
+     "started_at_ms": {
+      "type": "number",
+      "title": "Started At Ms",
+      "description": "Момент старта MediaRecorder в серверных часах: время устройства плюс измеренный сдвиг часов."
+     },
+     "clock_offset_ms": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Clock Offset Ms",
+      "description": "Сдвиг часов устройства относительно сервера (оценка)."
+     },
+     "clock_rtt_ms": {
+      "anyOf": [
+       {
+        "type": "number",
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Clock Rtt Ms",
+      "description": "Круговая задержка обмена, давшего оценку сдвига."
+     }
+    },
+    "type": "object",
+    "required": [
+     "source",
+     "mime_type",
+     "started_at_ms"
+    ],
+    "title": "LocalRecordingIn"
+   },
+   "LocalRecordingOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "segment_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Segment Id"
+     },
+     "source": {
+      "$ref": "#/components/schemas/Source"
+     },
+     "kind": {
+      "$ref": "#/components/schemas/TrackKind"
+     },
+     "segment_no": {
+      "type": "integer",
+      "title": "Segment No"
+     },
+     "status": {
+      "$ref": "#/components/schemas/LocalRecordingStatus"
+     },
+     "chunk_count": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Chunk Count",
+      "description": "Число кусков; известно после завершения."
+     },
+     "received_chunks": {
+      "type": "integer",
+      "title": "Received Chunks"
+     },
+     "received_bytes": {
+      "type": "integer",
+      "title": "Received Bytes"
+     },
+     "received_ranges": {
+      "items": {
+       "items": {
+        "type": "integer"
+       },
+       "type": "array"
+      },
+      "type": "array",
+      "title": "Received Ranges",
+      "description": "Номера принятых кусков отрезками [от, до] включительно: клиент знает, что докачивать."
+     },
+     "chunk_max_bytes": {
+      "type": "integer",
+      "title": "Chunk Max Bytes"
+     },
+     "started_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Started At"
+     },
+     "duration_ms": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Duration Ms"
+     },
+     "size_bytes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Size Bytes"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "segment_id",
+     "source",
+     "kind",
+     "segment_no",
+     "status",
+     "chunk_count",
+     "received_chunks",
+     "received_bytes",
+     "received_ranges",
+     "chunk_max_bytes",
+     "started_at",
+     "duration_ms",
+     "size_bytes"
+    ],
+    "title": "LocalRecordingOut"
+   },
+   "LocalRecordingStatus": {
+    "type": "string",
+    "enum": [
+     "uploading",
+     "ready",
+     "incomplete",
+     "failed"
+    ],
+    "title": "LocalRecordingStatus"
    },
    "LoginRequest": {
     "properties": {
@@ -4514,6 +5226,36 @@
      "available": {
       "type": "boolean",
       "title": "Available"
+     },
+     "origin": {
+      "type": "string",
+      "title": "Origin"
+     },
+     "primary": {
+      "type": "boolean",
+      "title": "Primary"
+     },
+     "sync_method": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sync Method"
+     },
+     "sync_error_ms": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sync Error Ms"
      }
     },
     "type": "object",
@@ -4531,7 +5273,11 @@
      "ended_at",
      "duration_ms",
      "size_bytes",
-     "available"
+     "available",
+     "origin",
+     "primary",
+     "sync_method",
+     "sync_error_ms"
     ],
     "title": "ResultFileOut"
    },
