@@ -44,6 +44,8 @@ erDiagram
 | `interview_events` | таймлайн событий (источник правды о ходе) | seq (1,2,3… в рамках интервью), at, type, actor, payload (jsonb) |
 | `marks` | метки интервьюера | kind (`interval`/`point`), stage_id?, label?, comment?, started_at, ended_at?, created_by |
 | `recording_segments` | файлы дорожек | role (`respondent`/`interviewer`), device_key, source, kind, segment_no, origin (`server_egress`/`client_local`), track_sid, egress_id, storage_key, mime_type, status (`recording`/`completed`/`failed`), started_at, ended_at, duration_ms, size_bytes, error |
+| `local_recordings` | запись на устройстве участника: приём кусков и результат совмещения (`LOCAL_RECORDING.md`) | segment_id (уникален; сегмент `client_local`), respondent_session_id? / user_id? (кто пишет), status (`uploading`/`ready`/`incomplete`/`failed`), mime_type, has_sync_audio, client_started_ms, clock_offset_ms, clock_rtt_ms, chunk_count?, received_chunks, received_bytes, sha256?, sync_method (`client_clock`/`audio_xcorr`), sync_offset_ms, sync_drift_ppm, sync_error_ms, sync_confidence, sync_details (jsonb), sync_attempts, sync_checked_at, completed_at |
+| `local_recording_chunks` | принятые куски (удаляются после склейки) | recording_id, idx (вместе — ключ), size_bytes, sha256 |
 
 ### Статусы интервью (`interviews.status`)
 `planned` · `waiting` · `running` · `paused` · `finished`. «Идёт» = `waiting|running|paused` (BR-10).
@@ -52,7 +54,7 @@ erDiagram
 `interview_opened`, `interview_started`, `interview_finished`, `respondent_joined`, `respondent_left`,
 `respondent_dropped` (обрыв), `interviewer_joined`, `interviewer_left`, `source_live`, `source_lost`
 (payload: device, source, reason), `interview_paused`, `interview_resumed`, `recording_started`,
-`recording_stopped`, `sync_beep` (P1), `mark_created`, `mark_updated`.
+`recording_stopped`, `sync_beep` (зарезервирован, не используется), `mark_created`, `mark_updated`.
 Каждое событие: `seq` растёт на 1 под блокировкой строки интервью, поэтому клиент запрашивает «всё после seq N» и
 не теряет события.
 
@@ -68,5 +70,5 @@ erDiagram
 
 ## Индексы и ограничения
 Уникальны: `users.email`, `*_token_hash`, `(interview_id, seq)` в событиях, `(interview_id, device_key, source)` в источниках,
-`(interview_id, device_key, role, source, segment_no)` в сегментах. Составной ключ интервью `(workspace_id, id)` используется
+`(interview_id, device_key, role, source, origin, segment_no)` в сегментах (серверные и с устройства нумеруются отдельно). Составной ключ интервью `(workspace_id, id)` используется
 во внешних ключах дочерних таблиц, чтобы строка не могла указать на интервью другого пространства.

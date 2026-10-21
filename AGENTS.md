@@ -31,7 +31,9 @@ make migrate      Alembic upgrade head                     make seed  демо-�
 | Право, роль, изоляция, команды клиентов | docs/architecture/ACCESS.md |
 | Сущности, схема БД | docs/architecture/DOMAIN_MODEL.md |
 | Статусы, пауза, события, таймеры этапов | docs/architecture/ARCHITECTURE.md §3, docs/product/BUSINESS_RULES.md |
-| Запись, файлы, манифест | docs/architecture/RECORDING_AND_SYNC.md, docs/architecture/DATA_EXPORT.md |
+| Запись, синхронизация времени, файлы, манифест | docs/architecture/RECORDING_AND_SYNC.md, docs/architecture/DATA_EXPORT.md |
+| Запись на устройстве участника (куски, склейка) | docs/architecture/LOCAL_RECORDING.md |
+| Результаты анализа (сигналы, оценка, эпизоды) | docs/architecture/ANALYSIS_FORMAT.md |
 | API, ошибки | docs/architecture/API.md |
 | Интерфейс | DESIGN.md, apps/web/AGENTS.md |
 | Логотип и фирменный цвет | brand/README.md |

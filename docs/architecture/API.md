@@ -68,20 +68,33 @@
 | `GET /respondent/state?after=` | урезанное состояние: статус, какие источники live, причина паузы |
 | `POST /respondent/source-reports` | сообщение клиента о причине (`user_stopped`, `device_error`…) — подсказка, решает сервер |
 
+## Запись на устройстве (подробно — LOCAL_RECORDING.md)
+Респондент — с префиксом `/respondent` (Bearer-токен сессии); интервьюер — те же маршруты под `/interviews/{id}` (cookie и CSRF).
+| Эндпоинт | Назначение |
+|---|---|
+| `POST /respondent/recordings` | создать запись источника: формат, время старта по серверным часам, сдвиг часов и его точность |
+| `PUT /respondent/recordings/{id}/chunks/{index}` | принять кусок (байты, `X-Content-SHA256`); повтор безопасен |
+| `POST /respondent/recordings/{id}/complete` | закрыть запись: число кусков, размер, длительность; склейка и ремукс |
+| `GET /respondent/recordings` | свои записи: статус, принятые отрезки номеров |
+| `POST·PUT·POST·GET /interviews/{id}/recordings…` | то же для интервьюера (камера и микрофон) |
+
 ## Результаты
 | Эндпоинт | Назначение |
 |---|---|
-| `GET /interviews/{id}/results` | список файлов (устройство, источник, сегмент, длительность, размер), число файлов, метки, паузы |
+| `GET /interviews/{id}/results` | список файлов (устройство, источник, происхождение, основной ли, способ совмещения и ошибка, сегмент, длительность, размер), число файлов, метки, паузы |
 | `GET /interviews/{id}/files/{file_id}` | файл, `Range`/`206` |
-| `GET /interviews/{id}/manifest.json` | манифест (RECORDING_AND_SYNC.md §5) |
+| `GET /interviews/{id}/manifest.json` | манифест (DATA_EXPORT.md, RECORDING_AND_SYNC.md §4) |
 | `GET /interviews/{id}/marks.csv` | метки в CSV |
 | `GET /interviews/{id}/archive.zip` (P1) | все файлы дорожек, `manifest.json` и `marks.csv` одним архивом (без сжатия) |
 
 ## Служебное
-`GET /health` · `POST /webhooks/livekit` (подпись JWT от LiveKit, без cookie).
+`GET /health` · `GET /clock` (серверное время в мс для оценки сдвига часов устройства, без авторизации) · `POST /webhooks/livekit` (подпись JWT от LiveKit, без cookie).
 
 ## Коды ошибок (основные)
 `unauthorized` 401 · `forbidden` 403 · `not_found` 404 · `validation_error` 422 · `too_many_attempts` 429 ·
 `invalid_credentials` 401 · `invite_invalid` 404 · `source_missing` 409 · `invalid_state` 409 · `interview_in_progress` 409 ·
 `name_taken` 409 · `last_admin` 409 · `cannot_remove_self` 409 · `invalid_cursor` 422 ·
 `not_lead` 403 · `link_expired` 410 · `consent_required` 422 · `profile_unavailable` 422 · `unsupported_device` 422.
+Запись на устройстве: `local_recording_disabled` 409 · `source_not_allowed` 422 · `unsupported_format` 422 · `clock_invalid` 422 ·
+`interview_not_started` 409 · `upload_window_closed` 410 · `chunk_index_invalid` 422 · `chunk_size_invalid` 422 · `checksum_mismatch` 422 ·
+`chunk_conflict` 409 · `recording_closed` 409 · `recording_too_large` 422 · `chunks_missing` 409 · `chunk_count_mismatch` 409.
