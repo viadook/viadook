@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ApiError } from "@/lib/api";
 import { MemoryChunkStore, type RecordingJournal } from "./chunk-store";
 import { FakeTransport, journal } from "./test-helpers";
-import { sha256Hex, Uploader } from "./uploader";
+import { sha256Hex, Uploader, type UploadProgress } from "./uploader";
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, Math.min(ms, 3)));
 
@@ -77,6 +77,47 @@ describe("Uploader", () => {
     await uploader.idle();
     expect(transport.chunks).toEqual([]);
     expect(await store.listJournals("s")).toEqual([]);
+  });
+
+  it("при прочих 4xx (400, 403, 413) не удаляет куски, а повторяет", async () => {
+    const store = new MemoryChunkStore();
+    const transport = new FakeTransport();
+    transport.failures = [
+      new ApiError(400, "checksum_mismatch", ""),
+      new ApiError(403, "forbidden", ""),
+      new ApiError(413, "chunk_too_large", ""),
+    ];
+    const j = journal({ chunkCount: 2, durationMs: 1 });
+    await store.saveJournal(j);
+    await fill(store, j, [5, 6]);
+    const uploader = new Uploader({ store, transport, sleep, random: () => 0 });
+    uploader.close(j);
+    await uploader.idle();
+    expect(transport.chunks.map((c) => c.index)).toEqual([0, 1]);
+    expect(transport.completed).toHaveLength(1);
+  });
+
+  it("сразу сообщает о недосланной записи, ещё до первой отправки", async () => {
+    const store = new MemoryChunkStore();
+    const transport = new FakeTransport();
+    const j = journal({ chunkCount: 1, durationMs: 1 });
+    await store.saveJournal(j);
+    await fill(store, j, [5]);
+    const seen: UploadProgress[] = [];
+    const uploader = new Uploader({
+      store,
+      transport,
+      sleep,
+      canUploadLive: () => false,
+      onProgress: (progress) => seen.push(progress),
+    });
+    uploader.add(j);
+    expect(seen).toEqual([{ recordings: 1, pendingBytes: 5, uploadedBytes: 0, blocked: false }]);
+    uploader.close(j);
+    expect(uploader.snapshot().recordings).toBe(1);
+    uploader.stop();
+    await uploader.idle();
+    expect(transport.chunks).toEqual([]);
   });
 
   it("при 401 останавливается, но оставляет запись на устройстве", async () => {
