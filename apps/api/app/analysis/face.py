@@ -82,7 +82,8 @@ def analyze_face(
     width = min(TARGET_WIDTH, size[0]) // 2 * 2
     height = max(2, round(size[1] * width / size[0]) // 2 * 2)
     options = vision.FaceLandmarkerOptions(
-        base_options=mp_python.BaseOptions(model_asset_path=str(model_path)),
+        # Весы отдаём байтами: MediaPipe не открывает файлы по путям с русскими буквами на Windows («Работа в команде»)
+        base_options=mp_python.BaseOptions(model_asset_buffer=model_path.read_bytes()),
         running_mode=vision.RunningMode.VIDEO,
         num_faces=1,
         output_face_blendshapes=True,

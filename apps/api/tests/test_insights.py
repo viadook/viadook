@@ -9,17 +9,18 @@ import numpy as np
 import pytest
 
 from app.analysis import audio, insights, lexicon
-from app.analysis.conversation import ConversationConfig, build_turns, conversation_stats
+from app.analysis.conversation import ConversationConfig, build_turns, conversation_stats, interviewer_waits
 from app.analysis.moments import (
     MomentConfig,
     RawSignal,
     backtrack_signals,
     build_moments,
+    phrase_signals,
     stall_signals,
     z_run_signals,
 )
 from app.analysis.report import InsightReport, Transcript, TranscriptHit, TranscriptSegment
-from app.analysis.runner import AnalysisError, JobSpec, run_job
+from app.analysis.runner import AnalysisError, JobSpec, error_detail, run_job
 from app.analysis.stats import bool_runs, moving_mean, robust_z
 from app.services import media_tools
 
@@ -135,6 +136,9 @@ def test_turns_latency_and_interruptions():
     stats = conversation_stats(respondent, interviewer, valid, turns, 0, total, config)
     assert stats.respondent_share == pytest.approx(14_000 / 26_000, abs=0.01)
     assert stats.slow_answers == 1 and stats.answer_count == 2
+    assert (
+        stats.answer_latency_median_ms == 4750 and stats.answer_latency_p90_ms == 7350
+    )  # не максимум при двух ответах
     assert stats.respondent_interruptions == 1 and stats.interviewer_interruptions == 0
     assert stats.silence_ms == 35_500
 
@@ -206,16 +210,16 @@ def test_independent_signals_raise_moment_score_and_chains_are_cut():
     both = build_moments(two, [], [], lambda t: None, config)[0]
     assert both.score > single.score
     assert set(both.modalities) == {"behavior", "speech"}
-    chain = [RawSignal("trouble_phrase", i * 7000, i * 7000 + 3000, 0.65, {}) for i in range(10)]
-    assert len(build_moments(chain, [], [], lambda t: None, config)) >= 2  # 70 с одной цепочкой не бывает
+    chain = [RawSignal("trouble_phrase", i * 7000, i * 7000 + 3000, 0.65, {}) for i in range(14)]
+    assert len(build_moments(chain, [], [], lambda t: None, config)) >= 2  # 94 с одной цепочкой не бывает
 
 
 def test_moments_starting_at_the_same_second_get_distinct_ids():
-    # Короткий признак открывает момент, длинный простой с той же секунды в него не влезает (> 30 с) и открывает второй.
+    # Короткий признак открывает момент, длинный простой с той же секунды в него не влезает (> 60 с) и открывает второй.
     config = MomentConfig()
     signals = [
         RawSignal("voice_tension", 100_000, 104_000, 0.9, {}),
-        RawSignal("stall", 100_000, 140_000, 0.9, {"seconds": 40.0}),
+        RawSignal("stall", 100_000, 190_000, 0.9, {"seconds": 90.0}),
     ]
     moments = build_moments(signals, [], [], lambda t: None, config)
     assert len(moments) == 2
@@ -238,12 +242,93 @@ def test_positive_only_cluster_is_positive_and_context_is_attached():
             hits=[TranscriptHit(kind="positive", phrase="удобно", offset_ms=7000)],
         ),
     ]
-    from app.analysis.moments import phrase_signals
-
     moment = build_moments(phrase_signals(segments), segments, [("mk", 7500)], lambda t: "s1", config)[0]
     assert moment.polarity == "positive" and moment.stage_id == "s1"
     assert moment.respondent_quote == "Очень удобно" and moment.interviewer_question == "Как вам?"
     assert moment.mark_ids == ["mk"]
+
+
+def test_silence_after_a_finished_answer_before_the_interviewer_speaks_is_a_wait_not_a_stall():
+    total = 120
+    res = np.zeros(total, dtype=np.float32)
+    inter = np.zeros(total, dtype=np.float32)
+    res[0:10] = 1  # ответ закончен на 10-й секунде
+    inter[40:45] = 1  # ведущий заговорил первым
+    inter[50:52] = 1  # вопрос
+    res[100:105] = 1  # респондент замолчал посреди мысли и продолжил сам
+    res[60:70] = 1
+    quiet = (res < 0.3) & (inter < 0.3)
+    waiting = interviewer_waits(quiet, res, inter, 0.3)
+    assert waiting[10:40].all()  # после ответа заговорил ведущий: его пауза
+    assert not waiting[52:60].any()  # после вопроса ведущего и ответ потом от респондента
+    assert not waiting[70:100].any()  # респондент говорил до и после: он сам думал
+    signals = stall_signals(quiet, None, MomentConfig(), waiting)
+    first = next(s for s in signals if s.start_ms == 10_000)
+    later = next(s for s in signals if s.start_ms == 70_000)
+    assert first.params.get("after_answer") == 1 and "after_answer" not in later.params
+    assert first.strength == pytest.approx(later.strength * MomentConfig().stall_after_answer_factor, rel=0.4)
+
+
+def test_praise_next_to_a_difficulty_is_a_separate_moment_and_does_not_raise_its_score():
+    config = MomentConfig()
+    stall = RawSignal("stall", 100_000, 112_000, 0.8, {"seconds": 12.0})
+    praise = RawSignal("positive_phrase", 111_000, 114_000, 0.5, {"phrase": "удобно"})
+    alone = build_moments([stall], [], [], lambda t: None, config)
+    both = build_moments([stall, praise], [], [], lambda t: None, config)
+    assert [m.polarity for m in both] == ["difficulty", "positive"]
+    assert both[0].score == alone[0].score and both[0].modalities == ["behavior"]
+
+
+def test_moment_does_not_cross_a_stage_boundary():
+    config = MomentConfig()
+    stage_at = lambda t: "a" if t < 96_000 else "b"  # noqa: E731
+    signals = [
+        RawSignal("trouble_phrase", 90_000, 93_000, 0.65, {}),
+        RawSignal("trouble_phrase", 99_000, 102_000, 0.65, {}),  # ближе 8 с, но уже другой этап
+    ]
+    moments = build_moments(signals, [], [], stage_at, config)
+    assert [(m.stage_id, m.offset_ms) for m in moments] == [("a", 90_000), ("b", 99_000)]
+
+
+def test_quote_and_question_come_from_the_moment_not_from_its_neighbours():
+    segments = [
+        TranscriptSegment(
+            track_id="r",
+            speaker="respondent",
+            offset_ms=80_000,
+            end_offset_ms=88_100,
+            text="Всё было понятно.",
+            confidence=0.9,
+        ),
+        TranscriptSegment(
+            track_id="r",
+            speaker="respondent",
+            offset_ms=109_000,
+            end_offset_ms=113_000,
+            text="Не понимаю, где выбрать дату",
+            confidence=0.9,
+            hits=[TranscriptHit(kind="confusion", phrase="не понимаю", offset_ms=110_000)],
+        ),
+        TranscriptSegment(
+            track_id="m",
+            speaker="interviewer",
+            offset_ms=140_000,
+            end_offset_ms=142_000,
+            text="Не торопитесь.",
+            confidence=0.9,
+        ),
+    ]
+    signals = [*phrase_signals(segments), RawSignal("stall", 113_000, 145_000, 0.9, {"seconds": 32.0})]
+    (moment,) = build_moments(signals, segments, [], lambda t: None, MomentConfig())
+    assert moment.respondent_quote == "Не понимаю, где выбрать дату"
+    assert moment.interviewer_question == "Не торопитесь."  # до момента ведущий не говорил: берём его реплику внутри
+
+
+def test_error_detail_hides_server_paths():
+    windows = RuntimeError(r"Unable to open file at D:\Magistr\Работа в команде\infra\data\models\face_landmarker.task")
+    assert error_detail(windows) == "RuntimeError: Unable to open file at face_landmarker.task"
+    assert error_detail(ValueError("нет файла /srv/data/recordings/x/track.webm")) == "ValueError: нет файла track.webm"
+    assert error_detail(ValueError("a/b — не путь")) == "ValueError: a/b — не путь"
 
 
 def test_z_run_signals_report_extra_means():

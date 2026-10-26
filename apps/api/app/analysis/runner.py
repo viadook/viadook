@@ -11,6 +11,7 @@ import hashlib
 import json
 import logging
 import math
+import re
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -37,6 +38,13 @@ RATE = media_tools.AUDIO_RATE
 FRAMES_PER_SECOND = 1000 // audio.FRAME_MS
 
 Emit = Callable[[dict[str, Any]], None]
+
+_PATH = re.compile(r"(?:[A-Za-z]:)?[\\/][^'\"<>|\n]*[\\/]([^\\/'\"<>|\s]+)")
+
+
+def error_detail(exc: BaseException, limit: int = 200) -> str:
+    """Текст ошибки для отчёта: абсолютные пути сервера заменены именем файла, их видеть исследователю незачем."""
+    return _PATH.sub(r"\1", f"{type(exc).__name__}: {exc}")[:limit]
 
 
 class AnalysisError(Exception):
@@ -230,7 +238,7 @@ def run_job(spec: JobSpec, emit: Emit) -> InsightReport:
                     rms_frames[start : start + n] = np.where(local_mask, res_level[start : start + n], np.nan)
         except Exception as exc:
             log.exception("audio analysis failed")
-            audio_failed = f"{type(exc).__name__}: {exc}"[:200]
+            audio_failed = error_detail(exc)
         progress.finish("audio")
 
     if audio_failed:
@@ -288,7 +296,7 @@ def run_job(spec: JobSpec, emit: Emit) -> InsightReport:
                     )
             except Exception as exc:
                 log.exception("transcription failed")
-                transcript_failure = f"{type(exc).__name__}: {exc}"[:200]
+                transcript_failure = error_detail(exc)
             done_ms += length
         progress.finish("transcript")
     if not spec.transcribe_enabled:
@@ -346,7 +354,7 @@ def run_job(spec: JobSpec, emit: Emit) -> InsightReport:
             )
         except Exception as exc:
             log.exception("screen analysis failed")
-            modules.append(ModuleStatus(key="screen", state="failed", reason="error", detail=str(exc)[:200]))
+            modules.append(ModuleStatus(key="screen", state="failed", reason="error", detail=error_detail(exc)))
             screen_result_found = False
         progress.finish("screen")
     else:
@@ -393,7 +401,7 @@ def run_job(spec: JobSpec, emit: Emit) -> InsightReport:
                 )
         except Exception as exc:
             log.exception("face analysis failed")
-            modules.append(ModuleStatus(key="face", state="failed", reason="error", detail=str(exc)[:200]))
+            modules.append(ModuleStatus(key="face", state="failed", reason="error", detail=error_detail(exc)))
             face_series = None
         progress.finish("face")
 
@@ -603,7 +611,7 @@ def main(argv: list[str]) -> int:
         return 1
     except Exception as exc:
         log.exception("analysis crashed")
-        emit({"event": "error", "code": "analysis_failed", "detail": f"{type(exc).__name__}: {exc}"[:300]})
+        emit({"event": "error", "code": "analysis_failed", "detail": error_detail(exc, 300)})
         return 1
     emit(
         {

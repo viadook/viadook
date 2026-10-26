@@ -37,12 +37,13 @@ class MomentConfig:
     backtrack_group_s: int = 30  # возвраты на уже виденные экраны ближе этого — одна серия
     backtrack_min_count: int = 2
     cluster_gap_s: int = 8
-    cluster_max_s: int = 30  # длиннее момент неудобно смотреть: цепочку признаков режем на несколько моментов
+    cluster_max_s: int = 60  # длиннее момент неудобно смотреть: цепочку признаков режем на несколько моментов
+    stall_after_answer_factor: float = 0.4  # тишина после законченного ответа, пока молчит и ведущий: слабее заминки
     min_score: float = 0.3
     strong: float = 0.7
     notable: float = 0.45
     context_before_ms: int = 25_000
-    quote_pad_ms: int = 2000
+    quote_pad_ms: int = 500
     mark_pad_ms: int = 3000
     quote_chars: int = 240
     top_difficulty: int = 10
@@ -83,8 +84,13 @@ class RawSignal:
     params: dict[str, float | str | None] = field(default_factory=dict)
 
 
-def stall_signals(quiet: np.ndarray, idle: np.ndarray | None, config: MomentConfig) -> list[RawSignal]:
-    """Респондент молчит (и ведущий тоже), а экран не меняется. quiet/idle — булевы посекундные ряды."""
+def stall_signals(
+    quiet: np.ndarray, idle: np.ndarray | None, config: MomentConfig, waiting: np.ndarray | None = None
+) -> list[RawSignal]:
+    """Респондент молчит (и ведущий тоже), а экран не меняется. quiet/idle — булевы посекундные ряды.
+
+    waiting — тишина после законченного ответа, где дальше говорит ведущий: такая заминка слабее.
+    """
     with_screen = idle is not None
     stalled = quiet & idle if idle is not None else quiet
     minimum = config.stall_min_s if with_screen else config.stall_min_no_screen_s
@@ -92,11 +98,11 @@ def stall_signals(quiet: np.ndarray, idle: np.ndarray | None, config: MomentConf
     for start, end in bool_runs(stalled, merge_gap=config.stall_gap_s, min_length=minimum):
         seconds = end - start
         strength = clip01(0.35 + 0.65 * (seconds - minimum) / 20)
-        result.append(
-            RawSignal(
-                "stall", start * 1000, end * 1000, strength, {"seconds": seconds, "screen_idle": int(with_screen)}
-            )
-        )
+        params: dict[str, float | str | None] = {"seconds": seconds, "screen_idle": int(with_screen)}
+        if waiting is not None and waiting[start:end].mean() > 0.5:
+            strength *= config.stall_after_answer_factor
+            params["after_answer"] = 1
+        result.append(RawSignal("stall", start * 1000, end * 1000, strength, params))
     return result
 
 
@@ -207,13 +213,17 @@ class _Cluster:
         return max(s.end_ms for s in self.signals)
 
 
-def _clusters(signals: list[RawSignal], gap_ms: int, max_ms: int) -> list[_Cluster]:
+def _clusters(
+    signals: list[RawSignal], gap_ms: int, max_ms: int, stage_of: Callable[[RawSignal], str | None]
+) -> list[_Cluster]:
+    """Признаки по близости; момент не пересекает границу этапа, иначе он попадал бы сразу в два этапа."""
     clusters: list[_Cluster] = []
     for signal in sorted(signals, key=lambda s: (s.start_ms, s.end_ms)):
         if (
             clusters
             and signal.start_ms - clusters[-1].end <= gap_ms
             and max(signal.end_ms, clusters[-1].end) - clusters[-1].start <= max_ms
+            and stage_of(signal) == stage_of(clusters[-1].signals[-1])
         ):
             clusters[-1].signals.append(signal)
         else:
@@ -254,6 +264,15 @@ def _question(segments: list[TranscriptSegment], start: int, window: int, limit:
     return text if len(text) <= limit else "…" + text[-(limit - 1) :].lstrip()
 
 
+def _question_inside(segments: list[TranscriptSegment], start: int, end: int, limit: int) -> str | None:
+    """Если перед моментом ведущий не говорил, берём его первую реплику внутри момента («Не торопитесь…»)."""
+    inside = [s for s in segments if s.speaker == "interviewer" and start <= s.offset_ms <= end]
+    if not inside:
+        return None
+    text = min(inside, key=lambda s: s.offset_ms).text.strip()
+    return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+
+
 def build_moments(
     signals: list[RawSignal],
     segments: list[TranscriptSegment],
@@ -265,12 +284,27 @@ def build_moments(
     trust = dict(config.trust)
     moments: list[Moment] = []
     used_ids: set[str] = set()
-    for cluster in _clusters(signals, config.cluster_gap_s * 1000, config.cluster_max_s * 1000):
+
+    def stage_of(signal: RawSignal) -> str | None:
+        return stage_at((signal.start_ms + signal.end_ms) // 2)
+
+    # Похвала и затруднение не складываются в одну оценку: «в целом удобно» не делает паузу рядом сильнее
+    gap_ms, max_ms = config.cluster_gap_s * 1000, config.cluster_max_s * 1000
+    clusters: list[tuple[Polarity, _Cluster]] = [
+        *(
+            ("difficulty", c)
+            for c in _clusters([s for s in signals if s.kind not in _POSITIVE_KINDS], gap_ms, max_ms, stage_of)
+        ),
+        *(
+            ("positive", c)
+            for c in _clusters([s for s in signals if s.kind in _POSITIVE_KINDS], gap_ms, max_ms, stage_of)
+        ),
+    ]
+    for polarity, cluster in clusters:
         score = _score(cluster.signals, trust)
         if score < config.min_score:
             continue
         kinds = {s.kind for s in cluster.signals}
-        polarity: Polarity = "positive" if kinds <= _POSITIVE_KINDS else "difficulty"
         level: MomentLevel = "strong" if score >= config.strong else "notable" if score >= config.notable else "weak"
         start, end = cluster.start, cluster.end
         # Длинный признак, не влезший в цепочку, открывает новый момент с тем же началом: id должен остаться уникальным,
@@ -301,8 +335,10 @@ def build_moments(
                     for s in sorted(cluster.signals, key=lambda s: s.start_ms)
                 ],
                 respondent_quote=_quote(segments, "respondent", start, end, config.quote_pad_ms, config.quote_chars),
-                interviewer_question=_question(segments, start, config.context_before_ms, config.quote_chars),
+                interviewer_question=_question(segments, start, config.context_before_ms, config.quote_chars)
+                or _question_inside(segments, start, end, config.quote_chars),
                 mark_ids=[mid for mid, at in marks if start - config.mark_pad_ms <= at <= end + config.mark_pad_ms],
             )
         )
+    moments.sort(key=lambda m: m.offset_ms)
     return moments

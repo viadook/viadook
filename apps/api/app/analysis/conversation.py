@@ -10,6 +10,7 @@ import numpy as np
 
 from app.analysis.audio import FRAME_MS, runs
 from app.analysis.report import ConversationStats
+from app.analysis.stats import bool_runs
 
 
 @dataclass(frozen=True)
@@ -135,9 +136,31 @@ def conversation_stats(
         longest_respondent_turn_ms=max((e - s for s, e in res_turns), default=0),
         longest_interviewer_turn_ms=max((e - s for s, e in int_turns), default=0),
         answer_count=len(latencies),
-        answer_latency_median_ms=int(latencies[len(latencies) // 2]) if latencies else None,
-        answer_latency_p90_ms=int(latencies[min(len(latencies) - 1, int(0.9 * len(latencies)))]) if latencies else None,
+        answer_latency_median_ms=int(np.percentile(latencies, 50)) if latencies else None,
+        answer_latency_p90_ms=int(np.percentile(latencies, 90)) if latencies else None,
         slow_answers=sum(1 for v in latencies if v >= config.slow_answer_ms),
         interviewer_interruptions=sum(1 for s in turns.interviewer_interrupts if inside(s)),
         respondent_interruptions=sum(1 for s in turns.respondent_interrupts if inside(s)),
     )
+
+
+def _speaker_at(res: np.ndarray, inter: np.ndarray, index: int, speaking_at: float) -> str | None:
+    r, i = float(np.nan_to_num(res[index])), float(np.nan_to_num(inter[index]))
+    if max(r, i) < speaking_at:
+        return None
+    return "respondent" if r >= i else "interviewer"
+
+
+def interviewer_waits(quiet: np.ndarray, res: np.ndarray, inter: np.ndarray, speaking_at: float) -> np.ndarray:
+    """Тишина, в которой респондент уже закончил ответ, а следующим заговорил ведущий.
+
+    Это ожидание вопроса или пауза самого ведущего, а не заминка респондента; от тишины, где респондент замолчал
+    посреди мысли и продолжил сам, или где ведущий задал вопрос и ответа нет, она отличается именно порядком реплик.
+    """
+    waiting = np.zeros(len(quiet), dtype=bool)
+    for start, end in bool_runs(quiet):
+        before = next((s for k in range(start - 1, -1, -1) if (s := _speaker_at(res, inter, k, speaking_at))), None)
+        after = next((s for k in range(end, len(quiet)) if (s := _speaker_at(res, inter, k, speaking_at))), None)
+        if before == "respondent" and after == "interviewer":
+            waiting[start:end] = True
+    return waiting

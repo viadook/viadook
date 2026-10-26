@@ -26,6 +26,7 @@ from app.analysis.conversation import (
     Turns,
     build_turns,
     conversation_stats,
+    interviewer_waits,
 )
 from app.analysis.face import FaceResult
 from app.analysis.moments import (
@@ -232,12 +233,14 @@ def _build_subseries(
         else:
             idle = None
             factor = np.full(seconds, 0.6)
+        waiting = interviewer_waits(quiet, res, inter_filled, config.quiet_speech_below)
+        factor = np.where(waiting, factor * config.moments.stall_after_answer_factor, factor)
         weight = np.zeros(seconds)
         for start, end in bool_runs(quiet):
             base = clip01((end - start - config.quiet_free_s) / config.quiet_ramp_s)
             weight[start:end] = base * factor[start:end]
         weight = np.where(valid, weight, np.nan).astype(np.float32)
-        aux["quiet"], aux["idle"] = quiet, idle
+        aux["quiet"], aux["idle"], aux["quiet_wait"] = quiet, idle, waiting
         subs.append(_Subseries("hesitation", "stall", moving_mean(weight, w, min_count=3)))
         aux["stall_weight"] = weight
 
@@ -357,7 +360,7 @@ def _collect_signals(
     mc = config.moments
     signals: list[RawSignal] = []
     if "quiet" in aux:
-        signals += stall_signals(aux["quiet"], aux["idle"], mc)
+        signals += stall_signals(aux["quiet"], aux["idle"], mc, aux["quiet_wait"])
     if turns is not None:
         signals += slow_answer_signals(turns, inp.transcript, mc)
     signals += phrase_signals(inp.transcript)
