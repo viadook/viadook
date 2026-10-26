@@ -1154,6 +1154,7 @@
     "signal": {
       "stall": "Молчал {seconds} с, экран не менялся",
       "stall_quiet": "Молчал {seconds} с",
+      "stall_after_answer": "Тишина {seconds} с после ответа, пока ведущий не заговорил",
       "slow_answer": "Ответил через {latency} с после вопроса",
       "trouble_phrase": "Сказал: «{phrase}»",
       "positive_phrase": "Сказал: «{phrase}»",

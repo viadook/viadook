@@ -16,6 +16,7 @@ export function useSignalText() {
     );
     switch (signal.kind) {
       case "stall":
+        if (p.after_answer === 1) return t("stall_after_answer", { seconds });
         return p.screen_idle === 0 ? t("stall_quiet", { seconds }) : t("stall", { seconds });
       case "slow_answer":
         return t("slow_answer", { latency: num(p.latency_s).toFixed(1).replace(".", ",") });
