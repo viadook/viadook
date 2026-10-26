@@ -1,5 +1,6 @@
 import type { ChunkStore, RecordingJournal } from "./chunk-store";
 import type { ClockSample } from "./clock-sync";
+import { createOwnership, type JournalOwnership, type LockApi } from "./journal-ownership";
 import { bitrateFor, ChunkRecorder, type ChunkRecorderOptions, pickMimeType } from "./local-recorder";
 import { Uploader, type UploadProgress, type UploadTransport } from "./uploader";
 
@@ -30,6 +31,10 @@ export interface RecordingManagerOptions {
   now?: () => number;
   newId?: () => string;
   sleep?: (ms: number) => Promise<void>;
+  /** Web Locks для владения журналами; не задано — `navigator.locks`, `null` — запасной путь без них. */
+  locks?: LockApi | null;
+  /** Часы подтверждений владения на запасном пути (не путать с `now`, часами записи). */
+  ownerNow?: () => number;
 }
 
 interface Active {
@@ -45,15 +50,23 @@ const supports = (mime: string) =>
 export class RecordingManager {
   private readonly active = new Map<string, Active>();
   private readonly uploader: Uploader;
+  private readonly ownership: JournalOwnership;
   private disposed = false;
 
   constructor(private readonly options: RecordingManagerOptions) {
+    this.ownership = createOwnership({
+      store: options.store,
+      scope: options.scope,
+      locks: options.locks,
+      now: options.ownerNow,
+    });
     this.uploader = new Uploader({
       store: options.store,
       transport: options.transport,
       canUploadLive: options.canUploadLive,
       onProgress: options.onProgress,
       sleep: options.sleep,
+      onFinished: (localId) => this.ownership.release(localId),
     });
   }
 
@@ -122,6 +135,8 @@ export class RecordingManager {
     journal.startedAtMs = startedAt + (clock?.offsetMs ?? 0);
     journal.clockOffsetMs = clock?.offsetMs ?? null;
     journal.clockRttMs = clock?.rttMs ?? null;
+    // Журнал новый, его никто не ведёт: владение лишь помечает его «живым» для других вкладок
+    await this.ownership.claim(journal);
     await store.saveJournal(journal);
     this.uploader.add(journal);
     this.active.set(input.source, { recorder, journal, release: input.release });
@@ -146,6 +161,7 @@ export class RecordingManager {
     const { journal } = entry;
     if (result.chunkCount === 0) {
       // Ничего не записано: на сервере записи нет, закрывать нечего
+      this.ownership.release(journal.localId);
       await this.options.store.dropRecording(journal.localId);
       this.uploader.discard(journal.localId);
       return;
@@ -157,18 +173,34 @@ export class RecordingManager {
     this.uploader.close(journal);
   }
 
-  /** Записи, оставшиеся от закрытой вкладки: ставим в очередь на отправку (они уже остановлены). */
+  /**
+   * Записи, оставшиеся от закрытой вкладки: ставим в очередь на отправку (они уже остановлены).
+   * Журналы, которые ведёт другая живая вкладка того же `scope`, не трогаем: запись в ней ещё идёт.
+   */
   async resumeLeftovers(): Promise<number> {
-    const journals = await this.options.store.listJournals(this.options.scope);
-    let count = 0;
-    for (const journal of journals) {
+    const { store, scope } = this.options;
+    const claimed: string[] = [];
+    for (const journal of await store.listJournals(scope)) {
       // Закрыли страницу, пока читали журналы: докачка достанется следующему менеджеру
       if (this.disposed) break;
-      if ([...this.active.values()].some((a) => a.journal.localId === journal.localId)) continue;
+      if (this.isOwn(journal.localId)) continue;
+      if (await this.ownership.claim(journal)) claimed.push(journal.localId);
+    }
+    if (claimed.length === 0) return 0;
+    // Пока забирали, прежний владелец мог дописать или закончить журнал: работаем с тем, что лежит сейчас
+    const fresh = new Map((await store.listJournals(scope)).map((journal) => [journal.localId, journal]));
+    let count = 0;
+    for (const localId of claimed) {
+      const journal = fresh.get(localId);
+      if (!journal || this.disposed || !(await this.ownership.claim(journal))) {
+        this.ownership.release(localId);
+        continue;
+      }
       if (journal.chunkCount === null) {
         // Вкладка закрылась посреди записи: закрываем её по тому, что успело сохраниться
         if (journal.chunksWritten === 0) {
-          await this.options.store.dropRecording(journal.localId);
+          this.ownership.release(localId);
+          await store.dropRecording(localId);
           continue;
         }
         journal.chunkCount = journal.chunksWritten;
@@ -177,6 +209,10 @@ export class RecordingManager {
       count++;
     }
     return count;
+  }
+
+  private isOwn(localId: string): boolean {
+    return this.uploader.has(localId) || [...this.active.values()].some((a) => a.journal.localId === localId);
   }
 
   /** Интервью закончилось: сбрасываем всё накопленное на сервер на полной скорости. */
@@ -199,5 +235,6 @@ export class RecordingManager {
   dispose(): void {
     this.disposed = true;
     this.uploader.dispose();
+    this.ownership.dispose();
   }
 }

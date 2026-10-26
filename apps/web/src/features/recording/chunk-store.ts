@@ -23,6 +23,9 @@ export interface RecordingJournal {
   durationMs: number | null;
   /** Сколько байт сервер уже принял (для показа хода загрузки). */
   uploadedBytes: number;
+  /** Запасной путь без Web Locks (journal-ownership.ts): какая вкладка ведёт журнал и когда подтвердила это (Unix, мс). */
+  ownerId?: string;
+  heartbeatAtMs?: number;
 }
 
 export interface ChunkStore {

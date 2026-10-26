@@ -11,6 +11,14 @@ import type { UploadProgress, UploadTransport } from "./uploader";
 
 const CLOCK_REFRESH_MS = 60_000;
 const IDLE: UploadProgress = { recordings: 0, pendingBytes: 0, uploadedBytes: 0, blocked: false };
+/** Сколько ждём закрытия менеджера предыдущей страницы, прежде чем докачивать оставшееся без него. */
+const HANDOFF_WAIT_MS = 5000;
+
+/**
+ * Закрытие менеджера, оставшегося от предыдущей страницы этой вкладки (комната → результаты того же интервью).
+ * Пока он не закончил, его журналы заняты; следующий менеджер ждёт, чтобы подхватить их, а не пропустить как чужие.
+ */
+let previousClosed: Promise<void> = Promise.resolve();
 
 export interface UseLocalRecordingOptions {
   room: Room | null;
@@ -80,6 +88,7 @@ export function useLocalRecording({
         onProgress: setProgress,
         onError: (error) => console.warn("Запись на устройстве: ошибка", error),
       });
+      await Promise.race([previousClosed, new Promise((resolve) => setTimeout(resolve, HANDOFF_WAIT_MS))]);
       if ((await created.resumeLeftovers()) > 0) created.flush();
       if (!disposed) setManager(created);
     });
@@ -87,7 +96,7 @@ export function useLocalRecording({
       disposed = true;
       // Уход со страницы: дописываем и закрываем записи на устройстве; отправка продолжится при следующем открытии
       const closing = created;
-      if (closing) void closing.stopAll().then(() => closing.dispose());
+      if (closing) previousClosed = closing.stopAll().then(() => closing.dispose());
       setManager(null);
     };
   }, [enabled, scope, transport]);

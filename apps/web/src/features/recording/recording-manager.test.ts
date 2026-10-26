@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { MemoryChunkStore } from "./chunk-store";
 import { fakeRecorders } from "./fake-recorder";
 import { RecordingManager, type SourceStream } from "./recording-manager";
-import { FakeTransport, journal } from "./test-helpers";
+import { FakeLocks, FakeTransport, journal } from "./test-helpers";
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, Math.min(ms, 3)));
 const webm = (mime: string) => mime.startsWith("video/webm") || mime.startsWith("audio/webm");
@@ -151,5 +151,107 @@ describe("RecordingManager", () => {
     let released = 0;
     expect(await manager.start(input({ release: () => (released += 1) }))).toBe(false);
     expect(released).toBe(1);
+  });
+
+  describe("две вкладки одного scope", () => {
+    const settle = () => sleep(10);
+
+    function tabs() {
+      const store = new MemoryChunkStore();
+      const locks = new FakeLocks();
+      return {
+        store,
+        locks,
+        a: setup({ store, locks, newId: () => "a-1" }),
+        b: setup({ store, locks, newId: () => "b-1" }),
+      };
+    }
+
+    it("вторая вкладка не закрывает запись, которая ещё идёт в первой", async () => {
+      const { store, locks, a, b } = tabs();
+      await a.manager.start(input());
+      a.recorders.created[0]?.emit(100);
+      await settle();
+
+      expect(await b.manager.resumeLeftovers()).toBe(0);
+      b.manager.flush();
+      await b.manager.idle();
+      expect(b.transport.started).toEqual([]);
+      expect(b.transport.completed).toEqual([]);
+      expect(await store.listJournals("s")).toHaveLength(1);
+
+      // первая вкладка дописывает без ошибок: кусок не отвергнут, сегмент собран целиком
+      a.recorders.created[0]?.emit(200);
+      await a.manager.stop("camera");
+      await a.manager.idle();
+      expect(a.transport.chunks.map((c) => c.index)).toEqual([0, 1]);
+      expect(a.transport.completed).toEqual([{ chunk_count: 2, total_bytes: 300, duration_ms: 0 }]);
+      expect(await store.listJournals("s")).toEqual([]);
+      await settle();
+      expect(locks.held.size).toBe(0);
+    });
+
+    it("забирает журнал брошенной вкладки: блокировки у неё нет", async () => {
+      const { store, a, b } = tabs();
+      const j = journal({ chunksWritten: 1, totalBytes: 4, chunkCount: null });
+      await store.saveJournal(j);
+      await store.putChunk(j.localId, 0, new Blob([new Uint8Array(4)]));
+
+      expect(await b.manager.resumeLeftovers()).toBe(1);
+      b.manager.flush();
+      await b.manager.idle();
+      expect(b.transport.completed).toEqual([{ chunk_count: 1, total_bytes: 4, duration_ms: 0 }]);
+      expect(a.transport.started).toEqual([]);
+    });
+
+    it("после закрытия менеджера его журнал можно забрать", async () => {
+      const { a, b, locks } = tabs();
+      await a.manager.start(input({ source: "microphone", kind: "audio", hasSyncAudio: false }));
+      a.recorders.created[0]?.emit(10);
+      await settle();
+      expect(await b.manager.resumeLeftovers()).toBe(0);
+
+      a.manager.dispose();
+      await settle();
+      expect(locks.held.size).toBe(0);
+      expect(await b.manager.resumeLeftovers()).toBe(1);
+    });
+
+    it("не берёт журнал второй раз, если уже загружает его", async () => {
+      const { store, b } = tabs();
+      const j = journal({ chunksWritten: 1, totalBytes: 4, chunkCount: null });
+      await store.saveJournal(j);
+      await store.putChunk(j.localId, 0, new Blob([new Uint8Array(4)]));
+      expect(await b.manager.resumeLeftovers()).toBe(1);
+      expect(await b.manager.resumeLeftovers()).toBe(0);
+    });
+
+    it("пустой журнал брошенной вкладки удаляет, а чужой scope не трогает", async () => {
+      const { store, b } = tabs();
+      await store.saveJournal(journal({ localId: "empty", chunksWritten: 0 }));
+      await store.saveJournal(journal({ localId: "other", scope: "other", chunksWritten: 1 }));
+      expect(await b.manager.resumeLeftovers()).toBe(0);
+      expect(await store.listJournals("s")).toEqual([]);
+      expect(await store.listJournals("other")).toHaveLength(1);
+    });
+
+    it("без Web Locks владелец виден по отметке в журнале", async () => {
+      const store = new MemoryChunkStore();
+      let now = 1_000;
+      const mk = (id: string) => setup({ store, locks: null, ownerNow: () => now, newId: () => id });
+      const a = mk("a-1");
+      const b = mk("b-1");
+      await a.manager.start(input());
+      a.recorders.created[0]?.emit(100);
+      await settle();
+      expect(await b.manager.resumeLeftovers()).toBe(0);
+      expect(await store.listJournals("s")).toHaveLength(1);
+
+      // вкладка A пропала: её отметка устарела, журнал можно забрать
+      now += 120_000;
+      expect(await b.manager.resumeLeftovers()).toBe(1);
+      a.manager.dispose();
+      b.manager.dispose();
+    });
   });
 });

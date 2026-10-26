@@ -1,5 +1,6 @@
 import type { LocalRecordingComplete, LocalRecordingIn, LocalRecordingOut } from "@/api/generated/types.gen";
 import type { RecordingJournal } from "./chunk-store";
+import type { LockApi } from "./journal-ownership";
 import type { UploadTransport } from "./uploader";
 
 export function journal(over: Partial<RecordingJournal> = {}): RecordingJournal {
@@ -51,5 +52,28 @@ export class FakeTransport implements UploadTransport {
   private maybeFail() {
     const next = this.failures.shift();
     if (next) throw next;
+  }
+}
+
+/** Замена navigator.locks: блокировки общие для всех «вкладок» теста; ждать занятую блокировку не умеет. */
+export class FakeLocks implements LockApi {
+  readonly held = new Set<string>();
+
+  async request(
+    name: string,
+    options: { ifAvailable?: boolean },
+    callback: (lock: unknown) => unknown,
+  ): Promise<unknown> {
+    await Promise.resolve();
+    if (this.held.has(name)) {
+      if (options.ifAvailable) return callback(null);
+      throw new Error("FakeLocks: waiting for a busy lock is not supported");
+    }
+    this.held.add(name);
+    try {
+      return await callback({ name });
+    } finally {
+      this.held.delete(name);
+    }
   }
 }

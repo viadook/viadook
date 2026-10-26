@@ -29,6 +29,8 @@ export interface UploaderOptions {
   /** Пауза перед повтором после сбоя; в тестах подменяется. */
   sleep?: (ms: number) => Promise<void>;
   random?: () => number;
+  /** Запись отдана серверу целиком или отброшена: журнал вот-вот удалится с устройства. */
+  onFinished?: (localId: string) => void;
 }
 
 const BACKOFF_START_MS = 1000;
@@ -80,6 +82,11 @@ export class Uploader {
     // Сразу: недосланное после перезагрузки страницы должно быть видно до первой отправки
     this.emit();
     this.kick();
+  }
+
+  /** Запись уже в очереди этого загрузчика. */
+  has(localId: string): boolean {
+    return this.journals.has(localId);
   }
 
   /** Запись остановлена: известно число кусков и длительность, можно завершать. */
@@ -261,6 +268,7 @@ export class Uploader {
   }
 
   private async finish(journal: RecordingJournal): Promise<void> {
+    this.options.onFinished?.(journal.localId);
     this.dropped.add(journal.localId);
     this.journals.delete(journal.localId);
     this.closed.delete(journal.localId);
