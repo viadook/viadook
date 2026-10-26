@@ -92,7 +92,7 @@ class InsightConfig:
     min_stage_valid_s: int = 20
     min_component_coverage: float = 0.3
     full_confidence_s: int = 90
-    # пороги по симуляции без затруднений (scripts/simulate_index_null.py): ложно «повышенный» ≈ 5 % этапов, «высокий» < 1 %;
+    # по симуляции без затруднений (scripts/simulate_index_null.py) ложно «повышенный» у ≈ 5 % этапов, «высокий» < 1 %;
     # предварительные, уточняются по разметке пилота (ANALYSIS_FORMAT.md §7.7)
     raised_index: float = 12.0
     high_index: float = 20.0
