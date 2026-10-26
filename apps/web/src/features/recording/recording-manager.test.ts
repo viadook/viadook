@@ -124,4 +124,32 @@ describe("RecordingManager", () => {
     expect(await store.listJournals("s")).toEqual([]);
     expect((await store.listJournals("other")).length).toBe(1);
   });
+
+  it("после dispose() не пишет и не докачивает, даже если журналы читались во время закрытия", async () => {
+    const { store, transport, manager } = setup();
+    const j = journal({ chunksWritten: 1, totalBytes: 4, chunkCount: null });
+    await store.saveJournal(j);
+    await store.putChunk(j.localId, 0, new Blob([new Uint8Array(4)]));
+    let open: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (open = resolve));
+    const listJournals = store.listJournals.bind(store);
+    store.listJournals = async (scope) => {
+      await gate;
+      return listJournals(scope);
+    };
+
+    const resumed = manager.resumeLeftovers();
+    manager.dispose();
+    open();
+    expect(await resumed).toBe(0);
+    manager.flush();
+    await manager.idle();
+    expect(transport.started).toEqual([]);
+    expect(transport.chunks).toEqual([]);
+    expect(await store.pendingIndexes(j.localId)).toEqual([0]);
+
+    let released = 0;
+    expect(await manager.start(input({ release: () => (released += 1) }))).toBe(false);
+    expect(released).toBe(1);
+  });
 });

@@ -62,6 +62,8 @@ export class Uploader {
   private flushing = false;
   private blocked = false;
   private stopped = false;
+  /** Загрузчик закрыт навсегда (уход со страницы): ни kick(), ни flush() его не оживят. */
+  private disposed = false;
   private wake: (() => void) | null = null;
   private lastProgress = "";
   private readonly sleep: (ms: number) => Promise<void>;
@@ -118,6 +120,12 @@ export class Uploader {
     this.wake?.();
   }
 
+  /** Окончательная остановка: дальше загрузчик ничего не отправляет и не сообщает о ходе. */
+  dispose(): void {
+    this.disposed = true;
+    this.stop();
+  }
+
   /** Ждёт, пока всё записанное не будет отдано серверу или загрузка не заблокируется. */
   async idle(): Promise<void> {
     while (this.running) await this.running;
@@ -134,6 +142,8 @@ export class Uploader {
   }
 
   private emit(): void {
+    // Закрытый загрузчик не должен перебивать ход загрузки того, кто пришёл ему на смену
+    if (this.disposed) return;
     const progress = this.snapshot();
     const key = JSON.stringify(progress);
     if (key === this.lastProgress) return;
@@ -142,6 +152,7 @@ export class Uploader {
   }
 
   private kick(): void {
+    if (this.disposed) return;
     this.stopped = false;
     this.wake?.();
     if (this.running) return;

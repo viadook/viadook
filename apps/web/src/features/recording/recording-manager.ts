@@ -45,6 +45,7 @@ const supports = (mime: string) =>
 export class RecordingManager {
   private readonly active = new Map<string, Active>();
   private readonly uploader: Uploader;
+  private disposed = false;
 
   constructor(private readonly options: RecordingManagerOptions) {
     this.uploader = new Uploader({
@@ -72,6 +73,10 @@ export class RecordingManager {
 
   /** Начинает запись источника. false — формат не поддерживается или источник уже пишется. */
   async start(input: SourceStream): Promise<boolean> {
+    if (this.disposed) {
+      input.release?.();
+      return false;
+    }
     if (this.isRecording(input.source)) return false;
     const mimeType = pickMimeType(this.options.isTypeSupported ?? supports, input.kind, input.hasSyncAudio);
     if (mimeType === null) {
@@ -157,6 +162,8 @@ export class RecordingManager {
     const journals = await this.options.store.listJournals(this.options.scope);
     let count = 0;
     for (const journal of journals) {
+      // Закрыли страницу, пока читали журналы: докачка достанется следующему менеджеру
+      if (this.disposed) break;
       if ([...this.active.values()].some((a) => a.journal.localId === journal.localId)) continue;
       if (journal.chunkCount === null) {
         // Вкладка закрылась посреди записи: закрываем её по тому, что успело сохраниться
@@ -190,6 +197,7 @@ export class RecordingManager {
   }
 
   dispose(): void {
-    this.uploader.stop();
+    this.disposed = true;
+    this.uploader.dispose();
   }
 }
