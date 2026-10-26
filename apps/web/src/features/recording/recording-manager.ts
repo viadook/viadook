@@ -1,7 +1,13 @@
 import type { ChunkStore, RecordingJournal } from "./chunk-store";
 import type { ClockSample } from "./clock-sync";
 import { createOwnership, type JournalOwnership, type LockApi } from "./journal-ownership";
-import { bitrateFor, ChunkRecorder, type ChunkRecorderOptions, pickMimeType } from "./local-recorder";
+import {
+  bitrateFor,
+  ChunkRecorder,
+  type ChunkRecorderOptions,
+  pickMimeType,
+  TIMESLICE_MS,
+} from "./local-recorder";
 import { Uploader, type UploadProgress, type UploadTransport } from "./uploader";
 
 export interface SourceStream {
@@ -37,10 +43,18 @@ export interface RecordingManagerOptions {
   ownerNow?: () => number;
 }
 
+/** Состояние сегмента, общее для рекордера и менеджера. */
+interface Segment {
+  /** Кусок не записался на устройство: сегмент закрывается по уже записанному. */
+  lost: boolean;
+}
+
 interface Active {
   recorder: ChunkRecorder;
   journal: RecordingJournal;
-  release?: () => void;
+  segment: Segment;
+  /** Источник целиком: нужен, чтобы продолжить запись новым сегментом после потери куска. */
+  input: SourceStream;
 }
 
 const supports = (mime: string) =>
@@ -49,6 +63,8 @@ const supports = (mime: string) =>
 /** Запись нескольких источников на устройстве и отправка кусков на сервер. */
 export class RecordingManager {
   private readonly active = new Map<string, Active>();
+  /** Источники, у которых сегмент закрыт из-за потерянного куска и идёт переход на новый. */
+  private readonly restarts = new Set<string>();
   private readonly uploader: Uploader;
   private readonly ownership: JournalOwnership;
   private disposed = false;
@@ -114,6 +130,7 @@ export class RecordingManager {
       durationMs: null,
       uploadedBytes: 0,
     };
+    const segment: Segment = { lost: false };
     const recorder = new ChunkRecorder({
       stream: input.stream,
       mimeType,
@@ -121,10 +138,25 @@ export class RecordingManager {
       recorderFactory: this.options.recorderFactory,
       now: this.options.now,
       onChunk: async ({ index, data }) => {
-        await store.putChunk(localId, index, data);
+        // После потерянного куска продолжение бесполезно: сервер собирает только непрерывное начало
+        if (segment.lost) return;
+        try {
+          await store.putChunk(localId, index, data);
+        } catch (error) {
+          // Не записалось (кончилось место): закрываем сегмент по тому, что уже лежит на устройстве, и пишем дальше новым
+          segment.lost = true;
+          this.options.onError?.(error);
+          void this.rollOver(input.source, segment);
+          return;
+        }
         journal.totalBytes += data.size;
         journal.chunksWritten = index + 1;
-        await store.saveJournal(journal);
+        try {
+          await store.saveJournal(journal);
+        } catch (error) {
+          // Кусок на устройстве есть, журнал обновится со следующим
+          this.options.onError?.(error);
+        }
         this.uploader.notify();
       },
       onError: (error) => this.options.onError?.(error),
@@ -139,17 +171,26 @@ export class RecordingManager {
     await this.ownership.claim(journal);
     await store.saveJournal(journal);
     this.uploader.add(journal);
-    this.active.set(input.source, { recorder, journal, release: input.release });
+    this.active.set(input.source, { recorder, journal, segment, input });
     return true;
   }
 
   /** Останавливает источник; запись закрывается, когда принят последний кусок. */
   async stop(source: string): Promise<void> {
+    this.restarts.delete(source);
     await this.finish(source);
   }
 
   async stopAll(): Promise<void> {
+    this.restarts.clear();
     await Promise.all([...this.active.keys()].map((source) => this.finish(source)));
+  }
+
+  /** Кусок потерян: закрываем сегмент по записанному и продолжаем новым, пока не вызвали stop(). */
+  private async rollOver(source: string, segment: Segment): Promise<void> {
+    if (this.active.get(source)?.segment !== segment) return;
+    this.restarts.add(source);
+    await this.finish(source);
   }
 
   private async finish(source: string): Promise<void> {
@@ -157,20 +198,26 @@ export class RecordingManager {
     if (!entry) return;
     this.active.delete(source);
     const result = await entry.recorder.stop();
-    entry.release?.();
-    const { journal } = entry;
-    if (result.chunkCount === 0) {
+    const { journal, segment, input } = entry;
+    // Закрываем по тому, что реально записано на устройство: номера потерянных кусков серверу не нужны
+    if (journal.chunksWritten === 0) {
       // Ничего не записано: на сервере записи нет, закрывать нечего
       this.ownership.release(journal.localId);
       await this.options.store.dropRecording(journal.localId);
       this.uploader.discard(journal.localId);
-      return;
+    } else {
+      journal.chunkCount = journal.chunksWritten;
+      journal.durationMs = segment.lost
+        ? Math.min(result.durationMs, journal.chunksWritten * TIMESLICE_MS)
+        : result.durationMs;
+      await this.options.store.saveJournal(journal);
+      this.uploader.close(journal);
     }
-    journal.chunkCount = result.chunkCount;
-    journal.totalBytes = result.totalBytes;
-    journal.durationMs = result.durationMs;
-    await this.options.store.saveJournal(journal);
-    this.uploader.close(journal);
+    // Новый сегмент: только если в этом что-то записалось (иначе место на устройстве кончилось совсем) и источник свободен
+    const again =
+      this.restarts.delete(source) && !this.disposed && journal.chunksWritten > 0 && !this.active.has(source);
+    if (again) await this.start(input);
+    else input.release?.();
   }
 
   /**
