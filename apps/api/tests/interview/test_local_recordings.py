@@ -501,3 +501,59 @@ async def test_alignment_waits_while_egress_writes_server_file(lead, anon, seed_
         local = await s.get(LocalRecording, uuid.UUID(rec["id"]))
         assert local.sync_method == "audio_xcorr"
         assert local.sync_offset_ms == pytest.approx(-180, abs=1.5)
+
+
+async def test_failed_alignment_costs_exactly_one_attempt(lead, anon, seed_interview, media):
+    """Сбой при совмещении тратит одну попытку, а не две; после MAX_ATTEMPTS запись больше не берётся."""
+    account, _client, seeded, _rclient, _auth, rec = await started(anon, lead, seed_interview, media)
+    settings, storage = get_settings(), get_storage()
+    start_ms = float(to_ms(utcnow()))
+    server_key = f"interviews/{seeded.interview_id}/respondent-computer-microphone-1.ogg"
+
+    async with get_sessionmaker()() as s, s.begin():
+        local = await s.get(LocalRecording, uuid.UUID(rec["id"]))
+        seg = await s.get(RecordingSegment, local.segment_id)
+        local.client_started_ms = start_ms
+        seg.started_at = datetime.fromtimestamp(start_ms / 1000, UTC)
+        await storage.write(seg.storage_key, b"local")
+        seg.size_bytes, seg.duration_ms, seg.status = 1, 60_000, SegmentStatus.COMPLETED
+        seg.ended_at = seg.started_at + timedelta(seconds=60)
+        local.status, local.sync_method = LocalRecordingStatus.READY, "client_clock"
+        s.add(
+            RecordingSegment(
+                workspace_id=account.workspace_id,
+                interview_id=seeded.interview_id,
+                device_key="computer",
+                role="respondent",
+                source=Source.MICROPHONE,
+                kind=TrackKind.AUDIO,
+                segment_no=1,
+                origin=RecordingOrigin.SERVER_EGRESS.value,
+                storage_key=server_key,
+                mime_type="audio/ogg",
+                status=SegmentStatus.COMPLETED,
+                started_at=datetime.fromtimestamp(start_ms / 1000, UTC),
+                ended_at=datetime.fromtimestamp((start_ms + 62_000) / 1000, UTC),
+            )
+        )
+        interview = await s.get(Interview, seeded.interview_id)
+        interview.status, interview.started_at, interview.ended_at = (
+            InterviewStatus.FINISHED,
+            datetime.fromtimestamp(start_ms / 1000, UTC),
+            utcnow(),
+        )
+    await storage.write(server_key, b"server")
+
+    def broken(_ffmpeg, _path):
+        raise RuntimeError("ffmpeg crashed")
+
+    for expected in range(1, local_sync.MAX_ATTEMPTS + 1):
+        async with get_sessionmaker()() as s, s.begin():
+            assert await local_sync.align_pending(s, storage, settings, decode=broken) == 0
+        async with get_sessionmaker()() as s:
+            assert (await s.get(LocalRecording, uuid.UUID(rec["id"]))).sync_attempts == expected
+
+    async with get_sessionmaker()() as s, s.begin():
+        assert await local_sync.align_pending(s, storage, settings, decode=broken) == 0
+    async with get_sessionmaker()() as s:
+        assert (await s.get(LocalRecording, uuid.UUID(rec["id"]))).sync_attempts == local_sync.MAX_ATTEMPTS

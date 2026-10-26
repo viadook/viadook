@@ -177,6 +177,6 @@ async def align_pending(
         try:
             done += await align_recording(db, storage, settings, rec, seg, decode=decode)
         except Exception:
+            # попытка уже засчитана в начале align_recording: второй раз не прибавляем
             log.exception("align failed for %s", rec.id)
-            rec.sync_attempts += 1
     return done
