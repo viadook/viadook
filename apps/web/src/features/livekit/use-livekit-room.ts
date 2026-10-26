@@ -68,6 +68,9 @@ export function useLivekitRoom({ credentials, onConnectFailed }: UseLivekitRoomO
       if (retryTimer) clearTimeout(retryTimer);
       room.removeAllListeners();
       void room.disconnect();
+      // Отключённая комната не должна остаться в состоянии: потребители увидели бы её со старым connectionState.
+      // При перезапуске подключения следующий запуск эффекта тут же запишет новую комнату.
+      setState({ room: null, connectionState: ConnectionState.Disconnected });
     };
   }, [url, token, attempt]);
 
