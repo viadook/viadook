@@ -9,6 +9,7 @@
 """
 
 import argparse
+import dataclasses
 import sys
 import time
 from dataclasses import dataclass
@@ -38,6 +39,7 @@ PHRASE_RATE_PER_MIN = 0.04  # фоновые срабатывания слова
 FILLER_RATE_PER_S = 0.05  # ≈ 3 слова-паразита в минуту речи
 NOW = datetime(2026, 10, 21, tzinfo=UTC)
 CATCH_PAD_S = 5
+CONFIG = InsightConfig()  # подменяется флагами --trust / --moment-trust / --raised / --high
 
 
 @dataclass
@@ -269,7 +271,7 @@ def simulate(rng: np.random.Generator, kind: str, minutes: int, level: str | Non
         transcript_used=has_text,
         now=NOW,
     )
-    return Sim(kind, minutes, build_report(inp, InsightConfig()), episode)
+    return Sim(kind, minutes, build_report(inp, CONFIG), episode)
 
 
 def pct(values: list[float], q: float) -> float:
@@ -369,10 +371,39 @@ def power_tables(sims: list[Sim], raised: float, high: float) -> None:
     print(*extra, sep="\n")
 
 
+def _pairs(text: str | None, base: tuple[tuple[str, float], ...]) -> tuple[tuple[str, float], ...]:
+    values = dict(base)
+    for item in (text or "").split(","):
+        if item.strip():
+            key, value = item.split("=")
+            if key.strip() not in values:
+                raise SystemExit(f"неизвестный ключ {key.strip()!r}")
+            values[key.strip()] = float(value)
+    return tuple(values.items())
+
+
+def _configure(args: argparse.Namespace) -> InsightConfig:
+    base = InsightConfig()
+    moments = dataclasses.replace(base.moments, trust=_pairs(args.moment_trust, base.moments.trust))
+    return dataclasses.replace(
+        base,
+        trust=_pairs(args.trust, base.trust),
+        moments=moments,
+        raised_index=args.raised if args.raised is not None else base.raised_index,
+        high_index=args.high if args.high is not None else base.high_index,
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--quick", action="store_true", help="мало повторов: проверка, что скрипт работает")
+    parser.add_argument("--trust", help="доверие составляющих индекса, например voice=0.35,face=0.3")
+    parser.add_argument("--moment-trust", help="доверие видов наблюдений в моментах, например voice_tension=0.4")
+    parser.add_argument("--raised", type=float, help="порог «повышенного» уровня")
+    parser.add_argument("--high", type=float, help="порог «высокого» уровня")
     args = parser.parse_args()
+    global CONFIG
+    CONFIG = _configure(args)
     n_null, n_alt = (18, 9) if args.quick else (900, 270)
     rng = np.random.default_rng(SEED)
     started = time.perf_counter()

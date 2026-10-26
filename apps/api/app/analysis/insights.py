@@ -68,8 +68,8 @@ class InsightConfig:
         ("hesitation", 0.9),
         ("words", 0.85),
         ("screen", 0.5),
-        ("voice", 0.5),
-        ("face", 0.5),
+        ("voice", 0.35),  # у людей сдвиги голоса при нагрузке разные, микрофон и автоусиление добавляют шума
+        ("face", 0.3),  # взгляд респондента и так на прототипе, брови двусмысленны; см. report/research (локально)
     )
     quiet_free_s: int = 3  # молчание короче — обычный ритм разговора, заминкой не считается
     quiet_ramp_s: int = 10  # и растёт до полной заминки на этой длине сверх свободной
@@ -92,8 +92,10 @@ class InsightConfig:
     min_stage_valid_s: int = 20
     min_component_coverage: float = 0.3
     full_confidence_s: int = 90
-    raised_index: float = 15.0
-    high_index: float = 30.0
+    # пороги по симуляции без затруднений (scripts/simulate_index_null.py): ложно «повышенный» ≈ 5 % этапов, «высокий» < 1 %;
+    # предварительные, уточняются по разметке пилота (ANALYSIS_FORMAT.md §7.7)
+    raised_index: float = 12.0
+    high_index: float = 20.0
     idle_below: float = 0.003
     face_min_presence: float = 0.6
     quiet_speech_below: float = 0.3
