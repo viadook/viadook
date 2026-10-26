@@ -120,6 +120,48 @@ describe("Uploader", () => {
     expect(transport.chunks).toEqual([]);
   });
 
+  it("после dispose() не оживает ни от close(), ни от flush(), ни от notify()", async () => {
+    const store = new MemoryChunkStore();
+    const transport = new FakeTransport();
+    const j = journal({ chunkCount: 1, durationMs: 1 });
+    await store.saveJournal(j);
+    await fill(store, j, [5]);
+    const seen: UploadProgress[] = [];
+    const uploader = new Uploader({
+      store,
+      transport,
+      sleep,
+      canUploadLive: () => false,
+      onProgress: (progress) => seen.push(progress),
+    });
+    uploader.add(j);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    uploader.dispose();
+    const reported = seen.length;
+    uploader.close(j);
+    uploader.notify();
+    uploader.flush();
+    uploader.retry();
+    await uploader.idle();
+    expect(transport.chunks).toEqual([]);
+    expect(transport.started).toEqual([]);
+    expect(seen).toHaveLength(reported);
+    expect(await store.pendingIndexes(j.localId)).toEqual([0]);
+  });
+
+  it("stop() обратим: новый close() запускает загрузку снова", async () => {
+    const store = new MemoryChunkStore();
+    const transport = new FakeTransport();
+    const j = journal({ chunkCount: 1, durationMs: 1 });
+    await store.saveJournal(j);
+    await fill(store, j, [5]);
+    const uploader = new Uploader({ store, transport, sleep });
+    uploader.stop();
+    uploader.close(j);
+    await uploader.idle();
+    expect(transport.completed).toHaveLength(1);
+  });
+
   it("при 401 останавливается, но оставляет запись на устройстве", async () => {
     const store = new MemoryChunkStore();
     const transport = new FakeTransport();

@@ -29,6 +29,8 @@ export interface UploaderOptions {
   /** Пауза перед повтором после сбоя; в тестах подменяется. */
   sleep?: (ms: number) => Promise<void>;
   random?: () => number;
+  /** Запись отдана серверу целиком или отброшена: журнал вот-вот удалится с устройства. */
+  onFinished?: (localId: string) => void;
 }
 
 const BACKOFF_START_MS = 1000;
@@ -62,6 +64,8 @@ export class Uploader {
   private flushing = false;
   private blocked = false;
   private stopped = false;
+  /** Загрузчик закрыт навсегда (уход со страницы): ни kick(), ни flush() его не оживят. */
+  private disposed = false;
   private wake: (() => void) | null = null;
   private lastProgress = "";
   private readonly sleep: (ms: number) => Promise<void>;
@@ -78,6 +82,11 @@ export class Uploader {
     // Сразу: недосланное после перезагрузки страницы должно быть видно до первой отправки
     this.emit();
     this.kick();
+  }
+
+  /** Запись уже в очереди этого загрузчика. */
+  has(localId: string): boolean {
+    return this.journals.has(localId);
   }
 
   /** Запись остановлена: известно число кусков и длительность, можно завершать. */
@@ -118,6 +127,12 @@ export class Uploader {
     this.wake?.();
   }
 
+  /** Окончательная остановка: дальше загрузчик ничего не отправляет и не сообщает о ходе. */
+  dispose(): void {
+    this.disposed = true;
+    this.stop();
+  }
+
   /** Ждёт, пока всё записанное не будет отдано серверу или загрузка не заблокируется. */
   async idle(): Promise<void> {
     while (this.running) await this.running;
@@ -134,6 +149,8 @@ export class Uploader {
   }
 
   private emit(): void {
+    // Закрытый загрузчик не должен перебивать ход загрузки того, кто пришёл ему на смену
+    if (this.disposed) return;
     const progress = this.snapshot();
     const key = JSON.stringify(progress);
     if (key === this.lastProgress) return;
@@ -142,6 +159,7 @@ export class Uploader {
   }
 
   private kick(): void {
+    if (this.disposed) return;
     this.stopped = false;
     this.wake?.();
     if (this.running) return;
@@ -250,6 +268,7 @@ export class Uploader {
   }
 
   private async finish(journal: RecordingJournal): Promise<void> {
+    this.options.onFinished?.(journal.localId);
     this.dropped.add(journal.localId);
     this.journals.delete(journal.localId);
     this.closed.delete(journal.localId);
