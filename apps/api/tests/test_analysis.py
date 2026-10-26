@@ -254,6 +254,63 @@ async def test_worker_stops_process_when_progress_update_fails(monkeypatch, tmp_
     assert seen == {"stopped": True}
 
 
+async def test_worker_stops_and_stores_nothing_when_the_run_was_taken_over(monkeypatch, tmp_path):
+    # Воркер завис, запуск вернули в очередь и взял другой: старый прекращает работу и не пишет результат.
+    from app.core.config import get_settings
+    from app.workers import analysis as worker
+
+    seen: dict[str, bool] = {}
+    stored: list[object] = []
+
+    async def fake_prepare(*_args: object) -> Path:
+        return tmp_path / "job.json"
+
+    def fake_process(_job, events, cancel, _timeout):
+        seen["stopped"] = cancel.wait(timeout=10)
+        events.put(None)
+        return 0, "", False
+
+    async def lost_update(*_args: object, **_values: object) -> None:
+        raise worker.LostRunError("taken over")
+
+    async def fake_store(*args: object) -> None:
+        stored.append(args)
+
+    monkeypatch.setattr(worker, "_prepare", fake_prepare)
+    monkeypatch.setattr(worker, "_run_process", fake_process)
+    monkeypatch.setattr(worker, "_update", lost_update)
+    monkeypatch.setattr(worker, "_store", fake_store)
+    with pytest.raises(worker.LostRunError):
+        await worker.run_one(uuid.uuid4(), get_settings(), attempt=1)
+    assert seen == {"stopped": True} and stored == []
+
+
+async def test_lost_run_is_dropped_without_failing_the_new_owner(monkeypatch):
+    from app.workers import analysis as worker
+
+    run_id = uuid.uuid4()
+    failed: list[object] = []
+
+    async def no_requeue(_settings: object) -> int:
+        return 0
+
+    async def claim() -> worker.Claim:
+        return worker.Claim(run_id, 1)
+
+    async def lost(*_args: object, **_kwargs: object) -> None:
+        raise worker.LostRunError("taken over")
+
+    async def record_fail(*args: object, **kwargs: object) -> None:
+        failed.append((args, kwargs))
+
+    monkeypatch.setattr(worker, "requeue_stale", no_requeue)
+    monkeypatch.setattr(worker, "claim_next", claim)
+    monkeypatch.setattr(worker, "run_one", lost)
+    monkeypatch.setattr(worker, "_fail", record_fail)
+    assert await worker.analysis_once() is True
+    assert failed == []
+
+
 async def test_worker_keeps_result_when_timer_fires_after_clean_exit(monkeypatch, tmp_path):
     # Таймер сработал ровно в момент успешного завершения процесса: результат сохраняется, а не «timeout».
     from app.core.config import get_settings

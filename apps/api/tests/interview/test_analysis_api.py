@@ -276,8 +276,9 @@ async def test_stale_run_is_requeued_then_failed(lead, seed_interview, storage_d
     await client.post(base, json=CONSENT)
     settings = get_settings()
     assert await worker.requeue_stale(settings) == 0  # в очереди, а не в работе
-    run_id = await worker.claim_next()
-    assert run_id is not None and await worker.claim_next() is None
+    claim = await worker.claim_next()
+    assert claim is not None and claim.attempt == 1 and await worker.claim_next() is None
+    run_id = claim.run_id
     assert await worker.requeue_stale(settings) == 0  # сигнал только что был
 
     async def age() -> None:
@@ -291,11 +292,40 @@ async def test_stale_run_is_requeued_then_failed(lead, seed_interview, storage_d
     await age()
     assert await worker.requeue_stale(settings) == 1
     assert (await client.get(base)).json()["run"]["status"] == "queued"
-    assert await worker.claim_next() == run_id  # вторая попытка
+    again = await worker.claim_next()  # вторая попытка
+    assert again == worker.Claim(run_id, 2)
     await age()
     assert await worker.requeue_stale(settings) == 1
     run = (await client.get(base)).json()["run"]
     assert run["status"] == "failed" and run["error_code"] == "interrupted"
+
+
+async def test_late_worker_cannot_write_into_a_run_taken_over(lead, seed_interview, storage_dir, tmp_path):
+    account, client, seeded = await analysed(lead, seed_interview, storage_dir)
+    base = f"/interviews/{seeded.interview_id}/analysis"
+    await client.post(base, json=CONSENT)
+    settings = get_settings()
+    first = await worker.claim_next()
+    assert first is not None
+    async with get_sessionmaker()() as s, s.begin():
+        await s.execute(
+            update(AnalysisRun)
+            .where(AnalysisRun.id == first.run_id)
+            .values(heartbeat_at=utcnow() - timedelta(seconds=settings.analysis_stale_seconds + 5))
+        )
+    assert await worker.requeue_stale(settings) == 1
+    second = await worker.claim_next()
+    assert second == worker.Claim(first.run_id, 2)
+    # завис первый воркер: ни прогресс, ни результат, ни ошибка от его попытки не принимаются
+    with pytest.raises(worker.LostRunError):
+        await worker._update(first.run_id, attempt=first.attempt, progress=0.5)
+    with pytest.raises(worker.LostRunError):
+        await worker._store(first.run_id, tmp_path, get_storage(), first.attempt)
+    with pytest.raises(worker.LostRunError):
+        await worker._fail(first.run_id, "analysis_crashed", attempt=first.attempt)
+    await worker._update(second.run_id, attempt=second.attempt, progress=0.5)  # новый владелец пишет свободно
+    run = (await client.get(base)).json()["run"]
+    assert run["status"] == "running" and run["error_code"] is None
 
 
 # ---------- настоящий процесс анализа на настоящих файлах
