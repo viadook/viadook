@@ -9,6 +9,8 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  // список хранит вкладку и поиск в адресе страницы; он общий для всех тестов файла и иначе подсовывает их следующему
+  window.history.replaceState(null, "", "/");
 });
 
 function stubApi(summary: InterviewSummary, items = [interviewItem()]) {
