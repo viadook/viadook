@@ -30,19 +30,16 @@ def operation_id(route: APIRoute) -> str:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     # Фоновая сверка состояний интервью и обработка записей с устройств подключаются здесь
-    from app.workers.analysis import start_analysis_worker, stop_analysis_worker
     from app.workers.postprocess import start_postprocess, stop_postprocess
     from app.workers.reconciler import start_reconciler, stop_reconciler
 
     task = start_reconciler()
     post = start_postprocess()
-    analysis_task = start_analysis_worker()
     try:
         yield
     finally:
         await stop_reconciler(task)
         await stop_postprocess(post)
-        await stop_analysis_worker(analysis_task)
 
 
 def create_app() -> FastAPI:

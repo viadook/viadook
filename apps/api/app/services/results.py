@@ -3,6 +3,7 @@
 import csv
 import io
 import json
+import shutil
 import tempfile
 import uuid
 import zipfile
@@ -538,16 +539,24 @@ def build_archive(data: ResultsData, storage: StorageBackend) -> Path:
     """
     tmp = tempfile.NamedTemporaryFile(prefix="interview-", suffix=".zip", delete=False)
     tmp.close()
-    with zipfile.ZipFile(tmp.name, "w", zipfile.ZIP_STORED, allowZip64=True) as archive:
-        for seg in data.segments:
-            path = storage.local_path(seg.storage_key) if seg.storage_key and _has_file(seg) else None
-            if path is not None:
-                archive.write(path, arcname=file_name(seg, data.number(seg)))
-        if data.analysis is not None:
-            for item in data.analysis.files or []:
-                path = storage.local_path(item["key"])
-                if path is not None and path.is_file():
-                    archive.write(path, arcname=f"analysis/{item['name']}")
-        archive.writestr("manifest.json", manifest_json(data))
-        archive.writestr("marks.csv", marks_csv(data))
+    try:
+        with zipfile.ZipFile(tmp.name, "w", zipfile.ZIP_STORED, allowZip64=True) as archive:
+            files = [
+                (seg.storage_key, file_name(seg, data.number(seg)))
+                for seg in data.segments
+                if seg.storage_key and _has_file(seg)
+            ]
+            if data.analysis is not None:
+                files.extend((item["key"], f"analysis/{item['name']}") for item in data.analysis.files or [])
+            for key, name in files:
+                try:
+                    with storage.open(key) as source, archive.open(name, "w", force_zip64=True) as out:
+                        shutil.copyfileobj(source, out, length=1024 * 1024)
+                except FileNotFoundError:
+                    continue
+            archive.writestr("manifest.json", manifest_json(data))
+            archive.writestr("marks.csv", marks_csv(data))
+    except BaseException:
+        Path(tmp.name).unlink(missing_ok=True)
+        raise
     return Path(tmp.name)

@@ -3,6 +3,23 @@
 name: ux-interviews
 
 services:
+  rustfs:
+    image: rustfs/rustfs:1.0.4
+    environment:
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:-viadook_dev}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:-viadook_dev_storage_password}
+    ports:
+      - "127.0.0.1:${S3_PORT:-59000}:9000"
+      - "127.0.0.1:${S3_CONSOLE_PORT:-59001}:9001"
+    volumes:
+      - objects:/data
+      - object_logs:/logs
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
   postgres:
     image: postgres:18.6-alpine3.24
     environment:
@@ -63,3 +80,5 @@ services:
 
 volumes:
   pgdata:
+  objects:
+  object_logs:

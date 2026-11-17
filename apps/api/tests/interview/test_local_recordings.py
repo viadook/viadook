@@ -86,6 +86,8 @@ async def test_chunks_arrive_out_of_order_and_assemble(lead, anon, seed_intervie
     out = done.json()
     assert out["status"] == "ready" and out["size_bytes"] == len(whole) and out["duration_ms"] == 12_000
 
+    async with get_sessionmaker()() as s, s.begin():
+        await local_recordings.cleanup_completed(s, get_storage())
     stored = get_storage().local_path(f"interviews/{seeded.interview_id}/respondent-computer-camera-local-1.webm")
     assert stored is not None and stored.read_bytes() == whole
     assert not list(stored.parent.glob("local/*/chunk-*"))  # куски убраны
@@ -270,6 +272,8 @@ async def test_stale_upload_keeps_continuous_prefix(lead, anon, seed_interview, 
         assert local.status == LocalRecordingStatus.INCOMPLETE and local.chunk_count == 2
         assert seg.status == SegmentStatus.COMPLETED and seg.size_bytes == 6
         assert storage.local_path(seg.storage_key).read_bytes() == b"aaabbb"
+    async with get_sessionmaker()() as s, s.begin():
+        await local_recordings.cleanup_completed(s, storage)
     assert storage.local_path(local_recordings.chunk_key(seeded.interview_id, local.id, 3)) is None
 
 

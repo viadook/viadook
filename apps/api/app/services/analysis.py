@@ -8,7 +8,6 @@
 import asyncio
 import importlib.util
 import uuid
-from pathlib import Path
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -136,8 +135,11 @@ async def _shown_run(db: AsyncSession, principal: Principal, interview_id: uuid.
 
 
 def _read(storage: StorageBackend, key: str) -> bytes | None:
-    path: Path | None = storage.local_path(key)
-    return path.read_bytes() if path is not None and path.is_file() else None
+    try:
+        with storage.open(key) as stream:
+            return stream.read()
+    except FileNotFoundError:
+        return None
 
 
 async def _file(storage: StorageBackend, run: AnalysisRun, name: str, *, code: str) -> bytes:

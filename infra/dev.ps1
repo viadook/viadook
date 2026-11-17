@@ -15,19 +15,21 @@ switch ($Cmd) {
     Copy-IfMissing "apps\api\.env.example" "apps\api\.env"
     Copy-IfMissing "apps\web\.env.example" "apps\web\.env.local"
     New-Item -ItemType Directory -Force (Join-Path $root "infra\data\recordings") | Out-Null
-    docker compose -f $compose up -d --wait postgres valkey
-    Invoke-In "apps\api" { uv sync; uv run alembic upgrade head; uv run python -m app.seed }
+    docker compose -f $compose up -d --wait postgres valkey rustfs
+    Invoke-In "apps\api" { uv sync; uv run python -m app.storage.bootstrap; uv run alembic upgrade head; uv run python -m app.seed }
     Invoke-In "apps\web" { pnpm install --frozen-lockfile }
   }
   "up" { New-Item -ItemType Directory -Force (Join-Path $root "infra\data\recordings") | Out-Null; docker compose -f $compose up -d --wait }
   "down" { docker compose -f $compose down }
   "dev" {
     & $PSCommandPath up
+    Invoke-In "apps\api" { uv run python -m app.storage.bootstrap }
     $api = Start-Process uv -ArgumentList "run", "uvicorn", "app.main:app", "--reload", "--host", "0.0.0.0", "--port", "8000" -WorkingDirectory (Join-Path $root "apps\api") -PassThru -NoNewWindow
+    $analysis = Start-Process uv -ArgumentList "run", "python", "-m", "app.workers.analysis" -WorkingDirectory (Join-Path $root "apps\api") -PassThru -NoNewWindow
     $env:PORT = "3000"
     $web = Start-Process cmd.exe -ArgumentList "/c", "pnpm dev" -WorkingDirectory (Join-Path $root "apps\web") -PassThru -NoNewWindow
     Write-Host "API: http://localhost:8000/docs   Веб: http://localhost:3000   (Ctrl+C — остановить)"
-    try { Wait-Process -Id $api.Id, $web.Id } finally { Stop-Process -Id $api.Id -Force -ErrorAction SilentlyContinue; taskkill /PID $web.Id /T /F | Out-Null }
+    try { Wait-Process -Id $api.Id, $analysis.Id, $web.Id } finally { Stop-Process -Id $api.Id -Force -ErrorAction SilentlyContinue; taskkill /PID $analysis.Id /T /F | Out-Null; taskkill /PID $web.Id /T /F | Out-Null }
   }
   "migrate" { Invoke-In "apps\api" { uv run alembic upgrade head } }
   "seed" { Invoke-In "apps\api" { uv run python -m app.seed } }

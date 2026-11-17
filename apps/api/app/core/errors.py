@@ -51,6 +51,10 @@ class TooManyAttempts(AppError):
     status, code, title = 429, "too_many_attempts", "Too many attempts"
 
 
+class StorageUnavailableError(AppError):
+    status, code, title = 503, "storage_unavailable", "Object storage is unavailable"
+
+
 def problem(status: int, code: str, title: str, detail: str, extra: dict | None = None) -> JSONResponse:
     body = {"type": f"urn:ux:error:{code}", "title": title, "status": status, "code": code, "detail": detail}
     body.update(extra or {})

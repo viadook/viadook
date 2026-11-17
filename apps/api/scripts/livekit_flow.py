@@ -194,7 +194,9 @@ async def main() -> None:
             for f in res["files"]:
                 log(f"  {f['file_name']:45} {f['duration_ms']} мс  {f['size_bytes']} Б  {f['status']}")
             first = res["files"][0]
-            part = await researcher.get(f"/interviews/{iid}/files/{first['id']}", headers={"Range": "bytes=0-99"})
+            part = await researcher.get(
+                f"/interviews/{iid}/files/{first['id']}", headers={"Range": "bytes=0-99"}, follow_redirects=True
+            )
             assert part.status_code == 206 and len(part.content) == 100, part.status_code
             man = (await researcher.get(f"/interviews/{iid}/manifest.json")).json()
             assert len(man["tracks"]) == res["track_file_count"] and man["pauses"], man["pauses"]

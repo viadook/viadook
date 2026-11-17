@@ -29,6 +29,7 @@ from app.models.enums import (
 from app.services import media_tools
 from app.services.sync_align import RATE, ReferenceAudio, align
 from app.storage.base import StorageBackend
+from app.storage.files import local_copy
 
 log = logging.getLogger(__name__)
 MAX_ATTEMPTS = 3
@@ -76,6 +77,11 @@ async def _still_waiting(db: AsyncSession, rec: LocalRecording) -> bool:
     return ended_at is not None and utcnow() - ended_at < REFERENCE_WAIT
 
 
+def _decode(storage: StorageBackend, key: str, ffmpeg: str, decode: Decoder):
+    with local_copy(storage, key) as path:
+        return decode(ffmpeg, path) if path is not None else None
+
+
 async def align_recording(
     db: AsyncSession,
     storage: StorageBackend,
@@ -89,8 +95,7 @@ async def align_recording(
     rec.sync_attempts += 1
     rec.sync_checked_at = utcnow()
     ffmpeg = media_tools.ffmpeg_path(settings.ffmpeg_path) or settings.ffmpeg_path
-    local_path = storage.local_path(seg.storage_key) if seg.storage_key else None
-    if local_path is None:
+    if not seg.storage_key or await storage.stat(seg.storage_key) is None:
         rec.sync_details = {**(rec.sync_details or {}), "align": "no_local_file"}
         return False
     refs_db = await _reference_segments(db, rec, seg)
@@ -104,14 +109,15 @@ async def align_recording(
         rec.sync_details = {**(rec.sync_details or {}), "align": "waiting_reference"}
         return False
 
-    local_audio = await asyncio.to_thread(decode, ffmpeg, local_path)
+    local_audio = await asyncio.to_thread(_decode, storage, seg.storage_key, ffmpeg, decode)
     if local_audio is None:
         rec.sync_details = {**(rec.sync_details or {}), "align": "no_audio"}
         return False
     refs: list[ReferenceAudio] = []
     for ref in refs_db:
-        path = storage.local_path(ref.storage_key) if ref.storage_key else None
-        samples = await asyncio.to_thread(decode, ffmpeg, path) if path is not None else None
+        samples = (
+            await asyncio.to_thread(_decode, storage, ref.storage_key, ffmpeg, decode) if ref.storage_key else None
+        )
         if samples is not None and ref.started_at is not None:
             refs.append(ReferenceAudio(float(to_ms(ref.started_at)), samples, str(ref.id)))
     started = float(to_ms(seg.started_at)) if seg.started_at else rec.client_started_ms

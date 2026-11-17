@@ -19,6 +19,8 @@ async def postprocess_once() -> tuple[int, int]:
         closed = await local_recordings.close_stale(s, storage, settings)
     async with sessionmaker() as s, s.begin():
         aligned = await local_sync.align_pending(s, storage, settings)
+    async with sessionmaker() as s, s.begin():
+        await local_recordings.cleanup_completed(s, storage)
     return closed, aligned
 
 

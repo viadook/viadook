@@ -18,6 +18,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     Uuid,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -159,7 +160,14 @@ class LocalRecording(Base):
     """
 
     __tablename__ = "local_recordings"
-    __table_args__ = (_interview_fk(),)
+    __table_args__ = (
+        _interview_fk(),
+        Index(
+            "ix_local_recordings_pending_cleanup",
+            "completed_at",
+            postgresql_where=text("chunks_cleaned_at IS NULL AND status IN ('ready', 'incomplete', 'failed')"),
+        ),
+    )
     id: Mapped[uuid.UUID] = pk()
     workspace_id: Mapped[uuid.UUID] = mapped_column(Uuid)
     interview_id: Mapped[uuid.UUID] = mapped_column(Uuid, index=True)
@@ -192,6 +200,7 @@ class LocalRecording(Base):
     created_at: Mapped[datetime] = created_col()
     updated_at: Mapped[datetime] = created_col()
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    chunks_cleaned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class LocalRecordingChunk(Base):

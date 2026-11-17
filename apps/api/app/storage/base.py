@@ -1,8 +1,9 @@
 """Интерфейс хранилища файлов записи."""
 
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
+from typing import BinaryIO, Protocol
 
 from fastapi import Response
 
@@ -33,8 +34,12 @@ class StorageBackend(Protocol):
         """Сохраняет небольшой объект целиком (кусок записи с устройства); запись атомарна."""
         ...
 
-    async def assemble(self, key: str, parts: list[str]) -> AssembledObject:
-        """Склеивает объекты `parts` по порядку в `key`, потоково, и считает SHA-256 результата."""
+    async def write_file(self, key: str, path: Path) -> StoredObject:
+        """Публикует готовый файл потоково, не загружая его целиком в память."""
+        ...
+
+    def open(self, key: str) -> AbstractContextManager[BinaryIO]:
+        """Блокирующее потоковое чтение; отсутствующий объект → FileNotFoundError. Вызывать вне event loop."""
         ...
 
     async def delete(self, keys: list[str]) -> None:

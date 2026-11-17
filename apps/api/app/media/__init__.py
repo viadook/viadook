@@ -22,6 +22,7 @@ def get_media_server() -> MediaServer:
         api_url=settings.livekit_api_url,
         api_key=settings.livekit_api_key,
         api_secret=settings.livekit_api_secret,
+        storage_settings=settings,
     )
 
 

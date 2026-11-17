@@ -5,6 +5,9 @@ __pycache__
 .pyright
 tests
 scripts
+!scripts/
+scripts/*
+!scripts/download_analysis_models.py
 .env
 *.md
 sync_test_result.json

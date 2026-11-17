@@ -245,7 +245,11 @@ async def main(minutes: float) -> None:
             fid = next(f["id"] for f in res["files"] if f["file_name"] == tr["file"])
             path = tmp / tr["file"]
             path.write_bytes(
-                (await researcher.get(f"/interviews/{iid}/files/{fid}", params={"download": "true"})).content
+                (
+                    await researcher.get(
+                        f"/interviews/{iid}/files/{fid}", params={"download": "true"}, follow_redirects=True
+                    )
+                ).content
             )
             events = audio_beeps(path) if tr["kind"] == "audio" else video_flashes(path)
             report.append((tr, events))

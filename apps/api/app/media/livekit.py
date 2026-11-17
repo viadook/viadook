@@ -6,6 +6,7 @@ from livekit import api
 from livekit.protocol import egress as egress_pb
 from livekit.protocol import models as models_pb
 
+from app.core.config import Settings
 from app.media.base import FileResult, MediaEvent, MediaParticipant, MediaTrack, TokenRole
 from app.models.enums import Source, TrackKind
 
@@ -40,12 +41,15 @@ def convert_file(info: egress_pb.FileInfo) -> FileResult:
 
 
 class LiveKitMediaServer:
-    def __init__(self, *, public_url: str, api_url: str, api_key: str, api_secret: str) -> None:
+    def __init__(
+        self, *, public_url: str, api_url: str, api_key: str, api_secret: str, storage_settings: Settings | None = None
+    ) -> None:
         self._public_url = public_url
         self._api_url = api_url
         self._key = api_key
         self._secret = api_secret
         self._receiver = api.WebhookReceiver(api.TokenVerifier(api_key, api_secret))
+        self._storage_settings = storage_settings
 
     @property
     def public_url(self) -> str:
@@ -95,12 +99,25 @@ class LiveKitMediaServer:
         return result
 
     async def start_track_egress(self, *, room: str, track_sid: str, filepath: str) -> str:
+        output = api.DirectFileOutput(filepath=filepath, disable_manifest=True)
+        settings = self._storage_settings
+        if settings is not None and settings.storage_backend == "s3":
+            output.s3.CopyFrom(
+                api.S3Upload(
+                    access_key=settings.s3_access_key,
+                    secret=settings.s3_secret_key.get_secret_value(),
+                    bucket=settings.s3_bucket,
+                    region=settings.s3_region,
+                    endpoint=settings.s3_egress_endpoint_url or settings.s3_endpoint_url or "",
+                    force_path_style=True,
+                )
+            )
         async with self._client() as lk:
             info = await lk.egress.start_track_egress(
                 api.TrackEgressRequest(
                     room_name=room,
                     track_id=track_sid,
-                    file=api.DirectFileOutput(filepath=filepath, disable_manifest=True),
+                    file=output,
                 )
             )
         return info.egress_id

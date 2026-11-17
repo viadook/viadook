@@ -12,14 +12,14 @@ flowchart LR
     API["API (FastAPI)<br/>аккаунты, интервью, метки, состояние,<br/>токены LiveKit, вебхуки, результаты"]
     REC["Сервис состояния и записи<br/>(внутри API): пауза, egress, manifest"]
     DB[("PostgreSQL<br/>метаданные, события")]
-    FS[("Хранилище файлов<br/>StorageBackend: диск / S3")]
+    FS[("Хранилище файлов<br/>StorageBackend: RustFS / S3")]
   end
   subgraph Media["Медиа (LiveKit)"]
     LK["LiveKit server (SFU)"]
     EG["LiveKit Egress<br/>track egress"]
     VK[("Valkey")]
   end
-  AN["Блок анализа (позже, Python)"]:::later
+  AN["Будущий пайплайн анализа (Python)"]:::later
 
   RW -- "HTTPS: сессия-cookie,<br/>куски записи с устройства" --> API
   PW -- "HTTPS: токен ссылки,<br/>куски записи с устройства" --> API
@@ -61,7 +61,7 @@ app/
   services/    бизнес-логика и права (единственное место проверок): workspaces, clients, projects, interviews,
                marks, respondent, interview_state (машина состояний), recording, results, manifest
   media/       интерфейс MediaServer + LiveKitMediaServer + FakeMediaServer (для тестов)
-  storage/     интерфейс StorageBackend + LocalStorage (+ S3 позже)
+  storage/     интерфейс StorageBackend, LocalStorage и S3Storage (RustFS в Compose)
   routers/     тонкие FastAPI-роутеры, без логики
   workers/     фоновые задачи: сверка состояний (reconciler)
 migrations/    Alembic
@@ -146,4 +146,16 @@ sequenceDiagram
 Блок анализа (нейросети, конвейеры определения состояния человека) читает файлы дорожек, `manifest.json` и `marks.csv`,
 пишет только в свою папку `analysis/` и в процесс интервью не вмешивается. Контракт — `manifest.json`
 (JSON Schema `manifest.schema.json`, версия в поле `schema_version`), описание и пример чтения — `DATA_EXPORT.md`. Формат результатов анализа
-(сигналы моделей, оценка, эпизоды, сводки) и эталонная сборка оценки — `ANALYSIS_FORMAT.md`; сервис анализ не запускает.
+(сигналы моделей, оценка, эпизоды, сводки) и эталонная сборка оценки — `ANALYSIS_FORMAT.md`; API ставит задание по кнопке, отдельный `analysis-worker` запускает экспериментальный набросок обработки. Это не готовый пайплайн анализа эмоций; проверяются очереди, прогресс, хранение и выдача результатов.
+
+
+## Экспериментальный обработчик и S3
+
+RustFS в Compose хранит дорожки, временные чанки и результаты. Egress выгружает серверные дорожки в S3;
+API публикует собранные и подготовленные клиентские дорожки. Исходники не зависят от общего каталога
+API и обработчика, но обоим нужны временные диски для сборки, экспорта и файловых инструментов.
+
+`analysis-worker` запускается отдельно от API и берёт ручные задания из PostgreSQL (`analysis_runs`,
+`FOR UPDATE SKIP LOCKED`). Heartbeat поддерживается во время загрузки и публикации, а ключи результатов
+разделены по попыткам. У прототипа общая БД и пока общий код с API; для будущего независимого пайплайна
+потребуется отдельный контракт готовности версии записей и результатов. Контейнеризация сама его не создаёт.

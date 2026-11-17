@@ -1,6 +1,7 @@
 # pyright: reportOptionalMemberAccess=false
 """Анализ записей: права и изоляция, жизненный цикл запуска, воркер, выдача отчёта, манифест и архив."""
 
+import asyncio
 import io
 import json
 import uuid
@@ -209,12 +210,12 @@ async def test_worker_stores_results_and_they_reach_manifest_and_archive(
     assert report["interview_id"] == json.loads(REPORT)["interview_id"] and report["stages"]
     assert (await client.get(f"{base}/transcript")).json()["code"] == "transcript_not_found"  # модуль не отрабатывал
 
-    key = f"interviews/{seeded.interview_id}/analysis/{run['id']}/report.json"
+    key = f"interviews/{seeded.interview_id}/analysis/{run['id']}/attempt-1/report.json"
     assert get_storage().local_path(key).is_file()
 
     manifest = json.loads((await client.get(f"/interviews/{seeded.interview_id}/manifest.json")).text)
     assert manifest["analysis"]["status"] == "done" and manifest["analysis"]["run_id"] == run["id"]
-    assert manifest["analysis"]["files"] == ["report.json", "signals-voice.jsonl"]
+    assert manifest["analysis"]["files"] == ["input-manifest.json", "marks.csv", "report.json", "signals-voice.jsonl"]
 
     archive = await client.get(f"/interviews/{seeded.interview_id}/archive.zip")
     names = zipfile.ZipFile(io.BytesIO(archive.content)).namelist()
@@ -326,6 +327,55 @@ async def test_late_worker_cannot_write_into_a_run_taken_over(lead, seed_intervi
     await worker._update(second.run_id, attempt=second.attempt, progress=0.5)  # новый владелец пишет свободно
     run = (await client.get(base)).json()["run"]
     assert run["status"] == "running" and run["error_code"] is None
+
+
+async def test_slow_old_publication_cannot_overwrite_the_new_attempt(
+    lead, seed_interview, storage_dir, tmp_path, monkeypatch
+):
+    _, client, seeded = await analysed(lead, seed_interview, storage_dir)
+    await client.post(f"/interviews/{seeded.interview_id}/analysis", json=CONSENT)
+    first = await worker.claim_next()
+    assert first is not None
+    old_report, new_report = json.loads(REPORT), json.loads(REPORT)
+    old_report["provenance"]["pipeline_version"] = "old"
+    new_report["provenance"]["pipeline_version"] = "new"
+    old, new = tmp_path / "old", tmp_path / "new"
+    old.mkdir()
+    new.mkdir()
+    (old / "report.json").write_text(json.dumps(old_report))
+    (new / "report.json").write_text(json.dumps(new_report))
+    entered, release = asyncio.Event(), asyncio.Event()
+    storage = get_storage()
+    write = storage.write
+
+    async def slow_write(key, data):
+        if json.loads(data)["provenance"]["pipeline_version"] == "old":
+            entered.set()
+            await release.wait()
+        return await write(key, data)
+
+    monkeypatch.setattr(storage, "write", slow_write)
+    old_task = asyncio.create_task(worker._store(first.run_id, old, storage, first.attempt))
+    await asyncio.wait_for(entered.wait(), timeout=2)
+    async with get_sessionmaker()() as db, db.begin():
+        await db.execute(
+            update(AnalysisRun)
+            .where(AnalysisRun.id == first.run_id)
+            .values(heartbeat_at=utcnow() - timedelta(seconds=get_settings().analysis_stale_seconds + 5))
+        )
+    await worker.requeue_stale(get_settings())
+    second = await worker.claim_next()
+    assert second is not None
+    await worker._store(second.run_id, new, storage, second.attempt)
+    release.set()
+    with pytest.raises(worker.LostRunError):
+        await old_task
+    async with get_sessionmaker()() as db:
+        run = await db.get(AnalysisRun, second.run_id)
+        assert run is not None and run.files is not None
+        with storage.open(run.files[0]["key"]) as stream:
+            report = json.load(stream)
+    assert report["provenance"]["pipeline_version"] == "new"
 
 
 # ---------- настоящий процесс анализа на настоящих файлах

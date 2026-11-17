@@ -1,6 +1,8 @@
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -49,10 +51,9 @@ class Settings(BaseSettings):
     postprocess_enabled: bool = True
     postprocess_interval_seconds: float = 10.0
 
-    # Анализ записей после интервью (ANALYSIS_FORMAT.md §6): отдельный процесс на запуск, одна задача за раз.
+    # Экспериментальный прототип анализа (ANALYSIS_FORMAT.md §7): отдельный сервис, одна задача за раз.
     # Модели (face_landmarker.task, whisper-<имя>/) лежат в models_dir; нет модели — модуль пропускается, отчёт строится
     # по остальным.
-    analysis_worker_enabled: bool = True
     analysis_poll_seconds: float = 5.0
     analysis_models_dir: Path = Path("../../infra/data/models")
     analysis_whisper_model: str = "small"
@@ -66,6 +67,17 @@ class Settings(BaseSettings):
     recordings_dir: Path = Path("../../infra/data/recordings")
     # Путь, под которым Egress видит ту же папку (см. infra/docker-compose.yml)
     egress_out_dir: str = "/out"
+
+    storage_backend: Literal["local", "s3"] = "local"
+    s3_endpoint_url: str | None = None
+    # Адрес для браузера может отличаться от адреса внутри Compose; ссылки подписываются для него отдельно.
+    s3_public_endpoint_url: str | None = None
+    s3_egress_endpoint_url: str | None = None
+    s3_bucket: str = "viadook-recordings"
+    s3_region: str = "us-east-1"
+    s3_access_key: str = ""
+    s3_secret_key: SecretStr = SecretStr("")
+    s3_presign_seconds: int = 3600
 
 
 @lru_cache

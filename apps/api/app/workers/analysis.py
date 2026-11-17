@@ -1,8 +1,8 @@
-"""Фоновый анализ записей: берёт запуск из очереди, считает его отдельным процессом, складывает файлы в хранилище.
+"""Обработчик экспериментального прототипа анализа: python -m app.workers.analysis.
 
-Одна задача за раз (анализ нагружает процессор). Процесс работает отдельно, чтобы его падение или нехватка памяти не
-затронули API; прогресс приходит строками JSON из stdout. Воркер раз в несколько секунд отмечает «жив» (`heartbeat_at`):
-если процесс API остановили посреди анализа, запись остаётся «идёт» без сигнала, и при следующем проходе запуск
+Набор модулей нужен для проверки взаимодействия компонентов, а не для достоверной оценки эмоций или затруднений.
+Запускается отдельно от API, забирает задания из PostgreSQL по одному и считает каждое дочерним процессом.
+Воркер отмечает «жив» (`heartbeat_at`): если его остановили посреди расчёта, при следующем проходе запуск
 возвращается в очередь (до `analysis_max_attempts` раз) или завершается ошибкой `interrupted`.
 """
 
@@ -13,11 +13,13 @@ import json
 import logging
 import os
 import queue
+import signal
 import subprocess
 import sys
 import tempfile
 import threading
 import uuid
+from collections.abc import Awaitable
 from datetime import timedelta
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -27,12 +29,13 @@ from sqlalchemy import select, update
 from app.analysis.runner import JobSpec
 from app.core.clock import utcnow
 from app.core.config import Settings, get_settings
-from app.core.db import get_sessionmaker
+from app.core.db import get_engine, get_sessionmaker
 from app.models import AnalysisRun, Interview
 from app.models.enums import AnalysisStatus
 from app.services import media_tools, results
 from app.storage import get_storage
 from app.storage.base import StorageBackend
+from app.storage.files import materialize_to
 
 log = logging.getLogger(__name__)
 API_DIR = Path(__file__).resolve().parents[2]
@@ -96,14 +99,22 @@ async def _prepare(run_id: uuid.UUID, settings: Settings, storage: StorageBacken
         data = await results.collect(s, interview)
         manifest = results.build_manifest(data)
         primary = results.primary_ids(data)
-        paths: dict[str, str] = {}
-        for seg in data.segments:
-            local = storage.local_path(seg.storage_key) if seg.storage_key and seg.id in primary else None
-            if local is not None and local.is_file():
-                paths[str(seg.id)] = str(local)
         options = run.options
         consent_at = run.consent_confirmed_at
+    paths: dict[str, str] = {}
+    for seg in data.segments:
+        if not seg.storage_key or seg.id not in primary:
+            continue
+        target = work / "tracks" / (str(seg.id) + Path(seg.storage_key).suffix)
+        local = await asyncio.to_thread(materialize_to, storage, seg.storage_key, target)
+        if local is not None:
+            paths[str(seg.id)] = str(local)
     manifest["analysis"] = {**manifest["analysis"], "status": "not_run", "run_id": None, "files": []}
+    out = work / "out"
+    out.mkdir(parents=True, exist_ok=True)
+    raw_manifest = json.dumps(manifest, sort_keys=True, ensure_ascii=False).encode("utf-8")
+    (out / "input-manifest.json").write_bytes(raw_manifest)
+    (out / "marks.csv").write_text(results.marks_csv(data), encoding="utf-8")
     spec = {
         "manifest": manifest,
         "paths": paths,
@@ -117,12 +128,39 @@ async def _prepare(run_id: uuid.UUID, settings: Settings, storage: StorageBacken
         "consent": consent_at is not None,
         "cpu_threads": settings.analysis_cpu_threads,
         "vad": settings.analysis_vad,
-        "manifest_sha256": hashlib.sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest(),
+        "manifest_sha256": hashlib.sha256(raw_manifest).hexdigest(),
     }
     job = work / "job.json"
     job.write_text(json.dumps(spec, ensure_ascii=False), encoding="utf-8")
     JobSpec.load(job)  # поля совпадают с тем, что ждёт процесс анализа
     return job
+
+
+async def _with_heartbeat[T](run_id: uuid.UUID, attempt: int | None, operation: Awaitable[T], phase: str) -> T:
+    """Поддерживает аренду задания во время долгих операций S3 и дожидается их при остановке."""
+    task = asyncio.ensure_future(operation)
+    try:
+        while True:
+            done, _ = await asyncio.wait({task}, timeout=1.0)
+            if done:
+                return await task
+            try:
+                await _update(run_id, attempt=attempt, heartbeat_at=utcnow(), phase=phase)
+            except LostRunError:
+                if task.done():
+                    return await task
+                raise
+    finally:
+        if not task.done():
+            # to_thread нельзя оборвать: ждём завершения чтения до удаления временной папки.
+            with contextlib.suppress(Exception):
+                await asyncio.shield(task)
+
+
+async def _prepare_active(
+    run_id: uuid.UUID, settings: Settings, storage: StorageBackend, work: Path, attempt: int | None
+) -> Path:
+    return await _with_heartbeat(run_id, attempt, _prepare(run_id, settings, storage, work), "prepare")
 
 
 def _run_process(job: Path, events: "queue.Queue[dict[str, Any] | None]", cancel: threading.Event, timeout: float):
@@ -196,7 +234,7 @@ async def run_one(
     with tempfile.TemporaryDirectory(prefix="analysis-") as tmp:
         work = Path(tmp)
         try:
-            job = await _prepare(run_id, settings, storage, work)
+            job = await _prepare_active(run_id, settings, storage, work, attempt)
         except Exception as exc:
             log.exception("analysis prepare failed")
             await _fail(run_id, "prepare_failed", f"{type(exc).__name__}: {exc}", attempt=attempt)
@@ -230,7 +268,7 @@ async def run_one(
                     values |= {"phase": progress.get("phase"), "progress": float(progress.get("fraction", 0.0))}
                 await _update(run_id, attempt=attempt, **values)
         except BaseException:
-            # Остановка API или сбой записи прогресса: процесс убираем (запуск вернётся в очередь по таймауту сигнала
+            # Остановка воркера или сбой записи прогресса: процесс убираем (запуск вернётся в очередь по таймауту
             # или будет закрыт ошибкой) и ждём поток, иначе временная папка удалится из-под работающего процесса.
             cancel.set()
             with contextlib.suppress(BaseException):
@@ -249,19 +287,21 @@ async def run_one(
             else:
                 await _fail(run_id, "analysis_crashed", f"exit {code}: {stderr_tail}", attempt=attempt)
             return
-        await _store(run_id, work / "out", storage, attempt)
+        await _with_heartbeat(run_id, attempt, _store(run_id, work / "out", storage, attempt), "publish")
 
 
 async def _store(run_id: uuid.UUID, out: Path, storage: StorageBackend, attempt: int | None = None) -> None:
-    # Файлы пишутся под тем же ключом при любой попытке: убеждаемся, что запуск наш, и только потом пишем (правило 11)
+    # Каждая попытка имеет собственные ключи: утративший аренду обработчик не перезапишет новый результат.
     await _update(run_id, attempt=attempt, heartbeat_at=utcnow())
     async with get_sessionmaker()() as s:
         run = await s.get(AnalysisRun, run_id)
         assert run is not None
         interview_id = run.interview_id
+        output_attempt = attempt if attempt is not None else run.attempts
     files: list[dict[str, Any]] = []
     for path in await asyncio.to_thread(lambda: sorted(p for p in out.iterdir() if p.is_file())):
-        key = f"interviews/{interview_id}/analysis/{run_id}/{path.name}"
+        await _update(run_id, attempt=attempt, heartbeat_at=utcnow())
+        key = f"interviews/{interview_id}/analysis/{run_id}/attempt-{output_attempt}/{path.name}"
         stored = await storage.write(key, await asyncio.to_thread(path.read_bytes))
         files.append({"name": path.name, "key": key, "size_bytes": stored.size_bytes})
     report = json.loads((out / "report.json").read_text(encoding="utf-8"))
@@ -316,17 +356,37 @@ async def _loop() -> None:
             await asyncio.sleep(settings.analysis_poll_seconds)
 
 
-def start_analysis_worker() -> asyncio.Task | None:
-    if not get_settings().analysis_worker_enabled:
-        return None
-    return asyncio.create_task(_loop(), name="analysis")
-
-
-async def stop_analysis_worker(task: asyncio.Task | None) -> None:
-    if task is None:
-        return
-    task.cancel()
+async def serve(stop: asyncio.Event) -> None:
+    """Жизненный цикл отдельного сервиса: остановить дочерний расчёт до закрытия соединений БД."""
+    task = asyncio.create_task(_loop(), name="analysis")
+    log.info("Experimental analysis worker started; polling every %s seconds", get_settings().analysis_poll_seconds)
     try:
-        await task
-    except asyncio.CancelledError:
-        pass
+        await stop.wait()
+    finally:
+        task.cancel()
+        try:
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+        finally:
+            await get_engine().dispose()
+        log.info("Experimental analysis worker stopped")
+
+
+async def _main() -> None:
+    stop = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    # signal.signal работает и в Windows, где loop.add_signal_handler недоступен.
+    previous = {
+        sig: signal.signal(sig, lambda *_: loop.call_soon_threadsafe(stop.set))
+        for sig in (signal.SIGINT, signal.SIGTERM)
+    }
+    try:
+        await serve(stop)
+    finally:
+        for sig, handler in previous.items():
+            signal.signal(sig, handler)
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    asyncio.run(_main())

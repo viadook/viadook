@@ -18,3 +18,8 @@
 {$LIVEKIT_DOMAIN} {
 	reverse_proxy livekit:7880
 }
+
+# Только S3 API. Консоль администратора хранилища наружу не публикуется.
+{$STORAGE_DOMAIN} {
+	reverse_proxy rustfs:9000
+}

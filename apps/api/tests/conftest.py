@@ -19,6 +19,7 @@ TEST_DB_URL = os.environ.get("UX_TEST_DATABASE_URL", "postgresql+asyncpg://ux:ux
 # Настройки читаются при первом обращении: подменяем до импорта приложения
 os.environ["UX_DATABASE_URL"] = TEST_DB_URL
 os.environ["UX_MEDIA_BACKEND"] = "fake"
+os.environ["UX_STORAGE_BACKEND"] = "local"  # обычные тесты не трогают хранилище среды разработки
 for _var in (
     "http_proxy",
     "https_proxy",
@@ -33,6 +34,8 @@ from app.core.security import hash_password  # noqa: E402
 from app.main import create_app  # noqa: E402
 from app.models import Membership, User, Workspace  # noqa: E402
 from app.models.enums import Role  # noqa: E402
+
+pytest_plugins = ["tests.storage_fixtures"]
 
 PASSWORD = "correct-horse-battery"
 API_DIR = Path(__file__).resolve().parents[1]

@@ -9,8 +9,8 @@ setup: ## зависимости, инфраструктура, миграции
 	cp -n apps/api/.env.example apps/api/.env || true
 	cp -n apps/web/.env.example apps/web/.env.local || true
 	mkdir -p infra/data/recordings
-	docker compose -f infra/docker-compose.yml up -d --wait postgres valkey
-	cd apps/api && uv sync && uv run alembic upgrade head && uv run python -m app.seed
+	docker compose -f infra/docker-compose.yml up -d --wait postgres valkey rustfs
+	cd apps/api && uv sync && uv run python -m app.storage.bootstrap && uv run alembic upgrade head && uv run python -m app.seed
 	cd apps/web && pnpm install --frozen-lockfile
 
 up: ## инфраструктура: Postgres, Valkey, LiveKit, Egress

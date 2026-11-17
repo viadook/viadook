@@ -7,9 +7,11 @@
 import asyncio
 import hashlib
 import logging
+import tempfile
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -31,6 +33,7 @@ from app.schemas.recordings import LocalRecordingComplete, LocalRecordingIn, Loc
 from app.services import media_tools
 from app.services.interview_state import lock_interview
 from app.storage.base import StorageBackend
+from app.storage.files import assemble_to
 
 log = logging.getLogger(__name__)
 
@@ -302,23 +305,21 @@ async def _finalize(
     """Склеивает куски `indexes` (по порядку), переписывает контейнер и закрывает запись."""
     assert seg.storage_key is not None
     parts = [chunk_key(rec.interview_id, rec.id, i) for i in sorted(indexes)]
-    assembled = await storage.assemble(seg.storage_key, parts)
-    if claimed_sha256 and claimed_sha256.lower() != assembled.sha256:
-        await storage.delete([seg.storage_key])
-        raise ValidationFailed("File checksum does not match", code="checksum_mismatch")
-    size = assembled.size_bytes
-    path = storage.local_path(seg.storage_key)
-    ffmpeg = media_tools.ffmpeg_path(settings.ffmpeg_path)
-    if path is not None and ffmpeg is not None and seg.storage_key.endswith(".webm"):
-        # Длительность и индекс перемотки: без них файл с MediaRecorder плохо перематывается
-        if await asyncio.to_thread(media_tools.remux_webm, ffmpeg, path):
-            size = path.stat().st_size
-            # Длительность из самого файла точнее, чем часы устройства
-            probed = await asyncio.to_thread(media_tools.probe_duration_ms, ffmpeg, path)
-            if probed is not None and probed > 0:
-                duration_ms = probed
-        elif duration_ms is None:
-            duration_ms = await asyncio.to_thread(media_tools.probe_duration_ms, ffmpeg, path)
+    # Готовим файл во временной папке и публикуем только после проверки хэша и ремукса.
+    # Это одинаково работает с диском и S3 и не переписывает уже опубликованный объект.
+    with tempfile.TemporaryDirectory(prefix="recording-finalize-") as tmp:
+        path = Path(tmp) / ("track.webm" if seg.storage_key.endswith(".webm") else "track.mp4")
+        assembled = await asyncio.to_thread(assemble_to, storage, seg.storage_key, parts, path)
+        if claimed_sha256 and claimed_sha256.lower() != assembled.sha256:
+            raise ValidationFailed("File checksum does not match", code="checksum_mismatch")
+        ffmpeg = media_tools.ffmpeg_path(settings.ffmpeg_path)
+        if ffmpeg is not None and seg.storage_key.endswith(".webm"):
+            if await asyncio.to_thread(media_tools.remux_webm, ffmpeg, path) or duration_ms is None:
+                probed = await asyncio.to_thread(media_tools.probe_duration_ms, ffmpeg, path)
+                if probed is not None and probed > 0:
+                    duration_ms = probed
+        stored = await storage.write_file(seg.storage_key, path)
+        size = stored.size_bytes
     now = utcnow()
     seg.size_bytes = size
     seg.duration_ms = duration_ms
@@ -335,7 +336,6 @@ async def _finalize(
         "clock_rtt_ms": rec.clock_rtt_ms,
         "uncertainty_ms": (rec.clock_rtt_ms / 2) if rec.clock_rtt_ms is not None else None,
     }
-    await storage.delete(parts)
     await db.flush()
 
 
@@ -410,6 +410,7 @@ async def close_stale(db: AsyncSession, storage: StorageBackend, settings: Setti
         if prefix == 0:
             rec.status, seg.status = LocalRecordingStatus.FAILED, SegmentStatus.FAILED
             seg.error = "no chunks received"
+            rec.completed_at = rec.updated_at = utcnow()
         else:
             await _finalize(
                 db,
@@ -423,7 +424,6 @@ async def close_stale(db: AsyncSession, storage: StorageBackend, settings: Setti
                 claimed_sha256=None,
             )
             rec.chunk_count = prefix
-        await storage.delete([chunk_key(rec.interview_id, rec.id, i) for i in have if i >= prefix])  # после разрыва
         closed += 1
     return closed
 
@@ -439,3 +439,29 @@ async def uploader_for_interviewer(db: AsyncSession, principal, interview_id: uu
         raise NotFoundError()
     await ensure_interview_visible(db, principal, interview)
     return Uploader(interview=interview, role=INTERVIEWER, device_key="computer", user_id=principal.user_id)
+
+
+async def cleanup_completed(db: AsyncSession, storage: StorageBackend) -> int:
+    """Удаляет временные чанки только уже зафиксированных готовых записей; сбой безопасно повторяется."""
+    recordings = (
+        await db.scalars(
+            select(LocalRecording)
+            .where(
+                LocalRecording.status.in_(
+                    (LocalRecordingStatus.READY, LocalRecordingStatus.INCOMPLETE, LocalRecordingStatus.FAILED)
+                ),
+                LocalRecording.chunks_cleaned_at.is_(None),
+            )
+            .order_by(LocalRecording.completed_at)
+            .limit(50)
+            .with_for_update(skip_locked=True)
+        )
+    ).all()
+    for rec in recordings:
+        indexes = (
+            await db.scalars(select(LocalRecordingChunk.idx).where(LocalRecordingChunk.recording_id == rec.id))
+        ).all()
+        await storage.delete([chunk_key(rec.interview_id, rec.id, index) for index in indexes])
+        rec.chunks_cleaned_at = utcnow()
+    await db.flush()
+    return len(recordings)

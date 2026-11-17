@@ -1,14 +1,14 @@
 """Файлы на локальном диске. Каталог общий с Egress (infra/docker-compose.yml: том /out)."""
 
 import asyncio
-import hashlib
 import os
+import shutil
 from pathlib import Path, PurePosixPath
 
 from fastapi import Response
 from starlette.responses import FileResponse
 
-from app.storage.base import AssembledObject, StoredObject
+from app.storage.base import StoredObject
 
 
 class LocalStorage:
@@ -52,26 +52,20 @@ class LocalStorage:
         await asyncio.to_thread(_write)
         return StoredObject(key=key, size_bytes=len(data))
 
-    async def assemble(self, key: str, parts: list[str]) -> AssembledObject:
-        target = self._path(key)
-        sources = [self._path(part) for part in parts]
+    def open(self, key: str):
+        return self._path(key).open("rb")
 
-        def _assemble() -> tuple[int, str]:
+    async def write_file(self, key: str, path: Path) -> StoredObject:
+        target = self._path(key)
+
+        def _write() -> int:
             target.parent.mkdir(parents=True, exist_ok=True)
             tmp = target.with_name(target.name + ".tmp")
-            digest, total = hashlib.sha256(), 0
-            with tmp.open("wb") as out:
-                for source in sources:
-                    with source.open("rb") as part:
-                        while block := part.read(1024 * 1024):
-                            out.write(block)
-                            digest.update(block)
-                            total += len(block)
+            shutil.copyfile(path, tmp)
             os.replace(tmp, target)
-            return total, digest.hexdigest()
+            return target.stat().st_size
 
-        size, sha = await asyncio.to_thread(_assemble)
-        return AssembledObject(key=key, size_bytes=size, sha256=sha)
+        return StoredObject(key=key, size_bytes=await asyncio.to_thread(_write))
 
     async def delete(self, keys: list[str]) -> None:
         paths = [self._path(key) for key in keys]
