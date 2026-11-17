@@ -27,7 +27,7 @@ services:
       POSTGRES_PASSWORD: ux_dev_password
       POSTGRES_DB: ux
     ports:
-      - "${PG_PORT:-55442}:5432"
+      - "127.0.0.1:${PG_PORT:-55442}:5432"
     volumes:
       - pgdata:/var/lib/postgresql
     healthcheck:
@@ -35,6 +35,20 @@ services:
       interval: 3s
       timeout: 3s
       retries: 20
+
+  processing-db-init:
+    image: postgres:18.6-alpine3.24
+    entrypoint: ["sh", "/init-processing-db.sh"]
+    environment:
+      PGHOST: postgres
+      PGUSER: ux
+      PGPASSWORD: ux_dev_password
+      PROCESSING_DB_PASSWORD: ${PROCESSING_DB_PASSWORD:-processing_dev_password}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./init-processing-db.sh:/init-processing-db.sh:ro
 
   # Valkey — Redis-совместимое хранилище для LiveKit
   valkey:

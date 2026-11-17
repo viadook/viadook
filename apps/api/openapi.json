@@ -3194,6 +3194,42 @@
     }
    }
   },
+  "/api/v1/interviews/{interview_id}/analysis/events": {
+   "get": {
+    "tags": [
+     "analysis"
+    ],
+    "summary": "Analysis Events",
+    "operationId": "analysis_analysis_events",
+    "parameters": [
+     {
+      "name": "interview_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Interview Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/webhooks/livekit": {
    "post": {
     "tags": [

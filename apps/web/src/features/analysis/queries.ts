@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
 import {
   analysisArchiveAnalysis,
   analysisGetAnalysis,
@@ -11,21 +12,28 @@ import { ApiError } from "@/lib/api";
 
 export const analysisKey = ["analysis"] as const;
 
-/** Пока запуск в очереди или идёт, состояние опрашивается; потом перестаёт. */
-const POLL_MS = 3000;
-
 export function isActive(status: AnalysisStatus) {
   return status === "queued" || status === "running";
 }
 
 export function useAnalysis(interviewId: string) {
-  return useQuery({
+  const queryClient = useQueryClient();
+  const query = useQuery({
     queryKey: [...analysisKey, interviewId],
     queryFn: async () =>
       (await analysisGetAnalysis({ path: { interview_id: interviewId }, throwOnError: true })).data,
-    refetchInterval: (query) =>
-      query.state.data?.run && isActive(query.state.data.run.status) ? POLL_MS : false,
   });
+  const hasData = query.data !== undefined;
+  useEffect(() => {
+    if (!hasData || typeof EventSource === "undefined") return;
+    const source = new EventSource(`/api/v1/interviews/${encodeURIComponent(interviewId)}/analysis/events`);
+    source.addEventListener("changed", () => {
+      void queryClient.invalidateQueries({ queryKey: [...analysisKey, interviewId], exact: true });
+    });
+    // Сервер присылает событие при каждом подключении: восстановит состояние и после разрыва сети.
+    return () => source.close();
+  }, [interviewId, hasData, queryClient]);
+  return query;
 }
 
 /** Отчёт читается, когда есть завершённый запуск; id запуска в ключе — при новом запуске отчёт обновится. */

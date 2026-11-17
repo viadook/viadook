@@ -16,20 +16,14 @@ dependencies = [
   "livekit-api==1.2.2",
   "numpy==2.5.4",
   "boto3==1.44.4",
-]
-
-[project.optional-dependencies]
-# Анализ записей (docs/architecture/ANALYSIS_FORMAT.md §6): лицо и расшифровка. Без них работают голос, экран и ход разговора.
-analysis = [
-  "mediapipe==1.1.1",
-  "faster-whisper==1.2.1",
+  "httpx==0.28.1",
+  "viadook-contracts==0.1.0",
 ]
 
 [dependency-groups]
 dev = [
   "pytest==9.1.1",
   "pytest-asyncio==1.4.0",
-  "httpx==0.28.1",
   "ruff==0.17.1",
   "basedpyright==1.40.2",
   "livekit==1.1.21",
@@ -37,13 +31,6 @@ dev = [
 
 [tool.uv]
 package = false
-# av (PyAV) несёт libx264/libx265 под GPL, а opencv-contrib нужен MediaPipe только для рисования: ни то ни другое не ставим,
-# при импорте подставляются заглушки (app/analysis/optional.py, docs/LICENSES.md).
-override-dependencies = [
-  'av; sys_platform == "never"',
-  'opencv-contrib-python; sys_platform == "never"',
-]
-
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "session"
@@ -71,3 +58,6 @@ pythonVersion = "3.13"
 include = ["app", "tests"]
 venvPath = "."
 venv = ".venv"
+
+[tool.uv.sources]
+viadook-contracts = { path = "../../packages/contracts", editable = true }

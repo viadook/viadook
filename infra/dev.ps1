@@ -14,10 +14,13 @@ switch ($Cmd) {
   "setup" {
     Copy-IfMissing "apps\api\.env.example" "apps\api\.env"
     Copy-IfMissing "apps\web\.env.example" "apps\web\.env.local"
+    Copy-IfMissing "apps\processing\.env.example" "apps\processing\.env"
     New-Item -ItemType Directory -Force (Join-Path $root "infra\data\recordings") | Out-Null
     docker compose -f $compose up -d --wait postgres valkey rustfs
+    docker compose -f $compose run --rm processing-db-init
     Invoke-In "apps\api" { uv sync; uv run python -m app.storage.bootstrap; uv run alembic upgrade head; uv run python -m app.seed }
-    Invoke-In "apps\web" { pnpm install --frozen-lockfile }
+    Invoke-In "apps\processing" { uv sync }
+    Invoke-In "apps\web" { corepack pnpm install --frozen-lockfile }
   }
   "up" { New-Item -ItemType Directory -Force (Join-Path $root "infra\data\recordings") | Out-Null; docker compose -f $compose up -d --wait }
   "down" { docker compose -f $compose down }
@@ -25,9 +28,9 @@ switch ($Cmd) {
     & $PSCommandPath up
     Invoke-In "apps\api" { uv run python -m app.storage.bootstrap }
     $api = Start-Process uv -ArgumentList "run", "uvicorn", "app.main:app", "--reload", "--host", "0.0.0.0", "--port", "8000" -WorkingDirectory (Join-Path $root "apps\api") -PassThru -NoNewWindow
-    $analysis = Start-Process uv -ArgumentList "run", "python", "-m", "app.workers.analysis" -WorkingDirectory (Join-Path $root "apps\api") -PassThru -NoNewWindow
+    $analysis = Start-Process uv -ArgumentList "run", "uvicorn", "viadook_processing.main:app", "--reload", "--host", "127.0.0.1", "--port", "8090" -WorkingDirectory (Join-Path $root "apps\processing") -PassThru -NoNewWindow
     $env:PORT = "3000"
-    $web = Start-Process cmd.exe -ArgumentList "/c", "pnpm dev" -WorkingDirectory (Join-Path $root "apps\web") -PassThru -NoNewWindow
+    $web = Start-Process cmd.exe -ArgumentList "/c", "corepack pnpm dev" -WorkingDirectory (Join-Path $root "apps\web") -PassThru -NoNewWindow
     Write-Host "API: http://localhost:8000/docs   Веб: http://localhost:3000   (Ctrl+C — остановить)"
     try { Wait-Process -Id $api.Id, $analysis.Id, $web.Id } finally { Stop-Process -Id $api.Id -Force -ErrorAction SilentlyContinue; taskkill /PID $analysis.Id /T /F | Out-Null; taskkill /PID $web.Id /T /F | Out-Null }
   }
@@ -38,13 +41,14 @@ switch ($Cmd) {
     Invoke-In "apps\api" { uv run alembic upgrade head; uv run python -m app.seed }
   }
   "demo-data" { Invoke-In "apps\api" { uv run python scripts/livekit_flow.py } }
-  "test" { Invoke-In "apps\api" { uv run pytest -q }; Invoke-In "apps\web" { pnpm test } }
-  "e2e" { & $PSCommandPath up; Invoke-In "apps\web" { pnpm e2e } }
+  "test" { Invoke-In "apps\api" { uv run pytest -q }; Invoke-In "apps\processing" { uv run pytest -q }; Invoke-In "apps\web" { corepack pnpm test } }
+  "e2e" { & $PSCommandPath up; Invoke-In "apps\web" { corepack pnpm e2e } }
   "lint" {
     Invoke-In "apps\api" { uv run ruff check .; uv run ruff format --check .; uv run basedpyright }
-    Invoke-In "apps\web" { pnpm lint; pnpm typecheck }
+    Invoke-In "apps\processing" { uv run ruff check .; uv run ruff format --check .; uv run basedpyright }
+    Invoke-In "apps\web" { corepack pnpm lint; corepack pnpm typecheck }
   }
-  "api-client" { Invoke-In "apps\api" { uv run python -m app.export_openapi }; Invoke-In "apps\web" { pnpm api-client } }
+  "api-client" { Invoke-In "apps\api" { uv run python -m app.export_openapi }; Invoke-In "apps\web" { corepack pnpm api-client } }
   "logs" { docker compose -f $compose logs -f --tail 50 }
   default { Write-Host "Команды: setup | up | down | dev | migrate | seed | reset-db | demo-data | test | e2e | lint | api-client | logs" }
 }

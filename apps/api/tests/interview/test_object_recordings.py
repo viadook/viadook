@@ -18,10 +18,10 @@ from app.services import local_recordings
 from app.services.local_recordings import chunk_key
 from app.storage import get_storage
 from app.storage.local import LocalStorage
-from app.workers import analysis as worker
 from app.workers.postprocess import postprocess_once
-from tests.interview.test_analysis_api import CONSENT, REPORT, fake_process, finish
+from tests.interview.test_analysis_api import CONSENT, finish
 from tests.interview.test_local_recordings import put, sha, started
+from tests.processing_fixtures import complete_run
 
 
 @pytest.fixture
@@ -89,24 +89,44 @@ async def test_chunks_archive_access_and_analysis(
         assert zip_file.read(file["file_name"]) == whole
 
     await finish(seeded)
-    process = fake_process(REPORT)
-
-    def inspect_inputs(job, *args):
-        spec = json.loads(job.read_text())
-        assert spec["paths"], "The worker must get the primary track even when it is stored remotely"
-        from pathlib import Path
-
-        assert all(Path(path).read_bytes() == whole for path in spec["paths"].values())
-        return process(job, *args)
-
-    monkeypatch.setattr(worker, "_run_process", inspect_inputs)
     base = f"/interviews/{seeded.interview_id}/analysis"
-    assert (await client.post(base, json=CONSENT)).status_code == 202
-    assert await worker.analysis_once()
+    started_run = await client.post(base, json=CONSENT)
+    assert started_run.status_code == 202
+    import uuid
+
+    from app.models import ProcessingSubmission
+    from app.services.processing import canonical_json
+    from app.workers.processing_bridge import dispatch_one
+
+    run_id = started_run.json()["run"]["id"]
+    async with get_sessionmaker()() as db:
+        submission = await db.get(ProcessingSubmission, uuid.UUID(run_id))
+        assert submission is not None
+        assert submission.bundle["tracks"], "Processor must receive a frozen primary object reference"
+        for track in submission.bundle["tracks"]:
+            with object_storage.open(track["object"]["key"]) as stream:
+                assert stream.read() == whole
+
+    def accept(request):
+        payload = json.loads(request.content)
+        with object_storage.open(payload["input"]["key"]) as stream:
+            assert stream.read() == canonical_json(submission.bundle)
+        return httpx.Response(
+            202,
+            json={
+                **{k: payload[k] for k in ("job_id", "workspace_id", "interview_id")},
+                "status": "queued",
+                "created_at": payload["requested_at"],
+            },
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(accept), base_url="http://processor") as remote:
+        assert await dispatch_one(remote)
+    await complete_run(run_id)
     state = (await client.get(base)).json()
     assert state["run"]["status"] == "done"
     assert (await client.get(f"{base}/report")).status_code == 200
-    key = f"interviews/{seeded.interview_id}/analysis/{state['run']['id']}/attempt-1/input-manifest.json"
+    key = f"interviews/{seeded.interview_id}/analysis/{run_id}/attempt-1/input-manifest.json"
     with object_storage.open(key) as stream:
         snapshot = json.load(stream)
     assert snapshot["interview"]["id"] == str(seeded.interview_id)

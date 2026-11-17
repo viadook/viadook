@@ -173,6 +173,36 @@ function status(overrides: Partial<AnalysisOut> = {}): AnalysisOut {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("AnalysisView", () => {
+  it("обновляет прогресс по событию и закрывает подключение при уходе со страницы", async () => {
+    let listener: (() => void) | undefined;
+    const close = vi.fn();
+    const eventSource = vi.fn();
+    class MockEventSource {
+      close = close;
+      constructor(url: string) {
+        eventSource(url);
+      }
+      addEventListener(_name: string, callback: () => void) {
+        listener = callback;
+      }
+    }
+    vi.stubGlobal("EventSource", MockEventSource);
+    let progress = 0.35;
+    stubFetch((_request, url) =>
+      url.pathname.endsWith("/analysis")
+        ? json(status({ can_start: false, run: { ...runningRun(), progress } }))
+        : undefined,
+    );
+    const view = renderWithProviders(<AnalysisView interviewId="i1" onWatch={() => {}} />);
+    expect(await screen.findByRole("progressbar")).toHaveAttribute("aria-valuenow", "35");
+    await waitFor(() => expect(eventSource).toHaveBeenCalledWith("/api/v1/interviews/i1/analysis/events"));
+    progress = 0.7;
+    listener?.();
+    await waitFor(() => expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "70"));
+    view.unmount();
+    expect(close).toHaveBeenCalledOnce();
+  });
+
   it("без запусков показывает форму: запуск недоступен без отметки о согласии, недоступные модули отключены", async () => {
     const calls: Array<{ method: string; body: unknown }> = [];
     stubFetch((request, url) => {

@@ -2,9 +2,10 @@
 
 import uuid
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
+from fastapi.responses import StreamingResponse
+from viadook_contracts.analysis_report import InsightReport, Transcript
 
-from app.analysis.report import InsightReport, Transcript
 from app.deps import CurrentPrincipal, DbSession
 from app.schemas.analysis import AnalysisOut, AnalysisStartIn
 from app.services import analysis as service
@@ -38,3 +39,13 @@ async def get_analysis_transcript(
 @router.post("/interviews/{interview_id}/analysis/{run_id}/archive", response_model=AnalysisOut)
 async def archive_analysis(interview_id: uuid.UUID, run_id: uuid.UUID, principal: CurrentPrincipal, db: DbSession):
     return await service.archive_run(db, principal, interview_id, run_id)
+
+
+@router.get("/interviews/{interview_id}/analysis/events", response_class=StreamingResponse)
+async def analysis_events(interview_id: uuid.UUID, request: Request, principal: CurrentPrincipal, db: DbSession):
+    await service.authorize_events(db, principal, interview_id)
+    return StreamingResponse(
+        service.event_stream(request, interview_id),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},
+    )

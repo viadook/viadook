@@ -21,3 +21,6 @@ playwright-report/
 infra/data/
 .DS_Store
 apps/api/sync_test_result.json
+
+# Local pnpm store
+.pnpm-store/

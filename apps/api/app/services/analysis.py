@@ -1,41 +1,28 @@
-"""Запуск анализа записей интервью и чтение его результатов (ANALYSIS_FORMAT.md §6).
-
-Сам анализ делает фоновый воркер (`workers/analysis.py`) отдельным процессом; здесь — постановка в очередь, статус и
-выдача файлов. Права: смотреть и запускать может тот, кто видит интервью; архивировать — только администратор
-(ACCESS.md).
-"""
+"""Ручной запуск обработки и чтение её локальной проекции; права проверяются здесь."""
 
 import asyncio
-import importlib.util
 import uuid
+from collections.abc import AsyncGenerator
 
-from sqlalchemy import select
+from fastapi import Request
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
+from viadook_contracts.analysis_report import InsightReport, Transcript
 
-from app.analysis import optional
-from app.analysis.report import InsightReport, Transcript
 from app.core.clock import utcnow
-from app.core.config import Settings, get_settings
-from app.core.errors import ConflictError, NotFoundError, ValidationFailed
-from app.deps import Principal
+from app.core.config import get_settings
+from app.core.db import get_sessionmaker
+from app.core.errors import AppError, ConflictError, NotFoundError, ValidationFailed
+from app.core.notifications import listen
+from app.deps import Principal, get_principal
 from app.models import AnalysisRun, Interview
 from app.models.enums import AnalysisStatus, InterviewStatus
-from app.schemas.analysis import AnalysisCapabilities, AnalysisOut, AnalysisRunOut, AnalysisStartIn
-from app.services import media_tools, results
+from app.schemas.analysis import AnalysisOut, AnalysisRunOut, AnalysisStartIn
+from app.services import processing, results
 from app.services.access import ensure_interview_visible, require_admin
 from app.storage.base import StorageBackend
 
 ACTIVE = (AnalysisStatus.QUEUED, AnalysisStatus.RUNNING)
-
-
-def capabilities(settings: Settings) -> AnalysisCapabilities:
-    models = settings.analysis_models_dir
-    whisper = optional.whisper_model_dir(models, settings.analysis_whisper_model) / "model.bin"
-    return AnalysisCapabilities(
-        ffmpeg=media_tools.ffmpeg_path(settings.ffmpeg_path) is not None,
-        transcript=importlib.util.find_spec("faster_whisper") is not None and whisper.is_file(),
-        face=importlib.util.find_spec("mediapipe") is not None and optional.face_model_path(models).is_file(),
-    )
 
 
 async def _interview(
@@ -87,7 +74,7 @@ async def _status(db: AsyncSession, interview: Interview) -> AnalysisOut:
     blocker = await _blocker(db, interview, runs)
     done = next((r for r in runs if r.status == AnalysisStatus.DONE), None)
     return AnalysisOut(
-        capabilities=capabilities(get_settings()),
+        capabilities=await processing.capabilities(get_settings()),
         can_start=blocker is None,
         cannot_start_reason=blocker,
         run=_out_run(runs[0] if runs else None),
@@ -111,17 +98,18 @@ async def start_run(
         raise ConflictError(blocker.replace("_", " ").capitalize(), code=blocker)
     settings = get_settings()
     now = utcnow()
-    db.add(
-        AnalysisRun(
-            workspace_id=interview.workspace_id,
-            interview_id=interview.id,
-            status=AnalysisStatus.QUEUED,
-            options={"language": settings.analysis_language, "transcript": body.transcript, "face": body.face},
-            requested_by=principal.user_id,
-            consent_confirmed_at=now,
-            created_at=now,
-        )
+    run = AnalysisRun(
+        workspace_id=interview.workspace_id,
+        interview_id=interview.id,
+        status=AnalysisStatus.QUEUED,
+        options={"language": settings.analysis_language, "transcript": body.transcript, "face": body.face},
+        requested_by=principal.user_id,
+        consent_confirmed_at=now,
+        created_at=now,
     )
+    db.add(run)
+    await db.flush()
+    await processing.freeze_submission(db, interview, run)
     await db.flush()
     return await _status(db, interview)
 
@@ -175,5 +163,37 @@ async def archive_run(
     if run.status in ACTIVE:
         raise ConflictError("Analysis is still running", code="analysis_in_progress")
     run.archived_at = utcnow()
+    await db.execute(
+        text("SELECT pg_notify(:channel, :payload)"),
+        {"channel": processing.CHANGES_CHANNEL, "payload": str(interview.id)},
+    )
     await db.flush()
     return await _status(db, interview)
+
+
+async def authorize_events(db: AsyncSession, principal: Principal, interview_id: uuid.UUID) -> None:
+    await _interview(db, principal, interview_id)
+
+
+async def event_stream(request: Request, interview_id: uuid.UUID) -> AsyncGenerator[str]:
+    # Подписка до начального события закрывает окно между GET статуса и началом SSE.
+    async with listen(processing.CHANGES_CHANNEL, payload_filter=str(interview_id)) as notifications:
+        initial = True
+        while not await request.is_disconnected():
+            if not initial:
+                try:
+                    payload = await asyncio.wait_for(notifications.get(), timeout=20)
+                except TimeoutError:
+                    yield ": keepalive\n\n"
+                    continue
+                if payload is None:
+                    return  # EventSource переподключится и получит новое начальное событие.
+            initial = False
+            try:
+                # Права могли быть отозваны после открытия соединения; Principal перечитывается из cookie.
+                async with get_sessionmaker()() as db, db.begin():
+                    principal = await get_principal(request, db, get_settings())
+                    await authorize_events(db, principal, interview_id)
+            except AppError:
+                return
+            yield "event: changed\ndata: {}\n\n"

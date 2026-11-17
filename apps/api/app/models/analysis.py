@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, DateTime, Float, ForeignKey, ForeignKeyConstraint, Integer, String, Text, Uuid
+from sqlalchemy import JSON, BigInteger, DateTime, Float, ForeignKey, ForeignKeyConstraint, Integer, String, Text, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, created_col, pk, str_enum
@@ -24,6 +24,7 @@ class AnalysisRun(Base):
     workspace_id: Mapped[uuid.UUID] = mapped_column(Uuid)
     interview_id: Mapped[uuid.UUID] = mapped_column(Uuid, index=True)
     status: Mapped[AnalysisStatus] = mapped_column(str_enum(AnalysisStatus), default=AnalysisStatus.QUEUED, index=True)
+    processor_event_id: Mapped[int] = mapped_column(BigInteger, default=0)
     phase: Mapped[str | None] = mapped_column(String(24))  # audio | transcript | screen | face | done
     progress: Mapped[float] = mapped_column(Float, default=0.0)
     options: Mapped[dict[str, Any]] = mapped_column(JSON)  # язык, расшифровка, лицо

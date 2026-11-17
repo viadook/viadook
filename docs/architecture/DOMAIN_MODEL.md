@@ -44,9 +44,24 @@ erDiagram
 | `interview_events` | таймлайн событий (источник правды о ходе) | seq (1,2,3… в рамках интервью), at, type, actor, payload (jsonb) |
 | `marks` | метки интервьюера | kind (`interval`/`point`), stage_id?, label?, comment?, started_at, ended_at?, created_by |
 | `recording_segments` | файлы дорожек | role (`respondent`/`interviewer`), device_key, source, kind, segment_no, origin (`server_egress`/`client_local`), track_sid, egress_id, storage_key, mime_type, codec, status (`recording`/`completed`/`failed`), started_at, ended_at, duration_ms, size_bytes, error |
-| `local_recordings` | запись на устройстве участника: приём кусков и результат совмещения (`LOCAL_RECORDING.md`) | segment_id (уникален; сегмент `client_local`), respondent_session_id? / user_id? (кто пишет), status (`uploading`/`ready`/`incomplete`/`failed`/`failed`), mime_type, has_sync_audio, client_started_ms, clock_offset_ms, clock_rtt_ms, chunk_count?, received_chunks, received_bytes, sha256?, sync_method (`client_clock`/`audio_xcorr`), sync_offset_ms, sync_drift_ppm, sync_error_ms, sync_confidence, sync_details (jsonb), sync_attempts, sync_checked_at, completed_at, chunks_cleaned_at (временные объекты чанков очищены после фиксации готовой записи) |
+| `local_recordings` | запись на устройстве участника: приём кусков и результат совмещения (`LOCAL_RECORDING.md`) | segment_id (уникален; сегмент `client_local`), respondent_session_id? / user_id? (кто пишет), status (`uploading`/`ready`/`incomplete`/`failed`), mime_type, has_sync_audio, client_started_ms, clock_offset_ms, clock_rtt_ms, chunk_count?, received_chunks, received_bytes, sha256?, sync_method (`client_clock`/`audio_xcorr`), sync_offset_ms, sync_drift_ppm, sync_error_ms, sync_confidence, sync_details (jsonb), sync_attempts, sync_checked_at, completed_at, chunks_cleaned_at (временные объекты чанков очищены после фиксации готовой записи) |
 | `local_recording_chunks` | квитанции принятых кусков (сохраняются для идемпотентной докачки; сами временные объекты удаляются фоново) | recording_id, idx (вместе — ключ), size_bytes, sha256 |
-| `analysis_runs` | запуск анализа записей (ANALYSIS_FORMAT.md §7); результаты — файлы `interviews/<id>/analysis/<запуск>/` | interview_id, status (`queued`/`running`/`done`/`failed`), phase, progress, options (jsonb: язык, расшифровка, лицо), requested_by, consent_confirmed_at (исследователь подтвердил согласие респондента), attempts, error_code, error_detail, modules (jsonb), files (jsonb: name, key, size_bytes), pipeline_version, created_at, started_at, heartbeat_at, finished_at, archived_at |
+| `analysis_runs` | запуск анализа записей (ANALYSIS_FORMAT.md §7); результаты — файлы `interviews/<id>/analysis/<запуск>/` | interview_id, status (`queued`/`running`/`done`/`failed`), phase, progress, options (jsonb: язык, расшифровка, лицо), requested_by, consent_confirmed_at (исследователь подтвердил согласие респондента), attempts, error_code, error_detail, modules (jsonb), files (jsonb: name, key, size_bytes), pipeline_version, processor_event_id (последнее применённое событие), created_at, started_at, heartbeat_at (устаревшее поле прежнего воркера), finished_at, archived_at |
+
+| `processing_submissions` | outbox надёжной доставки снимка обработчику | run_id (PK/FK analysis_runs), bundle (JSON снимок), request (JSON JobRequest), attempts (попытки HTTP), retry_at, submitted_at, last_error |
+| `processing_cursors` | позиция проекции сохранённого журнала событий обработчика | name (PK, `events`), event_id; обновляется в одной транзакции с analysis_runs |
+
+### Отдельная база processing
+
+Эти таблицы принадлежат компоненту `apps/processing` и его роли PostgreSQL, не базе интервью:
+
+| Таблица | Поля и назначение |
+|---|---|
+| `processing_jobs` | job_id (PK), queue_order (identity), request/snapshot (jsonb), status, attempts, attempt_id, lease_until, created_at; очередь FIFO и защита действующей попытки |
+| `processing_events` | id (bigserial), job_id (FK), snapshot (jsonb), created_at; сохранённые события SSE в порядке коммита |
+
+Версия первоначальной схемы — `apps/processing/src/viadook_processing/bootstrap.sql`.
+API не читает эти таблицы; обработчик не читает таблицы интервью. Обмен — [PROCESSING.md](PROCESSING.md).
 
 ### Статусы интервью (`interviews.status`)
 `planned` · `waiting` · `running` · `paused` · `finished`. «Идёт» = `waiting|running|paused` (BR-10).

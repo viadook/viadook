@@ -1,31 +1,39 @@
-# pyright: reportOptionalMemberAccess=false
-"""Анализ записей: права и изоляция, жизненный цикл запуска, воркер, выдача отчёта, манифест и архив."""
+"""Ручной запуск и защищённая HTTP/SSE-интеграция обработки."""
 
 import asyncio
+import hashlib
 import io
 import json
 import uuid
 import zipfile
 from datetime import timedelta
 
-import numpy as np
+import httpx
 import pytest
 from sqlalchemy import update
+from viadook_contracts.jobs import JobEvent
 
-from app.analysis import insights
 from app.core.clock import utcnow
-from app.core.config import get_settings
 from app.core.db import get_sessionmaker
-from app.models import AnalysisRun, Interview, RecordingSegment
+from app.models import AnalysisRun, Interview, ProcessingCursor, ProcessingSubmission, RecordingSegment
 from app.models.enums import InterviewStatus, Role, SegmentStatus, Source, TrackKind
-from app.services import media_tools
+from app.services import analysis, processing
 from app.storage import get_storage
-from app.workers import analysis as worker
+from app.workers import processing_bridge as bridge
 from tests.factories import grant_client
-from tests.test_insights import RATE, _encode, _harmonic, _scenario, _write_wav
+from tests.processing_fixtures import REPORT, complete_run
 
-needs_ffmpeg = pytest.mark.skipif(media_tools.ffmpeg_path("ffmpeg") is None, reason="ffmpeg не установлен")
 CONSENT = {"confirm_consent": True, "transcript": False, "face": False}
+
+
+@pytest.fixture(autouse=True)
+def remote_capabilities(monkeypatch):
+    async def available(_settings):
+        from app.schemas.analysis import AnalysisCapabilities
+
+        return AnalysisCapabilities(ffmpeg=True, transcript=False, face=False)
+
+    monkeypatch.setattr(processing, "capabilities", available)
 
 
 @pytest.fixture
@@ -48,6 +56,7 @@ async def add_track(seeded, source=Source.MICROPHONE, *, role="respondent", key=
     """Готовая дорожка на всё интервью (после `finish`): начало и конец совпадают с интервью, сдвиг нулевой."""
     async with get_sessionmaker()() as s, s.begin():
         interview = await s.get(Interview, seeded.interview_id)
+        assert interview is not None
         segment = RecordingSegment(
             workspace_id=interview.workspace_id,
             interview_id=interview.id,
@@ -78,68 +87,36 @@ async def analysed(lead, seed_interview, storage_dir):
     return account, client, seeded
 
 
-def fake_process(report_json: str, *, code: int = 0, terminal: dict | None = None):
-    """Подмена процесса анализа: пишет файлы в out_dir из job.json и сообщает события."""
-
-    def run(job, events, cancel, timeout):
-        spec = json.loads(job.read_text(encoding="utf-8"))
-        out = job.parent / "out"
-        out.mkdir(exist_ok=True)
-        if code == 0:
-            (out / "report.json").write_text(report_json, encoding="utf-8")
-            (out / "signals-voice.jsonl").write_text('{"x":1}\n', encoding="utf-8")
-        events.put({"event": "progress", "phase": "audio", "fraction": 0.5})
-        events.put(terminal or ({"event": "done"} if code == 0 else {"event": "error", "code": "no_usable_tracks"}))
-        events.put(None)
-        assert spec["consent"] is True and spec["manifest"]["interview"]["id"]
-        return code, "", False
-
-    return run
-
-
-REPORT = insights.build_report(_scenario()).model_dump_json()
-
-
-# ---------- права и изоляция
-
-
 async def test_requires_login(anon):
-    c = anon()
-    iid = uuid.uuid4()
-    for method, path in (
-        ("get", f"/interviews/{iid}/analysis"),
-        ("post", f"/interviews/{iid}/analysis"),
-        ("get", f"/interviews/{iid}/analysis/report"),
-        ("get", f"/interviews/{iid}/analysis/transcript"),
-        ("post", f"/interviews/{iid}/analysis/{uuid.uuid4()}/archive"),
-    ):
-        assert (await getattr(c, method)(path)).status_code in {401, 403}, path
+    client = anon()
+    base = f"/interviews/{uuid.uuid4()}/analysis"
+    for suffix in ("", "/report", "/transcript", "/events"):
+        assert (await client.get(base + suffix)).status_code == 401
+    client.headers["X-CSRF-Token"] = "missing"
+    assert (await client.post(base, json=CONSENT)).status_code == 401
 
 
 async def test_other_workspace_and_other_client_get_404(lead, make_account, login, seed_interview, storage_dir):
     account, client, seeded = await analysed(lead, seed_interview, storage_dir)
-    stranger = await login(await make_account("stranger@example.com", Role.ADMIN))  # другое пространство
+    stranger = await login(await make_account("stranger@example.com", Role.ADMIN))
     teammate_account = await make_account("mate@example.com", Role.RESEARCHER, workspace_id=account.workspace_id)
-    teammate = await login(teammate_account)  # то же пространство, но не в команде клиента
+    teammate = await login(teammate_account)
     base = f"/interviews/{seeded.interview_id}/analysis"
     for other in (stranger, teammate):
-        assert (await other.get(base)).status_code == 404
+        for suffix in ("", "/report", "/transcript", "/events"):
+            assert (await other.get(base + suffix)).status_code == 404
         assert (await other.post(base, json=CONSENT)).status_code == 404
-        assert (await other.get(f"{base}/report")).status_code == 404
-        assert (await other.get(f"{base}/transcript")).status_code == 404
     assert (await stranger.post(f"{base}/{uuid.uuid4()}/archive")).status_code == 404
-    assert (await teammate.post(f"{base}/{uuid.uuid4()}/archive")).status_code == 403  # роль проверяется первой
+    assert (await teammate.post(f"{base}/{uuid.uuid4()}/archive")).status_code == 403
     await grant_client(teammate_account, seeded.client_id)
     assert (await teammate.get(base)).status_code == 200
 
 
-async def test_only_admin_archives(lead, make_account, login, seed_interview, storage_dir, monkeypatch):
+async def test_only_admin_archives(lead, make_account, login, seed_interview, storage_dir):
     account, client, seeded = await analysed(lead, seed_interview, storage_dir)
-    monkeypatch.setattr(worker, "_run_process", fake_process(REPORT))
     base = f"/interviews/{seeded.interview_id}/analysis"
-    assert (await client.post(base, json=CONSENT)).status_code == 202
-    assert await worker.analysis_once()
-    run_id = (await client.get(base)).json()["run"]["id"]
+    run_id = (await client.post(base, json=CONSENT)).json()["run"]["id"]
+    await complete_run(run_id)
     assert (await client.post(f"{base}/{run_id}/archive")).status_code == 403
     admin = await login(await make_account("admin@example.com", Role.ADMIN, workspace_id=account.workspace_id))
     archived = await admin.post(f"{base}/{run_id}/archive")
@@ -147,35 +124,23 @@ async def test_only_admin_archives(lead, make_account, login, seed_interview, st
     assert (await client.get(f"{base}/report")).status_code == 404
 
 
-# ---------- запуск
-
-
 async def test_start_preconditions(lead, seed_interview, storage_dir):
     account, client = lead
     seeded = await seed_interview(account, status=InterviewStatus.RUNNING)
     base = f"/interviews/{seeded.interview_id}/analysis"
-    status = (await client.get(base)).json()
-    assert status["can_start"] is False and status["cannot_start_reason"] == "interview_not_finished"
-    assert status["run"] is None and set(status["capabilities"]) == {"ffmpeg", "transcript", "face"}
-    early = await client.post(base, json=CONSENT)
-    assert early.status_code == 409 and early.json()["code"] == "interview_not_finished"
-
+    state = (await client.get(base)).json()
+    assert state["can_start"] is False and state["cannot_start_reason"] == "interview_not_finished"
+    assert (await client.post(base, json=CONSENT)).json()["code"] == "interview_not_finished"
     await finish(seeded)
-    empty = await client.post(base, json=CONSENT)
-    assert empty.status_code == 409 and empty.json()["code"] == "no_tracks"
-
+    assert (await client.post(base, json=CONSENT)).json()["code"] == "no_tracks"
     await add_track(seeded)
-    no_consent = await client.post(base, json={**CONSENT, "confirm_consent": False})
-    assert no_consent.status_code == 422 and no_consent.json()["code"] == "consent_required"
+    assert (await client.post(base, json={**CONSENT, "confirm_consent": False})).json()["code"] == "consent_required"
     assert (await client.post(base, json={})).status_code == 422
     started = await client.post(base, json=CONSENT)
     assert started.status_code == 202
-    body = started.json()
-    assert body["run"]["status"] == "queued" and body["can_start"] is False
-    assert body["cannot_start_reason"] == "analysis_in_progress"
-    again = await client.post(base, json=CONSENT)
-    assert again.status_code == 409 and again.json()["code"] == "analysis_in_progress"
-    assert (await client.get(f"{base}/report")).json()["code"] == "analysis_not_found"
+    assert started.json()["run"]["status"] == "queued"
+    assert started.json()["cannot_start_reason"] == "analysis_in_progress"
+    assert (await client.post(base, json=CONSENT)).json()["code"] == "analysis_in_progress"
 
 
 async def test_interviewer_track_alone_is_not_enough(lead, seed_interview, storage_dir):
@@ -187,230 +152,177 @@ async def test_interviewer_track_alone_is_not_enough(lead, seed_interview, stora
     assert response.status_code == 409 and response.json()["code"] == "no_tracks"
 
 
-# ---------- воркер
+async def test_input_is_frozen_with_run_and_submission_is_idempotent(lead, seed_interview, storage_dir):
+    _, client, seeded = await analysed(lead, seed_interview, storage_dir)
+    base = f"/interviews/{seeded.interview_id}/analysis"
+    run_id = uuid.UUID((await client.post(base, json=CONSENT)).json()["run"]["id"])
+    async with get_sessionmaker()() as db, db.begin():
+        row = await db.get(ProcessingSubmission, run_id)
+        assert row is not None
+        frozen = json.loads(json.dumps(row.bundle))
+        await db.execute(
+            update(RecordingSegment)
+            .where(RecordingSegment.interview_id == seeded.interview_id)
+            .values(storage_key="changed/file.webm")
+        )
+        await db.execute(update(Interview).where(Interview.id == seeded.interview_id).values(title="Changed"))
+    requests = []
+
+    async def accept(request):
+        body = json.loads(request.content)
+        requests.append(body)
+        with get_storage().open(body["input"]["key"]) as stream:
+            encoded = stream.read()
+        assert json.loads(encoded) == frozen
+        assert hashlib.sha256(encoded).hexdigest() == body["input"]["sha256"]
+        assert len(encoded) == body["input"]["size_bytes"]
+        if len(requests) == 1:
+            raise httpx.ReadError("ACK lost", request=request)
+        return httpx.Response(
+            202,
+            json={
+                **{k: body[k] for k in ("job_id", "workspace_id", "interview_id")},
+                "status": "queued",
+                "created_at": body["requested_at"],
+            },
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(accept), base_url="http://processor") as remote:
+        assert await bridge.dispatch_one(remote)
+        async with get_sessionmaker()() as db, db.begin():
+            row = await db.get(ProcessingSubmission, run_id)
+            assert row is not None
+            assert row.submitted_at is None and row.attempts == 1
+            row.retry_at = utcnow()
+        assert await bridge.dispatch_one(remote)
+        assert not await bridge.dispatch_one(remote)
+    assert requests[0] == requests[1]
+    assert frozen["tracks"][0]["object"]["key"] == "interviews/x/mic-1.webm"
+    async with get_sessionmaker()() as db:
+        run = await db.get(AnalysisRun, run_id)
+        assert run is not None and run.status.value == "queued"  # ACK не владеет состоянием
 
 
-async def test_worker_stores_results_and_they_reach_manifest_and_archive(
+async def test_event_projection_replay_and_results(lead, seed_interview, storage_dir):
+    _, client, seeded = await analysed(lead, seed_interview, storage_dir)
+    base = f"/interviews/{seeded.interview_id}/analysis"
+    run_id = (await client.post(base, json=CONSENT)).json()["run"]["id"]
+    event = await complete_run(run_id)
+    async with get_sessionmaker()() as db, db.begin():
+        assert await processing.project_event(db, event) is False
+        cursor = await db.get(ProcessingCursor, "events")
+        assert cursor is not None and cursor.event_id == event.id
+    state = (await client.get(base)).json()
+    assert state["run"]["status"] == "done" and state["report_run_id"] == run_id
+    assert state["can_start"] is True
+    assert (await client.get(base + "/report")).json() == json.loads(REPORT)
+    assert (await client.get(base + "/transcript")).json()["code"] == "transcript_not_found"
+    manifest = (await client.get(f"/interviews/{seeded.interview_id}/manifest.json")).json()
+    assert manifest["analysis"]["status"] == "done"
+    archive = await client.get(f"/interviews/{seeded.interview_id}/archive.zip")
+    assert "analysis/report.json" in zipfile.ZipFile(io.BytesIO(archive.content)).namelist()
+    rerun = (await client.post(base, json=CONSENT)).json()
+    assert rerun["report_run_id"] == run_id
+    await complete_run(rerun["run"]["id"], error="no_usable_tracks")
+    state = (await client.get(base)).json()
+    assert state["run"]["status"] == "failed" and state["report_run_id"] == run_id
+
+
+async def test_rejects_cross_job_result_and_identity(lead, seed_interview, storage_dir):
+    _, client, seeded = await analysed(lead, seed_interview, storage_dir)
+    run_id = (await client.post(f"/interviews/{seeded.interview_id}/analysis", json=CONSENT)).json()["run"]["id"]
+    valid = await complete_run(run_id)
+    for bad_job in (
+        valid.job.model_copy(update={"workspace_id": uuid.uuid4()}),
+        valid.job.model_copy(update={"files": [valid.job.files[0].model_copy(update={"key": "other/report.json"})]}),
+    ):
+        async with get_sessionmaker()() as db:
+            with pytest.raises(ValueError):
+                async with db.begin():
+                    await processing.project_event(db, JobEvent(id=valid.id + 1, job=bad_job))
+    async with get_sessionmaker()() as db:
+        cursor = await db.get(ProcessingCursor, "events")
+        assert cursor is not None and cursor.event_id == valid.id
+
+
+async def test_sse_reconnect_uses_durable_cursor(lead, seed_interview, storage_dir):
+    _, client, seeded = await analysed(lead, seed_interview, storage_dir)
+    run_id = (await client.post(f"/interviews/{seeded.interview_id}/analysis", json=CONSENT)).json()["run"]["id"]
+    event = await complete_run(run_id)
+    urls = []
+
+    def events(request):
+        urls.append(str(request.url))
+        return httpx.Response(200, text=f"event: job\nid: {event.id}\ndata: {event.model_dump_json()}\n\n")
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(events), base_url="http://processor") as remote:
+        for _ in range(2):
+            with pytest.raises(ConnectionError):
+                await bridge.consume_events(remote)
+    assert all(f"after={event.id}" in url for url in urls)
+
+
+async def test_browser_sse_has_initial_invalidation_and_filters_other_interviews(
     lead, seed_interview, storage_dir, monkeypatch
 ):
-    account, client, seeded = await analysed(lead, seed_interview, storage_dir)
-    monkeypatch.setattr(worker, "_run_process", fake_process(REPORT))
-    base = f"/interviews/{seeded.interview_id}/analysis"
-    assert (await client.post(base, json=CONSENT)).status_code == 202
-    assert await worker.analysis_once() is True
-    assert await worker.analysis_once() is False  # очередь пуста
+    from contextlib import asynccontextmanager
 
-    status = (await client.get(base)).json()
-    run = status["run"]
-    assert run["status"] == "done" and run["progress"] == 1.0 and run["finished_at"]
-    assert status["report_run_id"] == run["id"] and status["can_start"] is True
-    assert run["modules"] is not None and run["pipeline_version"]
+    from starlette.requests import Request
 
-    report = (await client.get(f"{base}/report")).json()
-    assert report["interview_id"] == json.loads(REPORT)["interview_id"] and report["stages"]
-    assert (await client.get(f"{base}/transcript")).json()["code"] == "transcript_not_found"  # модуль не отрабатывал
-
-    key = f"interviews/{seeded.interview_id}/analysis/{run['id']}/attempt-1/report.json"
-    assert get_storage().local_path(key).is_file()
-
-    manifest = json.loads((await client.get(f"/interviews/{seeded.interview_id}/manifest.json")).text)
-    assert manifest["analysis"]["status"] == "done" and manifest["analysis"]["run_id"] == run["id"]
-    assert manifest["analysis"]["files"] == ["input-manifest.json", "marks.csv", "report.json", "signals-voice.jsonl"]
-
-    archive = await client.get(f"/interviews/{seeded.interview_id}/archive.zip")
-    names = zipfile.ZipFile(io.BytesIO(archive.content)).namelist()
-    assert {"analysis/report.json", "analysis/signals-voice.jsonl", "manifest.json"} <= set(names)
-
-
-async def test_rerun_keeps_previous_report_until_new_one_is_done(lead, seed_interview, storage_dir, monkeypatch):
-    account, client, seeded = await analysed(lead, seed_interview, storage_dir)
-    base = f"/interviews/{seeded.interview_id}/analysis"
-    monkeypatch.setattr(worker, "_run_process", fake_process(REPORT))
-    await client.post(base, json=CONSENT)
-    await worker.analysis_once()
-    first = (await client.get(base)).json()["run"]["id"]
-
-    await client.post(base, json=CONSENT)
-    status = (await client.get(base)).json()
-    assert status["run"]["status"] == "queued" and status["report_run_id"] == first
-    assert (await client.get(f"{base}/report")).status_code == 200  # пока считается новый, виден прежний
-
-    monkeypatch.setattr(worker, "_run_process", fake_process("", code=1))
-    await worker.analysis_once()
-    status = (await client.get(base)).json()
-    assert status["run"]["status"] == "failed" and status["run"]["error_code"] == "no_usable_tracks"
-    assert status["report_run_id"] == first and status["can_start"] is True
-
-
-async def test_failure_without_event_is_reported_as_crash(lead, seed_interview, storage_dir, monkeypatch):
-    account, client, seeded = await analysed(lead, seed_interview, storage_dir)
-    base = f"/interviews/{seeded.interview_id}/analysis"
-
-    def crash(job, events, cancel, timeout):
-        events.put(None)
-        return -9, "Killed", False
-
-    monkeypatch.setattr(worker, "_run_process", crash)
-    await client.post(base, json=CONSENT)
-    await worker.analysis_once()
-    run = (await client.get(base)).json()["run"]
-    assert run["status"] == "failed" and run["error_code"] == "analysis_crashed"
-
-
-async def test_timeout_is_reported(lead, seed_interview, storage_dir, monkeypatch):
-    account, client, seeded = await analysed(lead, seed_interview, storage_dir)
-    base = f"/interviews/{seeded.interview_id}/analysis"
-
-    def slow(job, events, cancel, timeout):
-        events.put(None)
-        return -9, "", True
-
-    monkeypatch.setattr(worker, "_run_process", slow)
-    await client.post(base, json=CONSENT)
-    await worker.analysis_once()
-    assert (await client.get(base)).json()["run"]["error_code"] == "timeout"
-
-
-async def test_stale_run_is_requeued_then_failed(lead, seed_interview, storage_dir):
-    account, client, seeded = await analysed(lead, seed_interview, storage_dir)
-    base = f"/interviews/{seeded.interview_id}/analysis"
-    await client.post(base, json=CONSENT)
-    settings = get_settings()
-    assert await worker.requeue_stale(settings) == 0  # в очереди, а не в работе
-    claim = await worker.claim_next()
-    assert claim is not None and claim.attempt == 1 and await worker.claim_next() is None
-    run_id = claim.run_id
-    assert await worker.requeue_stale(settings) == 0  # сигнал только что был
-
-    async def age() -> None:
-        async with get_sessionmaker()() as s, s.begin():
-            await s.execute(
-                update(AnalysisRun)
-                .where(AnalysisRun.id == run_id)
-                .values(heartbeat_at=utcnow() - timedelta(seconds=settings.analysis_stale_seconds + 5))
-            )
-
-    await age()
-    assert await worker.requeue_stale(settings) == 1
-    assert (await client.get(base)).json()["run"]["status"] == "queued"
-    again = await worker.claim_next()  # вторая попытка
-    assert again == worker.Claim(run_id, 2)
-    await age()
-    assert await worker.requeue_stale(settings) == 1
-    run = (await client.get(base)).json()["run"]
-    assert run["status"] == "failed" and run["error_code"] == "interrupted"
-
-
-async def test_late_worker_cannot_write_into_a_run_taken_over(lead, seed_interview, storage_dir, tmp_path):
-    account, client, seeded = await analysed(lead, seed_interview, storage_dir)
-    base = f"/interviews/{seeded.interview_id}/analysis"
-    await client.post(base, json=CONSENT)
-    settings = get_settings()
-    first = await worker.claim_next()
-    assert first is not None
-    async with get_sessionmaker()() as s, s.begin():
-        await s.execute(
-            update(AnalysisRun)
-            .where(AnalysisRun.id == first.run_id)
-            .values(heartbeat_at=utcnow() - timedelta(seconds=settings.analysis_stale_seconds + 5))
-        )
-    assert await worker.requeue_stale(settings) == 1
-    second = await worker.claim_next()
-    assert second == worker.Claim(first.run_id, 2)
-    # завис первый воркер: ни прогресс, ни результат, ни ошибка от его попытки не принимаются
-    with pytest.raises(worker.LostRunError):
-        await worker._update(first.run_id, attempt=first.attempt, progress=0.5)
-    with pytest.raises(worker.LostRunError):
-        await worker._store(first.run_id, tmp_path, get_storage(), first.attempt)
-    with pytest.raises(worker.LostRunError):
-        await worker._fail(first.run_id, "analysis_crashed", attempt=first.attempt)
-    await worker._update(second.run_id, attempt=second.attempt, progress=0.5)  # новый владелец пишет свободно
-    run = (await client.get(base)).json()["run"]
-    assert run["status"] == "running" and run["error_code"] is None
-
-
-async def test_slow_old_publication_cannot_overwrite_the_new_attempt(
-    lead, seed_interview, storage_dir, tmp_path, monkeypatch
-):
     _, client, seeded = await analysed(lead, seed_interview, storage_dir)
-    await client.post(f"/interviews/{seeded.interview_id}/analysis", json=CONSENT)
-    first = await worker.claim_next()
-    assert first is not None
-    old_report, new_report = json.loads(REPORT), json.loads(REPORT)
-    old_report["provenance"]["pipeline_version"] = "old"
-    new_report["provenance"]["pipeline_version"] = "new"
-    old, new = tmp_path / "old", tmp_path / "new"
-    old.mkdir()
-    new.mkdir()
-    (old / "report.json").write_text(json.dumps(old_report))
-    (new / "report.json").write_text(json.dumps(new_report))
-    entered, release = asyncio.Event(), asyncio.Event()
-    storage = get_storage()
-    write = storage.write
+    queue = asyncio.Queue()
+    filters = []
 
-    async def slow_write(key, data):
-        if json.loads(data)["provenance"]["pipeline_version"] == "old":
-            entered.set()
-            await release.wait()
-        return await write(key, data)
+    @asynccontextmanager
+    async def fake_listen(channel, *, payload_filter):
+        filters.append(payload_filter)
+        yield queue
 
-    monkeypatch.setattr(storage, "write", slow_write)
-    old_task = asyncio.create_task(worker._store(first.run_id, old, storage, first.attempt))
-    await asyncio.wait_for(entered.wait(), timeout=2)
-    async with get_sessionmaker()() as db, db.begin():
-        await db.execute(
-            update(AnalysisRun)
-            .where(AnalysisRun.id == first.run_id)
-            .values(heartbeat_at=utcnow() - timedelta(seconds=get_settings().analysis_stale_seconds + 5))
-        )
-    await worker.requeue_stale(get_settings())
-    second = await worker.claim_next()
-    assert second is not None
-    await worker._store(second.run_id, new, storage, second.attempt)
-    release.set()
-    with pytest.raises(worker.LostRunError):
-        await old_task
+    monkeypatch.setattr(analysis, "listen", fake_listen)
+
+    async def receive():
+        await asyncio.Event().wait()
+        return {"type": "http.request"}
+
+    request = Request(
+        {
+            "type": "http",
+            "method": "GET",
+            "path": "/analysis/events",
+            "headers": [(b"cookie", f"ux_session={client.cookies['ux_session']}".encode())],
+        },
+        receive=receive,
+    )
+    stream = analysis.event_stream(request, seeded.interview_id)
+    assert await anext(stream) == "event: changed\ndata: {}\n\n"
+    await queue.put(str(seeded.interview_id))
+    assert await anext(stream) == "event: changed\ndata: {}\n\n"
+    assert filters == [str(seeded.interview_id)]
+    await stream.aclose()
+
+
+async def test_delivery_claim_survives_dispatcher_crash_without_busy_waiting(lead, seed_interview, storage_dir):
+    _, client, seeded = await analysed(lead, seed_interview, storage_dir)
+    run_id = (await client.post(f"/interviews/{seeded.interview_id}/analysis", json=CONSENT)).json()["run"]["id"]
+    sending = asyncio.Event()
+
+    async def blocked_send(_request):
+        sending.set()
+        await asyncio.Event().wait()
+        return httpx.Response(500)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(blocked_send), base_url="http://processor") as remote:
+        first = asyncio.create_task(bridge.dispatch_one(remote))
+        await asyncio.wait_for(sending.wait(), timeout=2)
+        try:
+            delay = await bridge.next_retry_delay()
+            assert delay is not None and 30 < delay <= 60
+            assert not await bridge.dispatch_one(remote)
+        finally:
+            first.cancel()
+            await asyncio.gather(first, return_exceptions=True)
     async with get_sessionmaker()() as db:
-        run = await db.get(AnalysisRun, second.run_id)
-        assert run is not None and run.files is not None
-        with storage.open(run.files[0]["key"]) as stream:
-            report = json.load(stream)
-    assert report["provenance"]["pipeline_version"] == "new"
-
-
-# ---------- настоящий процесс анализа на настоящих файлах
-
-
-def _speech(total: int, rng, offset: int) -> np.ndarray:
-    data = rng.normal(0, 0.001, total * RATE).astype(np.float32)
-    for start in range(offset, total - 10, 15):
-        data[start * RATE : (start + 4) * RATE] += _harmonic(4, 150 + offset * 10)
-    return data
-
-
-@needs_ffmpeg
-async def test_real_process_end_to_end(lead, seed_interview, storage_dir, tmp_path, monkeypatch):
-    monkeypatch.setenv("UX_ANALYSIS_VAD", "energy")  # синтетические гармоники нейросеть не сочтёт речью
-    get_settings.cache_clear()
-    account, client = lead
-    seeded = await seed_interview(account, status=InterviewStatus.FINISHED)
-    await finish(seeded)
-    storage = get_storage()
-    rng = np.random.default_rng(5)
-    for role, shift in (("respondent", 5), ("interviewer", 1)):
-        wav = tmp_path / f"{role}.wav"
-        _write_wav(wav, _speech(100, rng, shift))
-        webm = tmp_path / f"{role}.webm"
-        _encode(wav, webm)
-        key = f"interviews/{seeded.interview_id}/{role}-computer-microphone-1.webm"
-        await storage.write(key, webm.read_bytes())
-        await add_track(seeded, role=role, key=key)
-    base = f"/interviews/{seeded.interview_id}/analysis"
-    assert (await client.post(base, json=CONSENT)).status_code == 202
-    assert await worker.analysis_once() is True
-    status = (await client.get(base)).json()
-    assert status["run"]["status"] == "done", status
-    report = (await client.get(f"{base}/report")).json()
-    states = {m["key"]: m["state"] for m in report["modules"]}
-    assert states["audio"] == "used"
-    assert report["overall"]["respondent_turns"] > 0 and len(report["series"]["difficulty"]) == 100
+        row = await db.get(ProcessingSubmission, uuid.UUID(run_id))
+        assert row is not None and row.submitted_at is None and row.attempts == 1
+        # A replacement dispatcher has a durable wakeup deadline even when the first process died.
+        assert row.retry_at > utcnow()

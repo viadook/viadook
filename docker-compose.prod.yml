@@ -56,6 +56,20 @@ services:
       timeout: 3s
       retries: 20
 
+  processing-db-init:
+    image: postgres:18.6-alpine3.24
+    entrypoint: ["sh", "/init-processing-db.sh"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGUSER: ux
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PROCESSING_DB_PASSWORD: ${PROCESSING_DB_PASSWORD:?задайте PROCESSING_DB_PASSWORD}
+    volumes:
+      - ./infra/init-processing-db.sh:/init-processing-db.sh:ro
+
   valkey:
     <<: *restart
     image: valkey/valkey:9.0.6-alpine
@@ -111,9 +125,8 @@ services:
   api:
     <<: *restart
     build:
-      context: ./apps/api
-      args:
-        INSTALL_ANALYSIS: ${INSTALL_ANALYSIS:-false}
+      context: .
+      dockerfile: apps/api/Dockerfile
     image: viadook-api:local
     depends_on:
       storage-init:
@@ -137,7 +150,8 @@ services:
       UX_MEDIA_BACKEND: livekit
       UX_RECORDINGS_DIR: /data/recordings
       UX_EGRESS_OUT_DIR: /out
-      UX_ANALYSIS_MODELS_DIR: /data/models
+      UX_PROCESSING_URL: http://processing:8090
+      UX_PROCESSING_TOKEN: ${PROCESSING_API_TOKEN:?задайте PROCESSING_API_TOKEN}
       # Первый администратор (создаётся один раз, если в базе ещё нет пользователей)
       UX_BOOTSTRAP_ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       UX_BOOTSTRAP_ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
@@ -145,30 +159,36 @@ services:
       UX_BOOTSTRAP_WORKSPACE: ${WORKSPACE_NAME:-Рабочее пространство}
     volumes:
       - recordings:/data/recordings
-      - models:/data/models
 
-  # Экспериментальный прототип анализа. Отдельный процесс и лимиты ресурсов; очередь — analysis_runs в PostgreSQL.
-  analysis-worker:
+  # Самостоятельный HTTP/SSE-сервис, собственная БД и очередь. Порт наружу не публикуется.
+  processing:
     <<: *restart
-    image: ${ANALYSIS_WORKER_IMAGE:-viadook-api:local}
-    entrypoint: ["python", "-m", "app.workers.analysis"]
+    build:
+      context: .
+      dockerfile: apps/processing/Dockerfile
+      args:
+        INSTALL_ANALYSIS: ${INSTALL_ANALYSIS:-false}
+    image: ${PROCESSING_IMAGE:-viadook-processing:local}
     depends_on:
-      api:
-        condition: service_healthy  # API применяет миграции при первом запуске
+      processing-db-init:
+        condition: service_completed_successfully
+      storage-init:
+        condition: service_completed_successfully
     environment:
-      <<: *storage-environment
-      UX_DATABASE_URL: postgresql+asyncpg://ux:${POSTGRES_PASSWORD}@postgres:5432/ux
-      UX_RECORDINGS_DIR: /data/recordings
-      UX_EGRESS_OUT_DIR: /out
-      UX_ANALYSIS_MODELS_DIR: /data/models
-      UX_ANALYSIS_CPU_THREADS: ${ANALYSIS_CPU_THREADS:-2}
+      PROCESSING_DATABASE_URL: postgresql://processing:${PROCESSING_DB_PASSWORD:?задайте PROCESSING_DB_PASSWORD}@postgres:5432/processing
+      PROCESSING_API_TOKEN: ${PROCESSING_API_TOKEN:?задайте PROCESSING_API_TOKEN}
+      PROCESSING_S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-http://rustfs:9000}
+      PROCESSING_S3_BUCKET: ${S3_BUCKET:-viadook-recordings}
+      PROCESSING_S3_REGION: ${S3_REGION:-us-east-1}
+      PROCESSING_S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY}
+      PROCESSING_S3_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
+      PROCESSING_MODELS_DIR: /data/models
+      PROCESSING_CPU_THREADS: ${ANALYSIS_CPU_THREADS:-2}
     cpus: ${ANALYSIS_CPUS:-2}
     mem_limit: ${ANALYSIS_MEMORY:-2g}
     stop_grace_period: 30s
-    healthcheck:
-      disable: true  # в образе API — HTTP-проверка; у обработчика HTTP-сервера нет
     volumes:
-      - models:/data/models:ro
+      - models:/data/models
 
   web:
     <<: *restart

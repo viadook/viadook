@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.7
-# API и экспериментальный обработчик используют одну сборку FFmpeg без GPL-компонентов.
+# Сборка из корня репозитория: docker build -f apps/api/Dockerfile .
 FROM python:3.13-slim-bookworm AS ffmpeg-build
 RUN apt-get update && apt-get install -y --no-install-recommends build-essential pkg-config \
     && rm -rf /var/lib/apt/lists/*
@@ -27,22 +27,15 @@ ENV PYTHONUNBUFFERED=1 \
 COPY --from=ffmpeg-build /opt/ffmpeg /opt/ffmpeg
 RUN ffmpeg -version && ffprobe -version \
     && ffmpeg -hide_banner -L 2>&1 | tr '\n' ' ' | grep -q 'GNU Lesser General Public License'
-# Анализ записей (расшифровка и лицо): тяжёлые библиотеки (~1 ГБ) и веса моделей отдельно, см. docs/DEPLOY.md и docs/LICENSES.md
-ARG INSTALL_ANALYSIS=false
 COPY --from=ghcr.io/astral-sh/uv:0.12.24 /uv /usr/local/bin/uv
-WORKDIR /srv
-# Зависимости отдельным слоем: пересобираются только при изменении lock-файла
-COPY pyproject.toml uv.lock ./
-RUN if [ "$INSTALL_ANALYSIS" = "true" ]; then \
-      uv sync --frozen --no-dev --no-install-project --extra analysis; \
-    else \
-      uv sync --frozen --no-dev --no-install-project; \
-    fi
-COPY alembic.ini docker-entrypoint.sh ./
-COPY app ./app
-COPY migrations ./migrations
-COPY scripts/download_analysis_models.py ./scripts/download_analysis_models.py
-RUN useradd --system --uid 10001 api && mkdir -p /data/recordings /data/models && chown api /data/recordings /data/models
+WORKDIR /repo/apps/api
+COPY packages/contracts /repo/packages/contracts
+COPY apps/api/pyproject.toml apps/api/uv.lock ./
+RUN uv sync --frozen --no-dev --no-install-project
+COPY apps/api/alembic.ini apps/api/docker-entrypoint.sh ./
+COPY apps/api/app ./app
+COPY apps/api/migrations ./migrations
+RUN useradd --system --uid 10001 api && mkdir -p /data/recordings && chown api /data/recordings
 USER api
 EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=5 \

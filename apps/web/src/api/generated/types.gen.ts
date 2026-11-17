@@ -4266,6 +4266,34 @@ export type AnalysisArchiveAnalysisResponses = {
 
 export type AnalysisArchiveAnalysisResponse = AnalysisArchiveAnalysisResponses[keyof AnalysisArchiveAnalysisResponses];
 
+export type AnalysisAnalysisEventsData = {
+    body?: never;
+    path: {
+        /**
+         * Interview Id
+         */
+        interview_id: string;
+    };
+    query?: never;
+    url: '/api/v1/interviews/{interview_id}/analysis/events';
+};
+
+export type AnalysisAnalysisEventsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AnalysisAnalysisEventsError = AnalysisAnalysisEventsErrors[keyof AnalysisAnalysisEventsErrors];
+
+export type AnalysisAnalysisEventsResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
 export type WebhooksLivekitWebhookData = {
     body?: never;
     path?: never;

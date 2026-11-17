@@ -1,64 +1,47 @@
-"""Граница API и отдельного процесса экспериментального анализа."""
+"""API запускает доставку/проекцию, вычисления принадлежат отдельному сервису."""
 
 import asyncio
-import uuid
+from contextlib import asynccontextmanager
 from unittest.mock import AsyncMock
 
-import pytest
-
 from app.main import create_app, lifespan
-from app.workers import analysis, postprocess, reconciler
+from app.workers import postprocess, processing_bridge, reconciler
 
 
-async def test_api_does_not_start_analysis_worker(monkeypatch):
-    def unexpected_start():
-        pytest.fail("API must leave the analysis queue to the standalone worker")
-
-    monkeypatch.setattr(analysis, "start_analysis_worker", unexpected_start, raising=False)
+async def test_api_starts_and_stops_processing_bridge(monkeypatch):
     monkeypatch.setattr(reconciler, "start_reconciler", lambda: None)
     monkeypatch.setattr(postprocess, "start_postprocess", lambda: None)
+    tasks = []
+    monkeypatch.setattr(processing_bridge, "start_processing_bridge", lambda: tasks)
+    stopped = AsyncMock()
+    monkeypatch.setattr(processing_bridge, "stop_processing_bridge", stopped)
     async with lifespan(create_app()):
         pass
+    stopped.assert_awaited_once_with(tasks)
 
 
-async def test_standalone_worker_waits_for_shutdown_and_cleans_up(monkeypatch):
-    started, stop, cancelled = asyncio.Event(), asyncio.Event(), asyncio.Event()
+async def test_dispatcher_waits_for_notify_without_idle_polling(monkeypatch):
+    notifications = asyncio.Queue()
+    ready = asyncio.Event()
+    dispatch = AsyncMock(return_value=False)
+    delay = AsyncMock(return_value=None)
 
-    async def process_queue():
-        started.set()
-        try:
-            await asyncio.Future()
-        finally:
-            cancelled.set()
+    @asynccontextmanager
+    async def listener(_channel):
+        ready.set()
+        yield notifications
 
-    engine = AsyncMock()
-    monkeypatch.setattr(analysis, "_loop", process_queue)
-    monkeypatch.setattr(analysis, "get_engine", lambda: engine, raising=False)
-    serve = getattr(analysis, "serve", None)
-    assert serve is not None, "The standalone worker needs a lifecycle independent of the API"
-    task = asyncio.create_task(serve(stop))
-    await asyncio.wait_for(started.wait(), timeout=1)
-    assert not task.done()
-    stop.set()
-    await asyncio.wait_for(task, timeout=1)
-    assert cancelled.is_set()
-    engine.dispose.assert_awaited_once()
-
-
-async def test_downloading_inputs_keeps_the_job_lease_alive(monkeypatch, tmp_path):
-    from app.core.config import Settings
-
-    async def slow_prepare(*_):
-        await asyncio.sleep(1.1)
-        return tmp_path / "job.json"
-
-    update = AsyncMock()
-    monkeypatch.setattr(analysis, "_prepare", slow_prepare)
-    monkeypatch.setattr(analysis, "_update", update)
-    from app.storage.local import LocalStorage
-
-    result = await analysis._prepare_active(uuid.uuid4(), Settings(), LocalStorage(tmp_path, "/out"), tmp_path, 2)
-    assert result == tmp_path / "job.json"
-    assert update.await_count >= 1
-    assert update.call_args.kwargs["attempt"] == 2
-    assert update.call_args.kwargs["phase"] == "prepare"
+    monkeypatch.setattr(processing_bridge, "listen", listener)
+    monkeypatch.setattr(processing_bridge, "dispatch_one", dispatch)
+    monkeypatch.setattr(processing_bridge, "next_retry_delay", delay)
+    task = asyncio.create_task(processing_bridge.dispatch_loop())
+    try:
+        await ready.wait()
+        await asyncio.sleep(0.05)
+        assert dispatch.await_count == 1
+        await notifications.put("new-job")
+        await asyncio.sleep(0.05)
+        assert dispatch.await_count == 2
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)

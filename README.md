@@ -6,12 +6,12 @@
 для проверки очереди, хранения и результатов; готового пайплайна анализа эмоций пока нет.
 
 Документы: `docs/product/` (правила продукта), `docs/architecture/` (архитектура, модель данных, запись и синхронизация,
-формат данных для анализа — `DATA_EXPORT.md`), `docs/DEPLOY.md` (запуск на сервере), `docs/LICENSES.md` (лицензии зависимостей),
+формат данных для анализа — `DATA_EXPORT.md`), `docs/DEPLOY.md` (запуск и ручные обновления), `docs/UPDATES.md` (предложение автоматических обновлений без входящих вебхуков), `docs/LICENSES.md` (лицензии зависимостей),
 `brand/` (логотип). Правила для разработчиков — `AGENTS.md`, внешний вид — `DESIGN.md`.
 
 ## Запуск с нуля
 
-Нужны: Docker Desktop (запущен), Node.js 22+ , pnpm, uv (Python ставится им же), на Windows — PowerShell.
+Нужны: Docker Desktop (запущен), Node.js 22.23.3 с Corepack (pnpm закреплён в package.json), uv (Python ставится им же), на Windows — PowerShell.
 
 | Шаг | macOS / Linux | Windows (PowerShell) |
 |---|---|---|
@@ -58,11 +58,19 @@ API и его документация: <http://localhost:8000/docs>. Остан
 
 ## Экспериментальная обработка
 
-На странице результатов кнопка «Анализ» ставит задание в PostgreSQL. Отдельный обработчик, запускаемый `make dev`,
-проверяет очередь раз в 5 с и выполняет одну задачу за раз. Его можно запустить отдельно:
-`cd apps/api && uv run python -m app.workers.analysis`. Перезапуск API расчёт не останавливает.
-Расшифровка и лицо требуют `uv sync --extra analysis` и весов моделей; подробности — `docs/DEPLOY.md`.
-Это технический прототип интеграции модулей; достоверность индексов и выводов не установлена.
+На странице результатов кнопка «Анализ» создаёт задание. API сохраняет снимок входных данных и передаёт
+его самостоятельному `apps/processing` по HTTP. Обработчик ведёт собственную очередь в отдельной базе
+на том же PostgreSQL, получает файлы из S3 и публикует прогресс через SSE. Ожидание заданий работает через
+`LISTEN/NOTIFY`, периодического опроса очереди нет. Автозапуска после интервью нет.
+
+Это набросок из доступных модулей для проверки взаимодействия; достоверность индексов и выводов не установлена.
+Результаты нельзя считать готовым анализом эмоций. Расшифровка и лицо требуют дополнительных зависимостей и весов.
+
+Для разработки будущего пайплайна начните с [README обработчика](apps/processing/README.md):
+вход, выход, функция для замены, автономный запуск на файлах и тесты. Контракт взаимодействия —
+[PROCESSING.md](docs/architecture/PROCESSING.md), общие строгие модели — `packages/contracts`.
+Сервис обработки можно запустить отдельно от сайта после настройки его `.env`, PostgreSQL и S3;
+пошаговые команды есть в README обработчика. Для автономной разработки алгоритма они не требуются.
 
 ## Полезные команды
 
@@ -75,7 +83,7 @@ API и его документация: <http://localhost:8000/docs>. Остан
 ## Проверки
 
 ```
-make test         # pytest (API) + vitest (веб)
+make test         # pytest (API + обработчик) + vitest (веб)
 make lint         # ruff, basedpyright, biome, tsc
 make e2e          # Playwright, два браузера, фейковые камера/микрофон/экран (нужен Docker и make dev)
 cd apps/api && uv run python scripts/livekit_flow.py     # то же без браузера, на настоящем LiveKit
@@ -93,7 +101,10 @@ cd apps/api && uv run python scripts/sync_test.py --minutes 30   # тест си
 
 ## Структура
 ```
-apps/api   FastAPI, SQLAlchemy 2, Alembic, pytest      apps/web   Next.js, TypeScript, Tailwind, shadcn/ui
+apps/api         платформа интервью: FastAPI, SQLAlchemy, Alembic
+apps/web         сайт: Next.js, TypeScript
+apps/processing  независимая обработка: HTTP API, своя очередь, заменяемый расчёт
+packages/contracts  версионированные модели обмена и результатов
 infra      docker compose (Postgres, Valkey, LiveKit, Egress, RustFS), скрипты запуска
 docs       правила продукта, архитектура, запуск на сервере, лицензии
 brand      логотип viadook (SVG, PNG)

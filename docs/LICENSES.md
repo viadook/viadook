@@ -34,6 +34,7 @@ AGPL запрещена для зависимостей платформы; со
 | @biomejs/biome | MIT OR Apache-2.0 |
 | vitest, @vitejs/plugin-react, jsdom, @hey-api/openapi-ts, @testing-library/{react,dom,jest-dom,user-event}, @types/* | MIT |
 | livekit-client, @livekit/components-react | Apache-2.0 |
+| js-yaml 4.3.2 (транзитивный YAML-парсер генератора API, закреплён для исправления уязвимостей) | MIT |
 | shadcn (CLI; код компонентов копируется в репозиторий) | MIT |
 
 ## Инфраструктура (отдельные процессы / контейнеры)
@@ -60,12 +61,12 @@ Marp CLI (`@marp-team/marp-cli`) — MIT, запускается через `npx
   в `/opt/ffmpeg/share/`. `ffmpeg`, `ffprobe` и лицензия проверяются при сборке. Программа готовит WebM к перемотке,
   определяет длительность, читает звук и кадры для синхронизации и экспериментальной обработки.
 - Запись на устройстве в браузере использует встроенные `MediaRecorder` и IndexedDB: новых npm-зависимостей нет.
-- **Экспериментальный прототип анализа (`analysis`)** — набор доступных модулей для проверки интеграции; не готовый пайплайн и не подтверждённый способ оценки состояния. Необязательная группа зависимостей (`uv sync --extra analysis`), в образ API ставится при `INSTALL_ANALYSIS=true`.
+- **Экспериментальный прототип анализа (`analysis`)** — набор доступных модулей для проверки интеграции; не готовый пайплайн и не подтверждённый способ оценки состояния. Необязательная группа зависимостей (`uv sync --extra analysis`), в образ `processing` ставится при `INSTALL_ANALYSIS=true`.
   Лицензии проверены по метаданным пакетов 2026-10-21; транзитивные пакеты (`uv pip list`) просмотрены выборочно.
   * **PyAV (`av`) и `opencv-contrib-python` не ставятся.** faster-whisper тянет `av`, чьи колёса несут libx264/libx265 (GPL); MediaPipe тянет OpenCV,
     нужный ему только для рисования. Мы читаем звук и кадры сами через внешний ffmpeg, поэтому оба пакета исключены через `override-dependencies`
-    в `pyproject.toml`, а при импорте подставляются заглушки (`app/analysis/optional.py`): любой вызов через заглушку падает с понятной ошибкой.
-  * **Веса моделей лежат вне репозитория** (`UX_ANALYSIS_MODELS_DIR`, скрипт `scripts/download_analysis_models.py`).
+    в `pyproject.toml`, а при импорте подставляются заглушки (`apps/processing/src/viadook_processing/experimental/optional.py`): любой вызов через заглушку падает с понятной ошибкой.
+  * **Веса моделей лежат вне репозитория** (`PROCESSING_MODELS_DIR`, скрипт `scripts/download_analysis_models.py`).
     `faster-whisper-small` (Systran, конвертация OpenAI Whisper) — MIT. Silero VAD идёт внутри пакета faster-whisper — MIT.
     **`face_landmarker.task` (Google MediaPipe) — лицензия весов и состав обучающих данных не подтверждены**: код MediaPipe под Apache-2.0, но карточки
     моделей входящих в пакет детектора лица, сетки лица и модели blendshapes надо прочитать отдельно (ссылки в
@@ -73,3 +74,10 @@ Marp CLI (`@marp-team/marp-cli`) — MIT, запускается через `npx
     допустимым только для пилота; без файла весов модуль «лицо» пропускается, остальной анализ работает.
   * Определение состояния человека по лицу и голосу регулируется (Регламент ЕС об ИИ 2024/1689) — см. `ANALYSIS_FORMAT.md` §6–§7: нужны решение владельца
     продукта, юриста и отдельное согласие респондента.
+
+## Общие контракты и обработчик
+
+`packages/contracts` — собственные модели протокола, без зависимостей от БД интервью.
+Сборка Python-пакетов: `uv_build 0.12.24` (MIT/Apache-2.0; [LICENSE](https://github.com/astral-sh/uv/blob/0.12.24/LICENSE-MIT)).
+Обработчик использует уже перечисленные FastAPI, asyncpg, boto3, numpy и необязательную группу `analysis`;
+HTTP-клиент API — httpx 0.28.1 (BSD-3-Clause). Нового брокера сообщений нет.

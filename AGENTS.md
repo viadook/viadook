@@ -1,4 +1,4 @@
-# AGENTS.md — правила для разработчиков и ИИ-ассистентов
+# AGENTS.md — правила работы с проектом
 
 ## Что за проект
 Сервис для проведения и записи UX-интервью. Интервьюер (аккаунт) ведёт интервью, респондент (без аккаунта, по ссылке)
@@ -11,7 +11,9 @@
 ```
 apps/api    Python 3.13, FastAPI, SQLAlchemy 2 async, Alembic, pytest   (см. apps/api/AGENTS.md)
 apps/web    Next.js (App Router), TypeScript, Tailwind, shadcn/ui       (см. apps/web/AGENTS.md)
-infra       docker compose (Postgres, Valkey, LiveKit, Egress), скрипты, конфиги LiveKit
+apps/processing  самостоятельный сервис обработки, своя БД, HTTP/SSE; см. apps/processing/AGENTS.md
+packages/contracts  общие модели входа, событий и результатов (Pydantic)
+infra       docker compose (Postgres, Valkey, LiveKit, Egress, RustFS), скрипты
 docs        product/ architecture/ DEPLOY.md LICENSES.md
 brand       логотип viadook: SVG и PNG-варианты (см. brand/README.md)
 docker-compose.prod.yml, deploy/   запуск на сервере (docs/DEPLOY.md)
@@ -20,8 +22,8 @@ docker-compose.prod.yml, deploy/   запуск на сервере (docs/DEPLOY
 ## Команды
 ```
 make setup        зависимости, .env, миграции, демо-данные (Windows: infra\dev.ps1 setup)
-make dev          инфраструктура + API :8000 + веб :3000 (Windows: infra\dev.ps1 dev)
-make test         все тесты (api: pytest, web: vitest)    make e2e   Playwright (нужен Docker)
+make dev          инфраструктура + API :8000 + обработчик :8090 + веб :3000 (Windows: infra\dev.ps1 dev)
+make test         все тесты (api/processing: pytest, web: vitest)    make e2e   Playwright (нужен Docker)
 make lint         ruff, basedpyright, biome, tsc          make api-client   перегенерировать TS-клиент из OpenAPI
 make migrate      Alembic upgrade head                     make seed  демо-данные
 ```
@@ -34,6 +36,7 @@ make migrate      Alembic upgrade head                     make seed  демо-�
 | Статусы, пауза, события, таймеры этапов | docs/architecture/ARCHITECTURE.md §3, docs/product/BUSINESS_RULES.md |
 | Запись, синхронизация времени, файлы, манифест | docs/architecture/RECORDING_AND_SYNC.md, docs/architecture/DATA_EXPORT.md |
 | Запись на устройстве участника (куски, склейка) | docs/architecture/LOCAL_RECORDING.md |
+| Задания обработки, вход, события, замена расчёта | docs/architecture/PROCESSING.md, apps/processing/README.md |
 | Результаты анализа (сигналы, оценка, эпизоды) | docs/architecture/ANALYSIS_FORMAT.md |
 | API, ошибки | docs/architecture/API.md |
 | Интерфейс | DESIGN.md, apps/web/AGENTS.md |
@@ -67,4 +70,20 @@ make migrate      Alembic upgrade head                     make seed  демо-�
 ## Стиль кода
 Модули по смыслу, ясные имена, короткие комментарии «почему», без магии. Не добавляй функции, о которых не договорились с владельцем продукта.
 Коммиты — на английском, conventional commits (`feat(api): …`); для решений в теле строка `Why: …`.
-Перед коммитом зелёное: api — `ruff check`, `ruff format --check`, `basedpyright`, `pytest`; web — `pnpm lint`, `typecheck`, `test`, `build`.
+Перед коммитом зелёное: api и processing — `ruff check`, `ruff format --check`, `basedpyright`, `pytest`; web — `pnpm lint`, `typecheck`, `test`, `build`.
+
+## Границы компонентов
+
+- API отвечает за права, интервью и снимок входа. Обработчик отвечает за порядок заданий, попытки и прогресс.
+  Обработчик не импортирует `app` и не читает БД интервью; API не импортирует алгоритмы обработки.
+- Обмен — версионированный HTTP/SSE-контракт и ссылки на неизменяемые объекты S3. Изменил контракт — обнови оба
+  потребителя, схемы и тесты совместимости. Повторная доставка одного `job_id` не создаёт второй расчёт.
+- Запуск обработки только по кнопке. Не добавляй автозапуск по окончании интервью или появлению объекта в S3.
+- Уведомление будит обработчик; задание и события хранятся надёжно. Не заменяй очередь непостоянными событиями
+  и не возвращай периодический опрос для ожидания новых заданий.
+- Команды pnpm выполняются из `apps/web` через `corepack pnpm`; Python — из каталога соответствующего проекта
+  через `uv`. У API и обработчика отдельные lock-файлы. Корневой `make lint/test` проверяет оба.
+- Документация описывает итоговое поведение, без журналов работы и устаревших альтернатив.
+  Не записывай реальные секреты, содержимое `.env`, локальные пути и личные данные в документы или коммиты.
+- Коммиты и действия выполняются с настроенной пользовательской идентичностью, без указания происхождения инструментов
+  и дополнительных подписей. Не меняй git user.name/user.email без запроса.

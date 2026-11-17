@@ -11,6 +11,7 @@ from app.models.interview_data import (
     RespondentLink,
     RespondentSession,
 )
+from app.models.processing import ProcessingCursor, ProcessingSubmission
 from app.models.research import Client, ClientMember, Interview, InterviewStage, Project
 
 __all__ = [
@@ -28,6 +29,8 @@ __all__ = [
     "LoginAttempt",
     "Mark",
     "Membership",
+    "ProcessingCursor",
+    "ProcessingSubmission",
     "Project",
     "RecordingSegment",
     "RespondentLink",

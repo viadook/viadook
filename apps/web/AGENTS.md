@@ -14,3 +14,8 @@
   (`simulcast: false`, высокий битрейт). Токен комнаты берётся только из API.
 - Права на фронтенде не проверяются — только скрываются кнопки; решает API.
 - Проверки: `pnpm lint` (Biome), `pnpm typecheck`, `pnpm test` (Vitest), `pnpm build`; e2e — `pnpm e2e` (Playwright, фейковые устройства).
+
+- Прогресс обработки получает `useAnalysis` через SSE `/analysis/events`, без refetchInterval. При уходе со страницы
+  закрывай EventSource; начальное событие сервера восстанавливает статус после переподключения.
+- Используй `corepack pnpm` из apps/web: версия pnpm закреплена в package.json; глобальная старая версия может не читать
+  pnpm-workspace.yaml и lock-файл.

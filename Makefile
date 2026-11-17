@@ -8,10 +8,13 @@ export no_proxy := $(NO_PROXY)
 setup: ## зависимости, инфраструктура, миграции, демо-данные
 	cp -n apps/api/.env.example apps/api/.env || true
 	cp -n apps/web/.env.example apps/web/.env.local || true
+	cp -n apps/processing/.env.example apps/processing/.env || true
 	mkdir -p infra/data/recordings
 	docker compose -f infra/docker-compose.yml up -d --wait postgres valkey rustfs
+	docker compose -f infra/docker-compose.yml run --rm processing-db-init
 	cd apps/api && uv sync && uv run python -m app.storage.bootstrap && uv run alembic upgrade head && uv run python -m app.seed
-	cd apps/web && pnpm install --frozen-lockfile
+	cd apps/processing && uv sync
+	cd apps/web && corepack pnpm install --frozen-lockfile
 
 up: ## инфраструктура: Postgres, Valkey, LiveKit, Egress
 	mkdir -p infra/data/recordings
@@ -38,22 +41,25 @@ demo-data: ## записать настоящее демо-интервью с �
 
 test:
 	cd apps/api && uv run pytest -q
-	cd apps/web && pnpm test
+	cd apps/processing && uv run pytest -q
+	cd apps/web && corepack pnpm test
 
 e2e: up ## сквозной сценарий в браузере (нужны запущенные API и веб: make dev)
-	cd apps/web && pnpm e2e
+	cd apps/web && corepack pnpm e2e
 
 lint:
 	cd apps/api && uv run ruff check . && uv run ruff format --check . && uv run basedpyright
-	cd apps/web && pnpm lint && pnpm typecheck
+	cd apps/processing && uv run ruff check . && uv run ruff format --check . && uv run basedpyright
+	cd apps/web && corepack pnpm lint && corepack pnpm typecheck
 
 format:
 	cd apps/api && uv run ruff format .
-	cd apps/web && pnpm format
+	cd apps/processing && uv run ruff format .
+	cd apps/web && corepack pnpm format
 
 api-client: ## выгрузить OpenAPI из API и перегенерировать TypeScript-клиент
 	cd apps/api && uv run python -m app.export_openapi
-	cd apps/web && pnpm api-client
+	cd apps/web && corepack pnpm api-client
 
 logs:
 	docker compose -f infra/docker-compose.yml logs -f --tail 50
@@ -67,3 +73,7 @@ prod-down:
 
 prod-logs:
 	docker compose -f docker-compose.prod.yml logs -f --tail 100
+
+analysis-schemas: ## пересобрать JSON Schema результатов из общих моделей
+	cd apps/processing && uv run python -m viadook_contracts.analysis_signals && uv run python -m viadook_contracts.analysis_report
+	cp packages/contracts/src/viadook_contracts/schemas/*.json docs/architecture/
