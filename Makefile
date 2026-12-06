@@ -18,7 +18,9 @@ setup: ## зависимости, инфраструктура, миграции
 
 up: ## инфраструктура: Postgres, Valkey, LiveKit, Egress
 	mkdir -p infra/data/recordings
-	docker compose -f infra/docker-compose.yml up -d --wait
+	# Only long-running services: --wait fails on the one-shot processing-db-init (exit 0)
+	docker compose -f infra/docker-compose.yml up -d --wait postgres valkey rustfs livekit egress
+	docker compose -f infra/docker-compose.yml run --rm processing-db-init
 
 down:
 	docker compose -f infra/docker-compose.yml down
