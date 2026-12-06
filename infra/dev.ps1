@@ -22,7 +22,12 @@ switch ($Cmd) {
     Invoke-In "apps\processing" { uv sync }
     Invoke-In "apps\web" { corepack pnpm install --frozen-lockfile }
   }
-  "up" { New-Item -ItemType Directory -Force (Join-Path $root "infra\data\recordings") | Out-Null; docker compose -f $compose up -d --wait }
+  "up" {
+    New-Item -ItemType Directory -Force (Join-Path $root "infra\data\recordings") | Out-Null
+    # Only long-running services: --wait fails on the one-shot processing-db-init (exit 0)
+    docker compose -f $compose up -d --wait postgres valkey rustfs livekit egress
+    docker compose -f $compose run --rm processing-db-init
+  }
   "down" { docker compose -f $compose down }
   "dev" {
     & $PSCommandPath up
