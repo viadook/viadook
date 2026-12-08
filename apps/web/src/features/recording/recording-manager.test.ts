@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MemoryChunkStore } from "./chunk-store";
-import { fakeRecorders } from "./fake-recorder";
+import { FakeRecorder, fakeRecorders } from "./fake-recorder";
 import { RecordingManager, type SourceStream } from "./recording-manager";
 import { FakeLocks, FakeTransport, journal } from "./test-helpers";
 
@@ -53,6 +53,30 @@ describe("RecordingManager", () => {
     ]);
     expect(transport.chunks.map((c) => c.index)).toEqual([0, 1]);
     expect(transport.completed).toEqual([{ chunk_count: 2, total_bytes: 300, duration_ms: 0 }]);
+  });
+
+  it("отправляет начало сегмента экрана по событию start, если первый кадр запоздал", async () => {
+    let now = 5_000;
+    const recorder = new FakeRecorder();
+    recorder.start = () => {
+      recorder.state = "recording";
+    };
+    const { manager, store, transport } = setup({
+      now: () => now,
+      recorderFactory: () => recorder as unknown as MediaRecorder,
+    });
+    await manager.start(input({ source: "screen", hasSyncAudio: false }));
+    expect(transport.started).toEqual([]);
+
+    now = 5_250;
+    recorder.onstart?.();
+    now = 9_250;
+    recorder.emit(100);
+    await manager.stopAll();
+    await manager.idle();
+
+    expect(transport.started[0]?.started_at_ms).toBe(5_290);
+    expect(await store.listJournals("s")).toEqual([]);
   });
 
   it("знает, есть ли в сегменте звук микрофона, и забывает после остановки", async () => {

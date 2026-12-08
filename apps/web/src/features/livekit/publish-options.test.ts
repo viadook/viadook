@@ -23,10 +23,16 @@ describe("параметры публикации", () => {
     expect(MICROPHONE_PUBLISH.dtx).toBe(false);
   });
 
-  it("экран: detail, без simulcast; битрейт задан через screenShareEncoding", () => {
-    expect(SCREEN_CAPTURE.contentHint).toBe("detail");
-    expect(SCREEN_PUBLISH.simulcast).toBe(false);
-    expect(SCREEN_PUBLISH.screenShareEncoding).toEqual({ maxBitrate: 3_000_000, maxFramerate: 15 });
+  it("экран: захват и публикация настроены на 30 кадров/с с приоритетом детализации", () => {
+    expect(SCREEN_CAPTURE).toMatchObject({
+      contentHint: "detail",
+      resolution: { width: 1920, height: 1080, frameRate: 30 },
+    });
+    expect(SCREEN_PUBLISH).toMatchObject({
+      simulcast: false,
+      screenShareEncoding: { maxBitrate: 3_000_000, maxFramerate: 30 },
+      degradationPreference: "maintain-resolution",
+    });
     expect(SCREEN_PUBLISH.videoEncoding).toBeUndefined();
   });
 });
