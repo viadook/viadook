@@ -140,6 +140,10 @@ export class RecordingManager {
       onChunk: async ({ index, data }) => {
         // После потерянного куска продолжение бесполезно: сервер собирает только непрерывное начало
         if (segment.lost) return;
+        if (input.source === "screen" && index === 0) {
+          // У экрана нет звуковой опоры. Первый кадр может прийти заметно позже вызова start().
+          journal.startedAtMs = recorder.startedAt + (journal.clockOffsetMs ?? 0);
+        }
         try {
           await store.putChunk(localId, index, data);
         } catch (error) {

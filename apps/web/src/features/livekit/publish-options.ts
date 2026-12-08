@@ -28,12 +28,14 @@ export const MICROPHONE_CAPTURE: AudioCaptureOptions = {
 
 export const MICROPHONE_PUBLISH: TrackPublishOptions = { dtx: false };
 
+const SCREEN_FRAME_RATE = 30;
+
 export const SCREEN_CAPTURE: ScreenShareCaptureOptions = {
   contentHint: "detail",
   audio: false,
   // Подсказка браузеру: предлагать «Весь экран». Выбор остаётся за пользователем.
   video: { displaySurface: "monitor" },
-  resolution: { width: 1920, height: 1080, frameRate: 15 },
+  resolution: { width: 1920, height: 1080, frameRate: SCREEN_FRAME_RATE },
 };
 
 /**
@@ -42,5 +44,6 @@ export const SCREEN_CAPTURE: ScreenShareCaptureOptions = {
  */
 export const SCREEN_PUBLISH: TrackPublishOptions = {
   simulcast: false,
-  screenShareEncoding: { maxBitrate: 3_000_000, maxFramerate: 15 },
+  screenShareEncoding: { maxBitrate: 3_000_000, maxFramerate: SCREEN_FRAME_RATE },
+  degradationPreference: "maintain-resolution",
 };

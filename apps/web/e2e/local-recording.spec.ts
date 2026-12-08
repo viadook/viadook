@@ -2,7 +2,7 @@ import { type APIRequestContext, type Browser, expect, test } from "@playwright/
 
 // Нужны запущенные API (с настоящим LiveKit, ffmpeg в PATH), веб-приложение и пользователь из сида.
 // Проверяется запись на устройствах: куски уходят на сервер, файлы появляются в результатах,
-// запись микрофона совмещается со шкалой сервера по звуку (RECORDING_AND_SYNC.md).
+// камера, микрофон и экран респондента сохраняют общую шкалу браузера (RECORDING_AND_SYNC.md).
 const email = process.env.E2E_EMAIL ?? "researcher@demo.local";
 const password = process.env.E2E_PASSWORD ?? "demo-password-1";
 
@@ -15,7 +15,6 @@ interface ResultFile {
   status: string;
   duration_ms: number | null;
   sync_method: string | null;
-  sync_error_ms: number | null;
 }
 
 async function prepareInterview(request: APIRequestContext, origin: string) {
@@ -108,30 +107,12 @@ test("запись на устройствах: куски уходят на с�
     for (const file of localRespondent) {
       expect(file.status).toBe("completed");
       expect(file.duration_ms ?? 0).toBeGreaterThan(20_000);
+      expect(file.sync_method).toBe("client_clock");
     }
     // Запись с устройства — основная там, где она покрывает интервью
     expect(localRespondent.filter((f) => f.primary).length).toBeGreaterThan(0);
     // Интервьюер тоже пишет камеру и микрофон у себя
     expect(files.some((f) => f.origin === "client_local" && f.role === "interviewer")).toBe(true);
-
-    // Фоновая обработка находит сдвиг по звуку (интервал опроса — 10 секунд)
-    await expect
-      .poll(
-        async () => {
-          const response = await request.get(`/api/v1/interviews/${id}/results`);
-          const all = ((await response.json()).files ?? []) as ResultFile[];
-          return all.find(
-            (f) => f.origin === "client_local" && f.role === "respondent" && f.source === "microphone",
-          )?.sync_method;
-        },
-        { timeout: 90_000, intervals: [2000] },
-      )
-      .toBe("audio_xcorr");
-    const response = await request.get(`/api/v1/interviews/${id}/results`);
-    const mic = ((await response.json()).files as ResultFile[]).find(
-      (f) => f.origin === "client_local" && f.role === "respondent" && f.source === "microphone",
-    );
-    expect(mic?.sync_error_ms ?? 999).toBeLessThan(20);
   } finally {
     await interviewer.context.close();
     await respondent.context.close();

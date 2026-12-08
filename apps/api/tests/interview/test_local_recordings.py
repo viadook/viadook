@@ -6,6 +6,7 @@ import io
 import json
 import uuid
 from datetime import UTC, datetime, timedelta
+from functools import partial
 
 import numpy as np
 import pytest
@@ -32,6 +33,7 @@ from tests.interview.test_flow import open_and_connect
 from tests.test_sync_align import as_server_copy, speech_like
 
 MIME = "video/webm;codecs=vp9,opus"
+AUDIO_PROFILE = {"profile": "computer", "devices": [{"device": "computer", "sources": ["camera", "microphone"]}]}
 
 
 @pytest.fixture
@@ -356,9 +358,11 @@ def test_primary_prefers_device_recording_but_keeps_uncovered_server_parts():
     assert primary_ids(data_of(server_whole, other_source)) == {server_whole.id, other_source.id}
 
 
-async def test_audio_alignment_updates_start_and_manifest(lead, anon, seed_interview, media):
-    """Сервер записал тот же голос позже и с шумом; после совмещения начало файла с устройства сдвигается точно."""
-    account, client, seeded, rclient, auth, rec = await started(anon, lead, seed_interview, media)
+@pytest.mark.parametrize("with_screen", [False, True])
+async def test_audio_alignment_updates_start_and_manifest(lead, anon, seed_interview, media, with_screen):
+    """Общая шкала экрана и звука имеет приоритет над независимым сдвигом к Egress."""
+    seed = seed_interview if with_screen else partial(seed_interview, profile=AUDIO_PROFILE)
+    account, client, seeded, rclient, auth, rec = await started(anon, lead, seed, media)
     settings, storage = get_settings(), get_storage()
     voice = speech_like(60, seed=21)
     true_start_ms = float(to_ms(utcnow()))
@@ -408,7 +412,14 @@ async def test_audio_alignment_updates_start_and_manifest(lead, anon, seed_inter
 
     async with get_sessionmaker()() as s, s.begin():
         done = await local_sync.align_pending(s, storage, settings, decode=lambda _ffmpeg, path: np.load(path))
-        assert done == 1
+    if with_screen:
+        assert done == 0
+        manifest = (await client.get(f"/interviews/{seeded.interview_id}/manifest.json")).json()
+        local_track = next(t for t in manifest["tracks"] if t["origin"] == "client_local")
+        assert local_track["sync"]["method"] == "client_clock"
+        assert local_track["start_ms"] == true_start_ms + 180
+        return
+    assert done == 1
     async with get_sessionmaker()() as s:
         local = await s.get(LocalRecording, uuid.UUID(rec["id"]))
         seg = await s.get(RecordingSegment, local.segment_id)
@@ -432,7 +443,8 @@ async def test_audio_alignment_updates_start_and_manifest(lead, anon, seed_inter
 
 async def test_alignment_waits_while_egress_writes_server_file(lead, anon, seed_interview, media):
     """Сегмент сервера уже COMPLETED, а файл ещё пуст: попытки не тратятся, совмещение проходит, когда файл дописан."""
-    account, _client, seeded, _rclient, _auth, rec = await started(anon, lead, seed_interview, media)
+    seed = partial(seed_interview, profile=AUDIO_PROFILE)
+    account, _client, seeded, _rclient, _auth, rec = await started(anon, lead, seed, media)
     settings, storage = get_settings(), get_storage()
     voice = speech_like(60, seed=22)
     true_start_ms = float(to_ms(utcnow()))
@@ -509,7 +521,8 @@ async def test_alignment_waits_while_egress_writes_server_file(lead, anon, seed_
 
 async def test_failed_alignment_costs_exactly_one_attempt(lead, anon, seed_interview, media):
     """Сбой при совмещении тратит одну попытку, а не две; после MAX_ATTEMPTS запись больше не берётся."""
-    account, _client, seeded, _rclient, _auth, rec = await started(anon, lead, seed_interview, media)
+    seed = partial(seed_interview, profile=AUDIO_PROFILE)
+    account, _client, seeded, _rclient, _auth, rec = await started(anon, lead, seed, media)
     settings, storage = get_settings(), get_storage()
     start_ms = float(to_ms(utcnow()))
     server_key = f"interviews/{seeded.interview_id}/respondent-computer-microphone-1.ogg"

@@ -1,7 +1,7 @@
 """Точное совмещение записей с устройств со шкалой сервера после конца интервью (RECORDING_AND_SYNC.md, §4).
 
-Для каждой записи с устройства, в которой есть звук микрофона, находим сдвиг относительно серверных записей того же
-микрофона (`sync_align.align`) и сдвигаем начало файла. Результат — метод `audio_xcorr`, оценка ошибки и дрейф.
+Сдвиг по общему звуку применяется к записям устройств без демонстрации экрана. Устройства с экраном
+сохраняют общую шкалу браузера для всех своих локальных дорожек.
 """
 
 import asyncio
@@ -12,12 +12,12 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.clock import to_ms, utcnow
 from app.core.config import Settings
-from app.models import Interview, LocalRecording, RecordingSegment
+from app.models import Interview, InterviewSource, LocalRecording, RecordingSegment
 from app.models.enums import (
     InterviewStatus,
     LocalRecordingStatus,
@@ -163,6 +163,18 @@ async def align_pending(
     db: AsyncSession, storage: StorageBackend, settings: Settings, *, decode: Decoder = media_tools.decode_audio
 ) -> int:
     """Совмещает готовые записи завершённых интервью. Возвращает число записей, для которых сдвиг применён."""
+    # Экран без общего звука не может следовать сдвигу к часам Egress. Проверяем профиль, чтобы
+    # сохранить одну шкалу даже тогда, когда первый кусок экрана приходит после окончания интервью.
+    device_has_screen = (
+        select(InterviewSource.id)
+        .where(
+            InterviewSource.interview_id == RecordingSegment.interview_id,
+            InterviewSource.workspace_id == RecordingSegment.workspace_id,
+            InterviewSource.device_key == RecordingSegment.device_key,
+            InterviewSource.source == Source.SCREEN,
+        )
+        .exists()
+    )
     rows = (
         await db.execute(
             select(LocalRecording, RecordingSegment)
@@ -174,6 +186,7 @@ async def align_pending(
                 LocalRecording.sync_method == SyncMethod.CLIENT_CLOCK.value,
                 LocalRecording.sync_attempts < MAX_ATTEMPTS,
                 Interview.status == InterviewStatus.FINISHED,
+                or_(RecordingSegment.role != "respondent", ~device_has_screen),
             )
             .with_for_update(of=LocalRecording, skip_locked=True)
         )
