@@ -14,11 +14,13 @@ import {
   activeSegment,
   clamp,
   clockTime,
+  formatBytes,
   formatClock,
   localTimeMs,
   needsDriftCorrection,
   type Track,
 } from "./timeline";
+import { usePlaybackCache } from "./use-playback-cache";
 import { useTrackName } from "./use-track-name";
 
 const RATES = [0.5, 1, 1.5, 2] as const;
@@ -83,9 +85,17 @@ export function SyncPlayer({
   const [timeMs, setTimeMs] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [rate, setRate] = useState<number>(1);
+  const [buffering, setBuffering] = useState(false);
+  const [mediaFailed, setMediaFailed] = useState(false);
+  const [playBlocked, setPlayBlocked] = useState(false);
+  const cache = usePlaybackCache(interviewId, tracks);
+  const { getUrl: getCachedUrl } = cache;
+  const cachedAll = cache.total > 0 && cache.loaded === cache.total;
 
   const timeRef = useRef(0);
-  const anchorRef = useRef({ t: 0, wall: 0 });
+  const lastFrameRef = useRef(0);
+  const bufferingRef = useRef(false);
+  const mediaFailedRef = useRef(false);
   const playingRef = useRef(false);
   const rateRef = useRef(1);
   const audioKeysRef = useRef(audioKeys);
@@ -97,9 +107,11 @@ export function SyncPlayer({
 
   /** Приводит каждый элемент в соответствие с моментом `t`: сегмент, позиция, пауза/воспроизведение. */
   const syncMedia = useCallback(
-    (t: number, mode: "structure" | "drift" | "seek") => {
+    (t: number, mode: "structure" | "drift" | "seek", userGesture = false) => {
       // На самом конце шкалы смотрим на последний кадр, а не на «пустоту» после него
       const probe = Math.min(t, Math.max(totalMs - 1, 0));
+      let waiting = false;
+      let failed = false;
       for (const track of tracks) {
         const el = elements.current.get(track.key);
         if (!el) continue;
@@ -115,56 +127,106 @@ export function SyncPlayer({
           continue;
         }
         const expectedSec = localTimeMs(segment, probe) / 1000;
-        if (el.dataset.segment !== segment.fileId) {
+        const cachedUrl = getCachedUrl(segment.fileId);
+        const changedSegment = el.dataset.segment !== segment.fileId;
+        const switchToCache =
+          cachedUrl &&
+          el.getAttribute("src") !== cachedUrl &&
+          (!playingRef.current || mode === "seek" || cachedAll);
+        if (changedSegment || switchToCache) {
           el.dataset.segment = segment.fileId;
-          el.src = resultUrls.file(interviewId, segment.fileId);
+          el.src = cachedUrl ?? resultUrls.file(interviewId, segment.fileId);
           el.currentTime = expectedSec;
-        } else if (mode !== "structure" && !el.seeking && el.readyState >= 2) {
+          waiting = true;
+        } else if (el.error) {
+          failed = true;
+          continue;
+        } else if (
+          mode === "seek" ||
+          (mode === "drift" && !el.seeking && el.readyState >= HTMLMediaElement.HAVE_METADATA)
+        ) {
           const threshold = mode === "seek" ? SEEK_THRESHOLD_MS : undefined;
           if (needsDriftCorrection(el.currentTime * 1000, expectedSec * 1000, threshold)) {
             el.currentTime = expectedSec;
           }
         }
         if (el.playbackRate !== rateRef.current) el.playbackRate = rateRef.current;
-        if (playingRef.current) {
-          // Закончившийся файл не трогаем: play() начал бы его с начала
-          if (el.paused && !el.ended) el.play().catch(() => undefined);
+        if (!el.ended && (el.seeking || el.readyState < HTMLMediaElement.HAVE_FUTURE_DATA)) waiting = true;
+      }
+
+      const shouldPlay = playingRef.current && t < totalMs;
+      for (const el of elements.current.values()) {
+        // Запуск из пользовательского события разрешает звук. Ожидающий данных элемент
+        // продолжает буферизацию, а готовые элементы ждут его на паузе.
+        const stillLoading = el.seeking || el.readyState < HTMLMediaElement.HAVE_FUTURE_DATA;
+        if (
+          shouldPlay &&
+          el.dataset.segment &&
+          !el.error &&
+          !el.ended &&
+          (!waiting || stillLoading || userGesture)
+        ) {
+          if (el.paused) {
+            const src = el.src;
+            el.play().catch((error: unknown) => {
+              if (
+                error instanceof DOMException &&
+                error.name === "NotAllowedError" &&
+                el.src === src &&
+                playingRef.current
+              ) {
+                playingRef.current = false;
+                setPlaying(false);
+                setPlayBlocked(true);
+              }
+            });
+          }
         } else if (!el.paused) {
           el.pause();
         }
       }
+      if (bufferingRef.current !== waiting) {
+        bufferingRef.current = waiting;
+        setBuffering(waiting);
+      }
+      if (mediaFailedRef.current !== failed) {
+        mediaFailedRef.current = failed;
+        setMediaFailed(failed);
+      }
     },
-    [tracks, totalMs, interviewId],
+    [tracks, totalMs, interviewId, getCachedUrl, cachedAll],
   );
 
   const seek = useCallback(
     (ms: number) => {
       const next = clamp(ms, totalMs);
       timeRef.current = next;
-      anchorRef.current = { t: next, wall: performance.now() };
+      lastFrameRef.current = performance.now();
       setTimeMs(next);
       syncMedia(next, "seek");
     },
     [totalMs, syncMedia],
   );
 
-  // Ведущие часы: requestAnimationFrame + performance.now(), пока идёт воспроизведение
+  // Общая шкала стоит, пока активные дорожки ждут данных или заканчивают перемотку.
   useEffect(() => {
     if (!playing) return;
-    anchorRef.current = { t: timeRef.current, wall: performance.now() };
-    syncMedia(timeRef.current, "seek");
+    lastFrameRef.current = performance.now();
     let frame = 0;
     let lastShown = 0;
     let lastDriftCheck = performance.now();
     const tick = (now: number) => {
-      const next = clockTime(anchorRef.current.t, now - anchorRef.current.wall, rate, totalMs);
+      const next = bufferingRef.current
+        ? timeRef.current
+        : clockTime(timeRef.current, Math.max(0, now - lastFrameRef.current), rate, totalMs);
+      lastFrameRef.current = now;
       timeRef.current = next;
       const finished = next >= totalMs;
       if (finished || now - lastShown >= DISPLAY_MS) {
         lastShown = now;
         setTimeMs(next);
       }
-      const checkDrift = now - lastDriftCheck >= DRIFT_CHECK_MS;
+      const checkDrift = !bufferingRef.current && now - lastDriftCheck >= DRIFT_CHECK_MS;
       if (checkDrift) lastDriftCheck = now;
       syncMedia(next, checkDrift ? "drift" : "structure");
       if (finished) {
@@ -177,11 +239,17 @@ export function SyncPlayer({
     return () => cancelAnimationFrame(frame);
   }, [playing, rate, totalMs, syncMedia]);
 
-  // Остановка, смена скорости или звука: применить к элементам сразу
+  // Остановка, смена скорости или звука: применить к элементам сразу.
   // biome-ignore lint/correctness/useExhaustiveDependencies: пересинхронизируем при смене этих значений
   useEffect(() => {
     syncMedia(timeRef.current, "seek");
   }, [playing, rate, audioKeys, syncMedia]);
+
+  // В паузе подхватываем готовые локальные файлы, даже если на шкале пока ничего не изменилось.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: cache.loaded меняется при появлении очередного Blob URL
+  useEffect(() => {
+    if (!playingRef.current) syncMedia(timeRef.current, "structure");
+  }, [cache.loaded, syncMedia]);
 
   const suspendedRef = useRef(suspended);
   suspendedRef.current = suspended;
@@ -195,9 +263,13 @@ export function SyncPlayer({
   }, [seekToNonce]);
 
   const togglePlay = useCallback(() => {
-    if (!playingRef.current && timeRef.current >= totalMs) seek(0);
-    setPlaying((value) => !value);
-  }, [seek, totalMs]);
+    const next = !playingRef.current;
+    if (next && timeRef.current >= totalMs) seek(0);
+    playingRef.current = next;
+    setPlayBlocked(false);
+    syncMedia(timeRef.current, "seek", next);
+    setPlaying(next);
+  }, [seek, syncMedia, totalMs]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -231,9 +303,17 @@ export function SyncPlayer({
         const onSeeked = () => {
           if (!playingRef.current) syncRef.current(timeRef.current, "seek");
         };
+        const onError = () => syncRef.current(timeRef.current, "structure");
+        const onCanPlay = () => {
+          if (!playingRef.current) syncRef.current(timeRef.current, "seek");
+        };
         el.addEventListener("seeked", onSeeked);
+        el.addEventListener("error", onError);
+        el.addEventListener("canplay", onCanPlay);
         return () => {
           el.removeEventListener("seeked", onSeeked);
+          el.removeEventListener("error", onError);
+          el.removeEventListener("canplay", onCanPlay);
           if (elements.current.get(key) === el) elements.current.delete(key);
         };
       };
@@ -242,12 +322,6 @@ export function SyncPlayer({
     return registrar;
   }, []);
 
-  // Элементы появились (или пришли новые дорожки): показать первый кадр
-  // biome-ignore lint/correctness/useExhaustiveDependencies: только при смене набора дорожек
-  useEffect(() => {
-    syncMedia(timeRef.current, "seek");
-  }, [tracks]);
-
   if (tracks.length === 0) {
     return <p className="text-sm text-muted-foreground">{t("noTracks")}</p>;
   }
@@ -255,6 +329,13 @@ export function SyncPlayer({
   const main = videoTracks.find((track) => track.key === mainKey) ?? videoTracks[0] ?? null;
   const probe = Math.min(timeMs, Math.max(totalMs - 1, 0));
   const hasThumbs = videoTracks.length > 1;
+  const playbackStatus = playBlocked
+    ? t("playBlocked")
+    : mediaFailed
+      ? t("mediaError")
+      : playing && buffering
+        ? t("buffering")
+        : "";
 
   return (
     <div className="grid min-h-0 min-w-0 flex-1 lg:grid-cols-[minmax(0,1fr)_24rem]">
@@ -381,7 +462,13 @@ export function SyncPlayer({
                     size="xs"
                     variant={on ? "secondary" : "outline"}
                     aria-pressed={on}
-                    onClick={() => onAudioToggle(track.key)}
+                    onClick={() => {
+                      audioKeysRef.current = on
+                        ? audioKeys.filter((key) => key !== track.key)
+                        : [...audioKeys, track.key];
+                      syncMedia(timeRef.current, "structure", !on);
+                      onAudioToggle(track.key);
+                    }}
                   >
                     {on ? <Volume2 aria-hidden="true" /> : <VolumeX aria-hidden="true" />}
                     {trackName(track)}
@@ -393,6 +480,37 @@ export function SyncPlayer({
         </div>
 
         <MarksTimeline totalMs={totalMs} timeMs={timeMs} pauses={pauses} marks={marks} onSeek={seek} />
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+          {!cachedAll && (
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              onClick={cache.status === "loading" ? cache.cancel : cache.start}
+            >
+              {t(
+                cache.status === "loading"
+                  ? "cacheCancel"
+                  : cache.status === "error"
+                    ? "cacheRetry"
+                    : "cacheStart",
+              )}
+            </Button>
+          )}
+          <span role="status">
+            {cachedAll
+              ? t("cacheReady")
+              : cache.status === "error"
+                ? t("cacheError")
+                : cache.status === "loading" || cache.loaded > 0
+                  ? t("cacheProgress", { done: cache.loaded, total: cache.total })
+                  : t("cacheHint")}
+          </span>
+          {cache.status === "loading" && <Timecode>{formatBytes(cache.bytes)}</Timecode>}
+        </div>
+        <p role="status" className={cn("text-xs text-muted-foreground", !playbackStatus && "sr-only")}>
+          {playbackStatus}
+        </p>
         <p className="text-xs text-muted-foreground">{t("hint")}</p>
       </div>
 

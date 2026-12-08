@@ -1,13 +1,20 @@
 """Общий контракт файлового и S3-хранилища; S3 проверяется на настоящем сервере."""
 
 import asyncio
+from io import BytesIO
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 import httpx
 import pytest
+from botocore.response import StreamingBody
+from botocore.stub import Stubber
+from pydantic import SecretStr
 
+from app.core.config import Settings
+from app.storage.base import StoredObject
 from app.storage.local import LocalStorage
+from app.storage.s3 import S3Storage
 
 
 async def test_write_read_stat_and_missing_objects(object_backend):
@@ -38,10 +45,8 @@ async def test_upload_file_preserves_source_and_content(object_backend, tmp_path
 async def test_signed_s3_download_supports_range_and_utf8_filename(object_backend):
     if isinstance(object_backend, LocalStorage):
         pytest.skip("Local FileResponse is covered by the results API tests")
-    await object_backend.write("interviews/a/camera.webm", b"0123456789")
-    response = object_backend.serve(
-        "interviews/a/camera.webm", filename="Камера.webm", media_type="video/webm", inline=True
-    )
+    stored = await object_backend.write("interviews/a/camera.webm", b"0123456789")
+    response = await object_backend.serve(stored, filename="Камера.webm", media_type="video/webm", inline=False)
     assert response.status_code == 307
     assert response.headers["cache-control"] == "private, no-store"
     url = response.headers["location"]
@@ -53,3 +58,27 @@ async def test_signed_s3_download_supports_range_and_utf8_filename(object_backen
     assert result.content == b"2345"
     assert result.headers["content-range"] == "bytes 2-5/10"
     assert result.headers["content-type"].startswith("video/webm")
+
+
+async def test_s3_inline_range_streams_and_closes_object():
+    backend = S3Storage(Settings(s3_access_key="test-key", s3_secret_key=SecretStr("test-secret")))
+    obj = StoredObject("interviews/a/camera.webm", size_bytes=10)
+    raw_body = BytesIO(b"2345")
+    with Stubber(backend.client) as stub:
+        stub.add_response(
+            "get_object",
+            {"Body": StreamingBody(raw_body, 4), "ContentLength": 4, "ContentRange": "bytes 2-5/10"},
+            {"Bucket": backend.bucket, "Key": obj.key, "Range": "bytes=2-5"},
+        )
+        response = await backend.serve(
+            obj, filename="Камера.webm", media_type="video/webm", inline=True, range_header="bytes=2-5"
+        )
+        stub.assert_no_pending_responses()
+
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=response), base_url="http://test") as client:
+        result = await client.get("/")
+    assert result.status_code == 206 and result.content == b"2345"
+    assert result.headers["content-range"] == "bytes 2-5/10"
+    assert result.headers["content-length"] == "4"
+    assert result.headers["cache-control"] == "private, no-store"
+    assert raw_body.closed
