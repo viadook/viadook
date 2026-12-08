@@ -5,7 +5,7 @@ import os
 import uuid
 from urllib.parse import quote
 
-from fastapi import APIRouter, Query, Response
+from fastapi import APIRouter, Query, Request, Response
 from starlette.background import BackgroundTask
 from starlette.responses import FileResponse
 
@@ -31,6 +31,7 @@ async def get_results(interview_id: uuid.UUID, principal: CurrentPrincipal, db: 
 async def get_file(
     interview_id: uuid.UUID,
     file_id: uuid.UUID,
+    request: Request,
     principal: CurrentPrincipal,
     db: DbSession,
     storage: Storage,
@@ -38,13 +39,15 @@ async def get_file(
 ):
     data = await results.load(db, principal, interview_id)
     seg = next((s for s in data.segments if s.id == file_id), None)
-    if seg is None or not seg.storage_key or await storage.stat(seg.storage_key) is None:
+    obj = await storage.stat(seg.storage_key) if seg and seg.storage_key else None
+    if seg is None or obj is None:
         raise NotFoundError("File not found", code="file_not_found")
-    return storage.serve(
-        seg.storage_key,
+    return await storage.serve(
+        obj,
         filename=results.file_name(seg, data.number(seg)),
         media_type=seg.mime_type,
         inline=not download,
+        range_header=request.headers.get("range"),
     )
 
 

@@ -72,7 +72,14 @@ async def test_chunks_archive_access_and_analysis(
     for index in range(3):
         assert await object_storage.stat(chunk_key(seeded.interview_id, rec["id"], index)) is None
     file_url = f"/interviews/{seeded.interview_id}/files/{file['id']}"
-    download = await client.get(file_url)
+    playback = await client.get(file_url)
+    assert playback.status_code == 200 and playback.content == whole
+    assert playback.headers["content-length"] == str(len(whole))
+    assert playback.headers["cache-control"] == "private, no-store"
+    part = await client.get(file_url, headers={"Range": "bytes=0-4"})
+    assert part.status_code == 206 and part.content == b"first"
+    assert part.headers["content-range"] == f"bytes 0-4/{len(whole)}"
+    download = await client.get(file_url, params={"download": "true"})
     if isinstance(object_storage, LocalStorage):
         assert download.content == whole
     else:

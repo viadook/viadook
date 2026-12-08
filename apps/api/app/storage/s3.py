@@ -13,13 +13,29 @@ from boto3.s3.transfer import TransferConfig
 from boto3.session import Session
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
-from starlette.responses import RedirectResponse
+from botocore.response import StreamingBody
+from starlette.responses import RedirectResponse, Response, StreamingResponse
+from starlette.types import Receive, Scope, Send
 
 from app.core.config import Settings
-from app.core.errors import StorageUnavailableError
+from app.core.errors import NotFoundError, StorageUnavailableError, problem
 from app.storage.base import StoredObject
 
 TRANSFER = TransferConfig(multipart_threshold=8 * 1024**2, multipart_chunksize=8 * 1024**2, max_concurrency=2)
+STREAM_CHUNK_BYTES = 256 * 1024
+PRIVATE = {"Cache-Control": "private, no-store"}
+
+
+class _ObjectResponse(StreamingResponse):
+    def __init__(self, body: StreamingBody, *, status_code: int, headers: dict[str, str], media_type: str):
+        self.object_body = body
+        super().__init__(body.iter_chunks(STREAM_CHUNK_BYTES), status_code, headers, media_type)
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            self.object_body.close()
 
 
 def _key(key: str) -> str:
@@ -148,17 +164,59 @@ class S3Storage:
             except (BotoCoreError, ClientError) as exc:
                 raise StorageUnavailableError() from exc
 
-    def serve(self, key: str, *, filename: str, media_type: str | None, inline: bool) -> RedirectResponse:
+    async def serve(
+        self,
+        obj: StoredObject,
+        *,
+        filename: str,
+        media_type: str | None,
+        inline: bool,
+        range_header: str | None = None,
+    ) -> Response:
+        key = _key(obj.key)
         disposition = "inline" if inline else "attachment"
+        content_disposition = f"{disposition}; filename*=UTF-8''{quote(filename, safe='')}"
+        content_type = media_type or mimetypes.guess_type(PurePosixPath(key).name)[0] or "application/octet-stream"
+        if inline:
+            # Плееру и фоновой загрузке нужен один адрес с проверкой сессии, в том числе при отдельном домене S3.
+            try:
+                params_with_range = {"Range": range_header} if range_header else {}
+                result = await asyncio.to_thread(
+                    self.client.get_object, Bucket=self.bucket, Key=key, **params_with_range
+                )
+            except ClientError as exc:
+                if _missing(exc):
+                    raise NotFoundError("File not found", code="file_not_found") from exc
+                if exc.response.get("Error", {}).get("Code") == "InvalidRange":
+                    response = problem(416, "invalid_range", "Range not satisfiable", "Range not satisfiable")
+                    response.headers.update(
+                        {**PRIVATE, "Accept-Ranges": "bytes", "Content-Range": f"bytes */{obj.size_bytes}"}
+                    )
+                    return response
+                raise StorageUnavailableError() from exc
+            except BotoCoreError as exc:
+                raise StorageUnavailableError() from exc
+
+            headers = {
+                **PRIVATE,
+                "Accept-Ranges": "bytes",
+                "Content-Length": str(result["ContentLength"]),
+                "Content-Disposition": content_disposition,
+            }
+            content_range = result.get("ContentRange")
+            if content_range:
+                headers["Content-Range"] = content_range
+            return _ObjectResponse(
+                result["Body"], status_code=206 if content_range else 200, headers=headers, media_type=content_type
+            )
+
         params = {
             "Bucket": self.bucket,
-            "Key": _key(key),
-            "ResponseContentDisposition": f"{disposition}; filename*=UTF-8''{quote(filename, safe='')}",
-            "ResponseContentType": media_type
-            or mimetypes.guess_type(PurePosixPath(key).name)[0]
-            or "application/octet-stream",
+            "Key": key,
+            "ResponseContentDisposition": content_disposition,
+            "ResponseContentType": content_type,
         }
         url = self.public_client.generate_presigned_url(
             "get_object", Params=params, ExpiresIn=self.settings.s3_presign_seconds
         )
-        return RedirectResponse(url, status_code=307, headers={"Cache-Control": "private, no-store"})
+        return RedirectResponse(url, status_code=307, headers=PRIVATE)

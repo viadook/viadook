@@ -50,6 +50,14 @@ class StorageBackend(Protocol):
         """Путь к файлу на диске, если хранилище локальное (для сборки архива); иначе None."""
         ...
 
-    def serve(self, key: str, *, filename: str, media_type: str | None, inline: bool) -> Response:
+    async def serve(
+        self,
+        obj: StoredObject,
+        *,
+        filename: str,
+        media_type: str | None,
+        inline: bool,
+        range_header: str | None = None,
+    ) -> Response:
         """HTTP-ответ с файлом; обязан поддерживать Range (перемотка в плеере)."""
         ...

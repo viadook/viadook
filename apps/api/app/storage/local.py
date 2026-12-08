@@ -82,10 +82,20 @@ class LocalStorage:
 
         await asyncio.to_thread(_delete)
 
-    def serve(self, key: str, *, filename: str, media_type: str | None, inline: bool) -> Response:
+    async def serve(
+        self,
+        obj: StoredObject,
+        *,
+        filename: str,
+        media_type: str | None,
+        inline: bool,
+        range_header: str | None = None,
+    ) -> Response:
+        # FileResponse читает Range из ASGI scope.
         return FileResponse(
-            self._path(key),
+            self._path(obj.key),
             media_type=media_type,
             filename=filename,
             content_disposition_type="inline" if inline else "attachment",
+            headers={"Cache-Control": "private, no-store"},
         )

@@ -336,7 +336,7 @@ export function ResultsPage({ id }: { id: string }) {
   return (
     <div className="flex min-h-screen flex-col lg:h-screen">
       <Header interview={interview.data} results={results.data} />
-      <ResultsBody interview={interview.data} results={results.data} />
+      <ResultsBody key={id} interview={interview.data} results={results.data} />
     </div>
   );
 }
