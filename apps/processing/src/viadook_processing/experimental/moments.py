@@ -39,6 +39,9 @@ class MomentConfig:
     cluster_gap_s: int = 8
     cluster_max_s: int = 60  # длиннее момент неудобно смотреть: цепочку признаков режем на несколько моментов
     stall_after_answer_factor: float = 0.4  # тишина после законченного ответа, пока молчит и ведущий: слабее заминки
+    # Hoque & Picard (2011) / Barrett et al. (2019): 90% спонтанной фрустрации сопровождается улыбкой;
+    # улыбка рядом с признаком затруднения не считается позитивным моментом
+    smile_difficulty_veto_s: int = 8
     min_score: float = 0.3
     strong: float = 0.7
     notable: float = 0.45
@@ -57,7 +60,7 @@ class MomentConfig:
         ("look_away", 0.3),
         ("backtrack", 0.7),
         ("positive_phrase", 0.8),
-        ("smile", 0.7),
+        ("smile", 0.5),
     )
 
 
@@ -288,17 +291,24 @@ def build_moments(
     def stage_of(signal: RawSignal) -> str | None:
         return stage_at((signal.start_ms + signal.end_ms) // 2)
 
-    # Похвала и затруднение не складываются в одну оценку: «в целом удобно» не делает паузу рядом сильнее
+    # Похвала и затруднение не складываются в одну оценку: «в целом удобно» не делает паузу рядом сильнее.
+    # Контекстный гейт улыбки (Hoque & Picard, 2011; Barrett et al., 2019): улыбка в окне ±8 с от затруднения —
+    # вероятная нервная/смущённая улыбка, её не выводим как позитивный момент.
     gap_ms, max_ms = config.cluster_gap_s * 1000, config.cluster_max_s * 1000
+    veto_ms = config.smile_difficulty_veto_s * 1000
+    diff_signals = [s for s in signals if s.kind not in _POSITIVE_KINDS]
+    pos_signals = [
+        s
+        for s in signals
+        if s.kind in _POSITIVE_KINDS
+        and not (
+            s.kind == "smile"
+            and any(d.start_ms - veto_ms <= s.end_ms and s.start_ms <= d.end_ms + veto_ms for d in diff_signals)
+        )
+    ]
     clusters: list[tuple[Polarity, _Cluster]] = [
-        *(
-            ("difficulty", c)
-            for c in _clusters([s for s in signals if s.kind not in _POSITIVE_KINDS], gap_ms, max_ms, stage_of)
-        ),
-        *(
-            ("positive", c)
-            for c in _clusters([s for s in signals if s.kind in _POSITIVE_KINDS], gap_ms, max_ms, stage_of)
-        ),
+        *(("difficulty", c) for c in _clusters(diff_signals, gap_ms, max_ms, stage_of)),
+        *(("positive", c) for c in _clusters(pos_signals, gap_ms, max_ms, stage_of)),
     ]
     for polarity, cluster in clusters:
         score = _score(cluster.signals, trust)

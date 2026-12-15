@@ -621,3 +621,68 @@ def test_report_schema_files_are_up_to_date():
     }
     for path, schema in expected.items():
         assert path.read_text(encoding="utf-8") == json.dumps(schema, ensure_ascii=False, indent=2) + "\n"
+
+
+def test_alpha_ratio_is_invariant_to_gain_scaling():
+    """Alpha Ratio (eGeMAPS) не зависит от скалярного усиления WebRTC AGC."""
+    t = np.arange(2 * RATE) / RATE
+    sig = (0.3 * np.sin(2 * np.pi * 250 * t) + 0.1 * np.sin(2 * np.pi * 2400 * t)).astype(np.float32)
+    mask = np.ones(len(sig) // 320, dtype=bool)
+    a1 = audio.alpha_ratio_per_second(sig, RATE, mask, 2)
+    a2 = audio.alpha_ratio_per_second(sig * 0.25, RATE, mask, 2)
+    assert np.isfinite(a1).all()
+    assert np.allclose(a1, a2, atol=1e-3)
+
+
+def test_energy_vad_short_gap_preserves_200ms_micropauses():
+    """Тонкая маска фонации (close_gap_ms=80) сохраняет микропаузу 220 мс, которую стандартный VAD склеивает."""
+    rng = np.random.default_rng(42)
+    samples = rng.normal(0, 0.001, 4 * RATE).astype(np.float32)
+    samples[int(0.5 * RATE) : int(1.5 * RATE)] += _harmonic(1.0, 150)
+    samples[int(1.72 * RATE) : int(2.72 * RATE)] += _harmonic(1.0, 150)
+    rms = audio.frame_rms_db(samples, RATE)
+    standard = audio.energy_vad(rms)
+    fine = audio.energy_vad(rms, close_gap_ms=80)
+    assert len(audio.runs(standard)) == 1
+    assert len(audio.runs(fine)) == 2
+    pauses = audio.intra_speech_pause_ratio(fine, 4)
+    assert float(np.nanmax(pauses)) > 0.0
+
+
+def test_smile_near_difficulty_is_vetoed_as_not_positive():
+    """Улыбка в окне ±8 с от затруднения (Hoque & Picard, 2011) не создаёт ложно-позитивный момент."""
+    config = MomentConfig()
+    stall = RawSignal("stall", 100_000, 112_000, 0.8, {"seconds": 12.0})
+    nervous_smile = RawSignal("smile", 114_000, 117_000, 0.9, {"smile": 0.6})
+    distant_smile = RawSignal("smile", 200_000, 204_000, 0.9, {"smile": 0.6})
+    moments = build_moments([stall, nervous_smile, distant_smile], [], [], lambda t: None, config)
+    assert [(m.polarity, m.offset_ms) for m in moments] == [("difficulty", 100_000), ("positive", 200_000)]
+
+
+def test_mouth_tension_is_masked_during_speech_and_lexical_diversity_computed():
+    inp = _scenario()
+    assert inp.face is not None
+    inp.face.blend["mouthPressLeft"] = np.full(SECONDS, 0.5, dtype=np.float32)
+    inp.face.blend["mouthPressRight"] = np.full(SECONDS, 0.5, dtype=np.float32)
+    inp.transcript.append(
+        TranscriptSegment(
+            track_id="m",
+            speaker="respondent",
+            offset_ms=120_000,
+            end_offset_ms=125_000,
+            text="кнопка не работает и я снова нажимаю назад чтобы найти нужную форму заказа",
+            confidence=0.9,
+        )
+    )
+    report = insights.build_report(inp)
+    mt = report.series.tracks["face_mouth_tension"]
+    sp = report.series.tracks["speech_respondent"]
+    # Там, где респондент говорит (>=0.3), напряжение губ должно быть замаскировано (None)
+    for sec in range(SECONDS):
+        sp_val = sp[sec]
+        if sp_val is not None and sp_val >= 0.3:
+            assert mt[sec] is None
+    stage_b = next(s for s in report.stages if s.stage_id == "b")
+    words_comp = next(c for c in stage_b.components if c.key == "words")
+    rttr = words_comp.details["lexical_diversity_rttr"]
+    assert rttr is not None and rttr > 2.0

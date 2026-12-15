@@ -6687,6 +6687,35 @@
       "type": "array",
       "title": "Screen Activity",
       "description": "Доля изменившейся картинки экрана."
+     },
+     "tracks": {
+      "additionalProperties": {
+       "items": {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "type": "array"
+      },
+      "type": "object",
+      "title": "Tracks",
+      "description": "Посекундные дорожки наблюдаемых признаков (бихейвиорограмма): ключ → ряд по секундам."
+     },
+     "events": {
+      "additionalProperties": {
+       "items": {
+        "type": "integer"
+       },
+       "type": "array"
+      },
+      "type": "object",
+      "title": "Events",
+      "description": "Точечные события на шкале времени: ключ → список offset_ms."
      }
     },
     "additionalProperties": false,

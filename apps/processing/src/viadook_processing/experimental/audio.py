@@ -14,8 +14,8 @@ FRAME_MS = 20
 WINDOW_MS = 40
 F0_WINDOW_MS = 50
 OCTAVE_COST = 0.03
-F0_MIN_HZ = 70.0
-F0_MAX_HZ = 400.0
+F0_MIN_HZ = 55.0  # eGeMAPS (Eyben et al., 2016): нижняя граница мужского голоса
+F0_MAX_HZ = 600.0  # не обрезает пики женского и эмоционально напряжённого голоса
 _EPS = 1e-10
 
 
@@ -66,7 +66,7 @@ def clean_mask(mask: np.ndarray, *, close_gap_frames: int, min_frames: int) -> n
     return result
 
 
-def energy_vad(rms_db: np.ndarray, config: VadConfig | None = None) -> np.ndarray:
+def energy_vad(rms_db: np.ndarray, config: VadConfig | None = None, *, close_gap_ms: int | None = None) -> np.ndarray:
     """Кадры, где идёт речь. Порог — относительно уровня шума записи, но не ниже абсолютного пола."""
     config = config or VadConfig()
     if rms_db.size == 0:
@@ -81,9 +81,10 @@ def energy_vad(rms_db: np.ndarray, config: VadConfig | None = None) -> np.ndarra
     for start, end in runs(weak):
         if strong[start:end].any():
             mask[start:end] = True
+    gap_ms = config.close_gap_ms if close_gap_ms is None else close_gap_ms
     return clean_mask(
         mask,
-        close_gap_frames=config.close_gap_ms // FRAME_MS,
+        close_gap_frames=gap_ms // FRAME_MS,
         min_frames=config.min_speech_ms // FRAME_MS,
     )
 
@@ -195,3 +196,127 @@ def per_second(values: np.ndarray, hop_ms: int, seconds: int, how: str = "mean")
 def hz_to_semitones(f0_hz: np.ndarray, reference_hz: float = 100.0) -> np.ndarray:
     with np.errstate(invalid="ignore", divide="ignore"):
         return (12.0 * np.log2(f0_hz / reference_hz)).astype(np.float32)
+
+
+def speech_rate_per_second(
+    rms_db: np.ndarray,
+    speech_mask: np.ndarray,
+    seconds: int,
+    *,
+    min_prominence_db: float = 3.0,
+    min_peak_gap_frames: int = 5,
+    window_s: int = 3,
+) -> np.ndarray:
+    """Оценка темпа речи (слогов/с) по пикам огибающей громкости в речевых кадрах; NaN, когда речи нет."""
+    per = 1000 // FRAME_MS
+    out = np.full(seconds, np.nan, dtype=np.float32)
+    usable_frames = min(len(rms_db), len(speech_mask), seconds * per)
+    if usable_frames < 5:
+        return out
+    env = rms_db[:usable_frames].astype(np.float64)
+    mask = speech_mask[:usable_frames].astype(bool)
+    # лёгкое сглаживание по 3 кадрам (60 мс), чтобы убрать дрожание на согласных
+    smooth = np.convolve(env, np.array([0.25, 0.5, 0.25]), mode="same")
+    peaks = np.zeros(usable_frames, dtype=np.float32)
+    last_peak = -min_peak_gap_frames
+    for i in range(1, usable_frames - 1):
+        if not mask[i]:
+            continue
+        if smooth[i] > smooth[i - 1] and smooth[i] >= smooth[i + 1]:
+            lo = max(0, i - min_peak_gap_frames)
+            hi = min(usable_frames, i + min_peak_gap_frames + 1)
+            local_min = float(np.min(smooth[lo:hi]))
+            if smooth[i] - local_min >= min_prominence_db and i - last_peak >= min_peak_gap_frames:
+                peaks[i] = 1.0
+                last_peak = i
+    usable_s = usable_frames // per
+    if usable_s == 0:
+        return out
+    sec_peaks = peaks[: usable_s * per].reshape(usable_s, per).sum(axis=1)
+    sec_speech = mask[: usable_s * per].reshape(usable_s, per).mean(axis=1).astype(np.float64)
+    half = window_s // 2
+    for s in range(usable_s):
+        a, b = max(0, s - half), min(usable_s, s + half + 1)
+        speech_time = float(sec_speech[a:b].sum())
+        if speech_time >= 0.35 and sec_speech[s] >= 0.1:
+            out[s] = min(12.0, float(sec_peaks[a:b].sum()) / speech_time)
+    return out
+
+
+def intra_speech_pause_ratio(
+    speech_mask: np.ndarray,
+    seconds: int,
+    *,
+    min_pause_ms: int = 200,
+    max_pause_ms: int = 1500,
+) -> np.ndarray:
+    """Доля внутриречевых микропауз (200–1500 мс между речевыми отрезками) по секундам; NaN в долгой тишине."""
+    per = 1000 // FRAME_MS
+    out = np.full(seconds, np.nan, dtype=np.float32)
+    usable_frames = min(len(speech_mask), seconds * per)
+    if usable_frames == 0:
+        return out
+    mask = speech_mask[:usable_frames].astype(bool)
+    min_f = max(1, min_pause_ms // FRAME_MS)
+    max_f = max(min_f, max_pause_ms // FRAME_MS)
+    micro_pause = np.zeros(usable_frames, dtype=bool)
+    spans = runs(mask)
+    for (_, prev_end), (next_start, _) in itertools.pairwise(spans):
+        gap = next_start - prev_end
+        if min_f <= gap <= max_f:
+            micro_pause[prev_end:next_start] = True
+    usable_s = usable_frames // per
+    if usable_s == 0:
+        return out
+    active = (mask | micro_pause)[: usable_s * per].reshape(usable_s, per).any(axis=1)
+    ratio = micro_pause[: usable_s * per].reshape(usable_s, per).mean(axis=1).astype(np.float32)
+    out[:usable_s] = np.where(active, ratio, np.nan)
+    return out
+
+
+def alpha_ratio_per_second(
+    samples: np.ndarray,
+    rate: int,
+    frame_mask: np.ndarray,
+    seconds: int,
+    *,
+    win_ms: int = 25,
+) -> np.ndarray:
+    """Alpha Ratio (eGeMAPS, Eyben et al., 2016): 10·log10(E[50–1000 Гц] / E[1000–5000 Гц]) по секундам речи.
+
+    Отношение спектральных полос математически инвариантно к скалярному усилению микрофона (WebRTC AGC),
+    в отличие от сырого RMS (Chowdhury, 2026). При голосовом напряжении высокочастотная энергия растёт,
+    поэтому Alpha Ratio снижается.
+    """
+    hop = rate * FRAME_MS // 1000
+    win = max(16, rate * win_ms // 1000)
+    frames = len(frame_mask)
+    if frames == 0 or len(samples) < win:
+        return np.full(seconds, np.nan, dtype=np.float32)
+    fft_size = 1 << (win - 1).bit_length()
+    freqs = np.fft.rfftfreq(fft_size, d=1.0 / rate)
+    lo_band = (freqs >= 50.0) & (freqs <= 1000.0)
+    hi_band = (freqs > 1000.0) & (freqs <= 5000.0)
+    if not lo_band.any() or not hi_band.any():
+        return np.full(seconds, np.nan, dtype=np.float32)
+    window = np.hanning(win).astype(np.float64)
+    ratios = np.full(frames, np.nan, dtype=np.float32)
+    indices = np.flatnonzero(frame_mask)
+    for first in range(0, len(indices), 2000):
+        batch = indices[first : first + 2000]
+        starts = batch * hop
+        valid = (starts >= 0) & (starts + win <= len(samples))
+        batch, starts = batch[valid], starts[valid]
+        if batch.size == 0:
+            continue
+        mat = np.stack([samples[s : s + win] for s in starts]).astype(np.float64)
+        mat -= mat.mean(axis=1, keepdims=True)
+        mat *= window
+        power = np.abs(np.fft.rfft(mat, n=fft_size, axis=1)) ** 2
+        e_lo = power[:, lo_band].sum(axis=1)
+        e_hi = power[:, hi_band].sum(axis=1)
+        ok = (e_lo > _EPS) & (e_hi > _EPS)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            vals = np.where(ok, 10.0 * np.log10(np.maximum(e_lo, _EPS) / np.maximum(e_hi, _EPS)), np.nan)
+        ratios[batch] = vals.astype(np.float32)
+    return per_second(ratios, FRAME_MS, seconds, "median")

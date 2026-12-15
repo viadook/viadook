@@ -652,6 +652,35 @@
           },
           "title": "Screen Activity",
           "type": "array"
+        },
+        "tracks": {
+          "additionalProperties": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array"
+          },
+          "description": "Посекундные дорожки наблюдаемых признаков (бихейвиорограмма): ключ → ряд по секундам.",
+          "title": "Tracks",
+          "type": "object"
+        },
+        "events": {
+          "additionalProperties": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "description": "Точечные события на шкале времени: ключ → список offset_ms.",
+          "title": "Events",
+          "type": "object"
         }
       },
       "required": [

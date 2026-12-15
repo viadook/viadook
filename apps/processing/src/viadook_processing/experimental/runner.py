@@ -176,11 +176,13 @@ def run_job(spec: JobSpec, emit: Emit) -> InsightReport:
 
     # ---------- звук: речь, громкость, основной тон
     res_mask = np.zeros(frames, dtype=bool) if res_mic else None
+    res_phonation_mask = np.zeros(frames, dtype=bool) if res_mic else None
     int_mask = np.zeros(frames, dtype=bool) if int_mic else None
     res_level = np.full(frames, -100.0, dtype=np.float32)  # громкость кадров на общей шкале (для разделения «утечки»)
     int_level = np.full(frames, -100.0, dtype=np.float32)
     rms_frames = np.full(frames, np.nan, dtype=np.float32)
     f0_frames = np.full(frames, np.nan, dtype=np.float32)
+    res_alpha_ratio: np.ndarray | None = None
     vad_name = "energy"
     audio_used = False
     audio_failed: str | None = None
@@ -210,10 +212,15 @@ def run_job(spec: JobSpec, emit: Emit) -> InsightReport:
                 speech = transcribe.speech_timestamps(samples) if spec.vad == "auto" else None
                 if speech is not None:
                     mask = audio.vad_mask_from_samples(speech, RATE, len(rms))
+                    phon_mask = mask
                     vad_name = "silero"
                 else:
                     mask = audio.energy_vad(rms)
+                    # Отдельная «тонкая» маска фонации (close_gap_ms=80) сохраняет микропаузы 200–240 мс
+                    phon_mask = audio.energy_vad(rms, close_gap_ms=80)
                 place(res_mask if role == "respondent" else int_mask, mask, track["offset_ms"])  # type: ignore[arg-type]
+                if role == "respondent" and res_phonation_mask is not None:
+                    place(res_phonation_mask, phon_mask, track["offset_ms"])
                 place(res_level if role == "respondent" else int_level, rms, track["offset_ms"])
                 audio_used = True
                 update((index + 1) / len(mic_tracks))
@@ -223,6 +230,7 @@ def run_job(spec: JobSpec, emit: Emit) -> InsightReport:
                     audio.suppress_leak(int_mask, res_mask, int_level),
                 )
             if audio_used and res_mask is not None:
+                alpha_sec = np.full(seconds, np.nan, dtype=np.float32)
                 for track in res_mic:
                     samples = decode(track)
                     if samples is None:
@@ -237,6 +245,12 @@ def run_job(spec: JobSpec, emit: Emit) -> InsightReport:
                         np.isfinite(f0_hz[:n]), f0_hz[:n], f0_frames[start : start + n]
                     )
                     rms_frames[start : start + n] = np.where(local_mask, res_level[start : start + n], np.nan)
+                    local_alpha = audio.alpha_ratio_per_second(
+                        samples, RATE, local_mask, max(1, math.ceil(n / FRAMES_PER_SECOND))
+                    )
+                    _place_seconds(alpha_sec, local_alpha, track["offset_ms"])
+                if np.isfinite(alpha_sec).any():
+                    res_alpha_ratio = alpha_sec
         except Exception as exc:
             log.exception("audio analysis failed")
             audio_failed = error_detail(exc)
@@ -263,11 +277,16 @@ def run_job(spec: JobSpec, emit: Emit) -> InsightReport:
         modules.append(ModuleStatus(key="audio", state="skipped", reason=reason))
         res_mask = int_mask = None
 
-    res_f0_st = res_rms = None
+    res_f0_st = res_rms = res_speech_rate = res_pause_ratio = None
     if res_mask is not None and np.isfinite(f0_frames).any():
         res_f0_st = audio.per_second(audio.hz_to_semitones(f0_frames), audio.FRAME_MS, seconds, "median")
     if res_mask is not None and np.isfinite(rms_frames).any():
         res_rms = audio.per_second(rms_frames, audio.FRAME_MS, seconds, "mean")
+    if res_mask is not None and audio_used:
+        res_speech_rate = audio.speech_rate_per_second(res_level, res_mask, seconds)
+        res_pause_ratio = audio.intra_speech_pause_ratio(
+            res_phonation_mask if res_phonation_mask is not None else res_mask, seconds
+        )
 
     # ---------- расшифровка
     transcript: list[TranscriptSegment] = []
@@ -426,6 +445,7 @@ def run_job(spec: JobSpec, emit: Emit) -> InsightReport:
         if p.get("offset_ms") is not None
     ]
     marks = [(m["id"], m["offset_ms"]) for m in manifest.get("marks", []) if m.get("offset_ms") is not None]
+    device_tracks = _device_tracks(manifest, seconds, duration_ms)
     inputs = insights.Inputs(
         interview_id=manifest["interview"]["id"],
         duration_ms=duration_ms,
@@ -437,6 +457,10 @@ def run_job(spec: JobSpec, emit: Emit) -> InsightReport:
         interviewer_mask=int_mask,
         res_f0_st=res_f0_st,
         res_rms_db=res_rms,
+        res_speech_rate=res_speech_rate,
+        res_pause_ratio=res_pause_ratio,
+        res_alpha_ratio=res_alpha_ratio,
+        device_tracks=device_tracks,
         screen_activity=screen_activity if screen_result_found else None,
         screen_revisits_ms=revisits,
         screen_bursts_ms=bursts,
@@ -471,6 +495,35 @@ def run_job(spec: JobSpec, emit: Emit) -> InsightReport:
     return report
 
 
+def _device_tracks(manifest: dict[str, Any], seconds: int, duration_ms: int) -> dict[str, np.ndarray]:
+    """Посекундные бинарные дорожки (0/1) активности устройств обоих участников из manifest.tracks."""
+    specs = (
+        ("respondent_mic", "respondent", "microphone"),
+        ("respondent_camera", "respondent", "camera"),
+        ("respondent_screen", "respondent", "screen"),
+        ("interviewer_mic", "interviewer", "microphone"),
+        ("interviewer_camera", "interviewer", "camera"),
+    )
+    out = {key: np.zeros(seconds, dtype=np.float32) for key, _, _ in specs}
+    lookup = {(role, source): key for key, role, source in specs}
+    for track in manifest.get("tracks", []):
+        if not track.get("primary", True):
+            continue
+        key = lookup.get((track.get("role"), track.get("source")))
+        start_ms = track.get("offset_ms")
+        if key is None or start_ms is None:
+            continue
+        end_ms = track.get("end_offset_ms")
+        if end_ms is None:
+            dur = track.get("duration_ms")
+            end_ms = start_ms + dur if dur is not None else duration_ms
+        a = max(0, int(start_ms) // 1000)
+        b = min(seconds, max(a + 1, -(-int(end_ms) // 1000)))
+        if b > a:
+            out[key][a:b] = 1.0
+    return out
+
+
 def _speaker(role: str) -> Speaker:
     return "respondent" if role == "respondent" else "interviewer"
 
@@ -484,6 +537,16 @@ def _merge_face(current: face.FaceResult | None, new: face.FaceResult, offset_ms
         return target
 
     names = set(new.blend) | (set(current.blend) if current else set())
+    gaze_motion = (
+        placed(new.gaze_motion, current.gaze_motion if current else None)
+        if new.gaze_motion is not None
+        else (current.gaze_motion if current else None)
+    )
+    blink_rate = (
+        placed(new.blink_rate, current.blink_rate if current else None)
+        if new.blink_rate is not None
+        else (current.blink_rate if current else None)
+    )
     return face.FaceResult(
         presence=placed(new.presence, current.presence if current else None),
         size_ratio=placed(new.size_ratio, current.size_ratio if current else None),
@@ -497,6 +560,8 @@ def _merge_face(current: face.FaceResult | None, new: face.FaceResult, offset_ms
             for name in names
             if name in new.blend
         },
+        gaze_motion=gaze_motion,
+        blink_rate=blink_rate,
     )
 
 

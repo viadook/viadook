@@ -137,6 +137,14 @@ class Series(_Strict):
     respondent_speech: list[float | None] = Field(description="Доля секунды, когда говорит респондент.")
     interviewer_speech: list[float | None]
     screen_activity: list[float | None] = Field(description="Доля изменившейся картинки экрана.")
+    tracks: dict[str, list[float | None]] = Field(
+        default_factory=dict,
+        description="Посекундные дорожки наблюдаемых признаков (бихейвиорограмма): ключ → ряд по секундам.",
+    )
+    events: dict[str, list[int]] = Field(
+        default_factory=dict,
+        description="Точечные события на шкале времени: ключ → список offset_ms.",
+    )
 
 
 class ModuleStatus(_Strict):

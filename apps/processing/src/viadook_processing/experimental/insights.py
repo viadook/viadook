@@ -13,6 +13,7 @@
 
 import json
 import math
+import re
 from collections import defaultdict
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
@@ -80,6 +81,9 @@ class InsightConfig:
         ("fillers", 4.0),  # слов-паразитов в минуту
         ("f0", 0.8),  # полутонов
         ("rms", 2.5),  # дБ
+        ("alpha_effort", 2.0),  # дБ (инвертированный Alpha Ratio eGeMAPS, инвариантный к AGC)
+        ("speech_slow", 1.0),  # слогов/с (инвертированный темп речи, Fan 2019 / Chowdhury 2026)
+        ("pause_ratio", 0.10),  # доля внутриречевых микропауз 200–1500 мс (Khawaja 2014)
         ("brow", 0.06),
         ("head_motion", 5.0),  # градусов в секунду
         ("gaze_off", 0.15),
@@ -125,6 +129,10 @@ class Inputs:
     interviewer_mask: np.ndarray | None = None
     res_f0_st: np.ndarray | None = None  # по секундам, полутоны от 100 Гц
     res_rms_db: np.ndarray | None = None
+    res_speech_rate: np.ndarray | None = None
+    res_pause_ratio: np.ndarray | None = None
+    res_alpha_ratio: np.ndarray | None = None  # eGeMAPS Alpha Ratio (дБ), инвариантный к WebRTC AGC
+    device_tracks: dict[str, np.ndarray] = field(default_factory=dict)
     screen_activity: np.ndarray | None = None
     screen_revisits_ms: list[int] = field(default_factory=list)
     screen_bursts_ms: list[int] = field(default_factory=list)
@@ -266,6 +274,20 @@ def _build_subseries(
         aux["f0_raw"], aux["rms_raw"] = f0, rms
         subs.append(_Subseries("voice", "f0", moving_mean(f0, w, min_count=3)))
         subs.append(_Subseries("voice", "rms", moving_mean(rms, w, min_count=3)))
+        if inp.res_alpha_ratio is not None:
+            alpha = np.where(usable, _fit(inp.res_alpha_ratio, seconds), np.nan).astype(np.float32)
+            aux["alpha_raw"] = alpha
+            # Рост голосового усилия → падение Alpha Ratio (Eyben et al., 2016)
+            subs.append(_Subseries("voice", "alpha_effort", moving_mean(-alpha, w, min_count=3)))
+        if inp.res_speech_rate is not None:
+            srate = np.where(usable, _fit(inp.res_speech_rate, seconds), np.nan).astype(np.float32)
+            # Замедление темпа речи связано с когнитивной нагрузкой (Fan 2019 Precision=0.70; Chowdhury 2026)
+            subs.append(_Subseries("voice", "speech_slow", moving_mean(-srate, w, min_count=3)))
+        if inp.res_pause_ratio is not None:
+            pratio = np.where(
+                valid & (inter_filled < config.voice_max_interviewer), _fit(inp.res_pause_ratio, seconds), np.nan
+            ).astype(np.float32)
+            subs.append(_Subseries("voice", "pause_ratio", moving_mean(pratio, w, min_count=3)))
         aux["f0_event"] = moving_mean(f0, config.event_smooth_s, min_count=2)
         aux["rms_event"] = moving_mean(rms, config.event_smooth_s, min_count=2)
 
@@ -279,11 +301,61 @@ def _build_subseries(
             return np.where(seen, fitted, np.nan).astype(np.float32)
 
         brow_l, brow_r = face.blend.get("browDownLeft"), face.blend.get("browDownRight")
-        brow = mask_face(None if brow_l is None or brow_r is None else (brow_l + brow_r) / 2)
+        brow_only = mask_face(None if brow_l is None or brow_r is None else (brow_l + brow_r) / 2)
+        # Barrett et al. (2019, Table 1 / Fig. 2): паттерн замешательства включает AU4 (browDown) + AU7 (eyeSquint)
+        sq_l, sq_r = face.blend.get("eyeSquintLeft"), face.blend.get("eyeSquintRight")
+        if sq_l is not None and sq_r is not None:
+            squint = mask_face((sq_l + sq_r) / 2)
+            brow = np.where(
+                np.isfinite(brow_only) & np.isfinite(squint),
+                0.65 * brow_only + 0.35 * squint,
+                brow_only,
+            ).astype(np.float32)
+        else:
+            brow = brow_only
+
         smile_l, smile_r = face.blend.get("mouthSmileLeft"), face.blend.get("mouthSmileRight")
-        smile = mask_face(None if smile_l is None or smile_r is None else (smile_l + smile_r) / 2)
+        smile_only = mask_face(None if smile_l is None or smile_r is None else (smile_l + smile_r) / 2)
+        # Признак улыбки Дюшена AU12 + AU6 (cheekSquint) для снижения ложных вежливых улыбок (Barrett et al., 2019)
+        ch_l, ch_r = face.blend.get("cheekSquintLeft"), face.blend.get("cheekSquintRight")
+        if ch_l is not None and ch_r is not None:
+            cheek = mask_face((ch_l + ch_r) / 2)
+            smile = np.where(
+                np.isfinite(smile_only) & np.isfinite(cheek),
+                0.65 * smile_only + 0.35 * cheek,
+                smile_only,
+            ).astype(np.float32)
+        else:
+            smile = smile_only
+
+        # AU24 + AU15 без mouthPucker (искажается гласными «у/о/ю»); маскируем по тишине и закрытому рту
+        mouth_keys = ("mouthPressLeft", "mouthPressRight", "mouthFrownLeft", "mouthFrownRight")
+        mouth_parts = [face.blend[k] for k in mouth_keys if k in face.blend]
+        mouth_raw = mask_face(np.nanmean(np.stack(mouth_parts), axis=0) if mouth_parts else None)
+        quiet_mouth = seen.copy()
+        if res is not None:
+            quiet_mouth &= res < config.quiet_speech_below
+        jaw_open = face.blend.get("jawOpen")
+        if jaw_open is not None:
+            quiet_mouth &= np.nan_to_num(_fit(jaw_open, seconds), nan=0.0) < 0.15
+        mouth_tension = np.where(quiet_mouth, mouth_raw, np.nan).astype(np.float32)
         motion, gaze = mask_face(face.head_motion), mask_face(face.gaze_off)
-        aux.update(brow=brow, smile=smile, gaze_off=gaze, head_motion=motion, face_seen=seen)
+        face_presence = np.where(valid, _fit(face.presence, seconds), np.nan).astype(np.float32)
+        face_size_ratio = mask_face(face.size_ratio)
+        gaze_motion = mask_face(face.gaze_motion) if face.gaze_motion is not None else None
+        blink_rate = mask_face(face.blink_rate) if face.blink_rate is not None else None
+        aux.update(
+            brow=brow,
+            smile=smile,
+            mouth_tension=mouth_tension,
+            gaze_off=gaze,
+            head_motion=motion,
+            face_seen=seen,
+            face_presence=face_presence,
+            face_size_ratio=face_size_ratio,
+            gaze_motion=gaze_motion,
+            blink_rate=blink_rate,
+        )
         for name, series in (("brow", brow), ("head_motion", motion), ("gaze_off", gaze)):
             subs.append(_Subseries("face", name, moving_mean(series, w, min_count=3)))
         aux["brow_event"] = moving_mean(brow, config.event_smooth_s, min_count=2)
@@ -506,12 +578,78 @@ def build_report(inp: Inputs, config: InsightConfig | None = None) -> InsightRep
     def masked(values: np.ndarray | None) -> np.ndarray | None:
         return None if values is None else np.where(valid, values, np.nan)
 
+    tracks: dict[str, list[float | None]] = {}
+    for dev_key, dev_values in inp.device_tracks.items():
+        tracks[f"device_{dev_key}"] = listing(_fit(dev_values, seconds), 1.0, 1)
+    tracks["interview_pause"] = [0.0 if bool(valid[s]) else 1.0 for s in range(seconds)]
+    if aux.get("res_share") is not None:
+        tracks["speech_respondent"] = listing(masked(aux.get("res_share")))
+    if aux.get("int_share") is not None:
+        tracks["speech_interviewer"] = listing(masked(aux.get("int_share")))
+    if res_mask is not None and int_mask is not None:
+        overlap_share = _mask_share(res_mask & int_mask, seconds)
+        tracks["speech_overlap"] = listing(masked(overlap_share))
+    if aux.get("stall_weight") is not None:
+        tracks["hesitation_stall"] = listing(masked(aux.get("stall_weight")))
+    if aux.get("rms_raw") is not None:
+        tracks["voice_rms_db"] = listing(masked(aux.get("rms_raw")), 1.0, 1)
+    if aux.get("f0_raw") is not None:
+        tracks["voice_f0_st"] = listing(masked(aux.get("f0_raw")), 1.0, 2)
+    if inp.res_speech_rate is not None:
+        tracks["voice_speech_rate"] = listing(masked(_fit_optional(inp.res_speech_rate, seconds)), 1.0, 2)
+    if inp.res_pause_ratio is not None:
+        tracks["voice_pause_ratio"] = listing(masked(_fit_optional(inp.res_pause_ratio, seconds)), 1.0, 3)
+    if aux.get("alpha_raw") is not None:
+        tracks["voice_alpha_ratio"] = listing(masked(aux.get("alpha_raw")), 1.0, 2)
+    if aux.get("face_presence") is not None:
+        tracks["face_presence"] = listing(masked(aux.get("face_presence")), 1.0, 3)
+    if aux.get("gaze_off") is not None:
+        tracks["face_gaze_off"] = listing(masked(aux.get("gaze_off")), 1.0, 3)
+    if aux.get("gaze_motion") is not None:
+        tracks["face_gaze_motion"] = listing(masked(aux.get("gaze_motion")), 1.0, 3)
+    if aux.get("blink_rate") is not None:
+        tracks["face_blink_rate"] = listing(masked(aux.get("blink_rate")), 1.0, 2)
+    if aux.get("head_motion") is not None:
+        tracks["face_head_motion"] = listing(masked(aux.get("head_motion")), 1.0, 2)
+    if aux.get("face_size_ratio") is not None:
+        tracks["face_size_ratio"] = listing(masked(aux.get("face_size_ratio")), 1.0, 3)
+    if aux.get("brow") is not None:
+        tracks["face_brow_tension"] = listing(masked(aux.get("brow")), 1.0, 3)
+    if aux.get("mouth_tension") is not None:
+        tracks["face_mouth_tension"] = listing(masked(aux.get("mouth_tension")), 1.0, 3)
+    if aux.get("smile") is not None:
+        tracks["face_smile"] = listing(masked(aux.get("smile")), 1.0, 3)
+    if aux.get("screen") is not None:
+        tracks["screen_activity"] = listing(masked(aux.get("screen")), 1.0, 4)
+    if inp.transcript_used:
+        filler_times = [
+            seg.offset_ms for seg in inp.transcript if seg.speaker == "respondent" for _ in range(seg.fillers)
+        ]
+        tracks["words_fillers"] = listing(masked(_count_series(filler_times, seconds)), 1.0, 1)
+
+    events: dict[str, list[int]] = {}
+    if inp.screen_revisits_ms:
+        events["screen_revisits"] = sorted(inp.screen_revisits_ms)
+    if inp.screen_bursts_ms:
+        events["screen_bursts"] = sorted(inp.screen_bursts_ms)
+    if inp.transcript_used:
+        for kind in ("confusion", "frustration", "positive"):
+            hit_times = sorted(
+                h.offset_ms for seg in inp.transcript if seg.speaker == "respondent" for h in seg.hits if h.kind == kind
+            )
+            if hit_times:
+                events[f"words_{kind}"] = hit_times
+    if inp.marks:
+        events["marks"] = sorted(t for _, t in inp.marks)
+
     series = Series(
         difficulty=listing(masked(composite), 100, 1),
         components={key: listing(masked(scores.get(key)), 100, 1) for key in COMPONENTS if key in scores},
         respondent_speech=listing(masked(aux.get("res_share"))),
         interviewer_speech=listing(masked(aux.get("int_share"))),
         screen_activity=listing(masked(aux.get("screen")), 1.0, 4),
+        tracks=tracks,
+        events=events,
     )
     config_dump = json.loads(json.dumps(asdict(config)))  # в файле кортежи всё равно станут списками
     return InsightReport(
@@ -575,10 +713,14 @@ def _details(
         lo, hi = a * 1000, b * 1000
         mine = [s for s in inp.transcript if s.speaker == "respondent" and lo <= s.offset_ms < hi]
         minutes = max(1e-9, float(in_stage.sum()) / 60)
+        tokens = [w for s in mine for w in re.findall(r"[а-яёa-z]+", s.text.lower())]
+        # Root TTR (unique / sqrt(total)): предиктор №1 нагрузки в Chowdhury (2026) и Khawaja et al. (2014)
+        root_ttr = rounded(len(set(tokens)) / math.sqrt(len(tokens))) if len(tokens) >= 10 else None
         return {
             "trouble_phrases": float(sum(1 for s in mine for h in s.hits if h.kind != "positive")),
             "positive_phrases": float(sum(1 for s in mine for h in s.hits if h.kind == "positive")),
             "fillers_per_min": rounded(sum(s.fillers for s in mine) / minutes),
+            "lexical_diversity_rttr": root_ttr,
         }
     if key == "voice":
         f0, rms = aux.get("f0_raw"), aux.get("rms_raw")
@@ -586,7 +728,7 @@ def _details(
             return {}
         f0_all, rms_all = f0[np.isfinite(f0)], rms[np.isfinite(rms)]
         f0_stage, rms_stage = nan_mean(stage("f0_raw")), nan_mean(stage("rms_raw"))
-        return {
+        out_voice: dict[str, float | None] = {
             "f0_delta_st": rounded(f0_stage - float(np.median(f0_all)))
             if f0_stage is not None and f0_all.size
             else None,
@@ -594,6 +736,16 @@ def _details(
             if rms_stage is not None and rms_all.size
             else None,
         }
+        alpha = aux.get("alpha_raw")
+        if alpha is not None:
+            alpha_all = alpha[np.isfinite(alpha)]
+            alpha_stage = nan_mean(stage("alpha_raw"))
+            out_voice["alpha_delta_db"] = (
+                rounded(alpha_stage - float(np.median(alpha_all)))
+                if alpha_stage is not None and alpha_all.size
+                else None
+            )
+        return out_voice
     if key == "face":
         if "brow" not in aux:
             return {}

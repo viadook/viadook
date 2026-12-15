@@ -13,7 +13,9 @@ import { useApiErrorMessage } from "@/features/auth/use-api-error-message";
 import { useIsAdmin } from "@/features/auth/use-is-admin";
 import { formatClock } from "@/features/results/timeline";
 import { useFormatDateTime } from "@/lib/use-format-date";
+import { Behaviorogram } from "./behaviorogram";
 import { DifficultyChart } from "./difficulty-chart";
+import { HumanSummary } from "./human-summary";
 import { LevelPill } from "./level-pill";
 import {
   hardestStage,
@@ -26,7 +28,7 @@ import {
   stageTitles,
 } from "./model";
 import { MomentsCard } from "./moments-card";
-import { useArchiveAnalysis } from "./queries";
+import { useAnalysisTranscript, useArchiveAnalysis } from "./queries";
 import { StagesCard } from "./stages-card";
 import { StartCard } from "./start-card";
 import { TalkCard } from "./talk-card";
@@ -151,6 +153,7 @@ export function ReportView({
   const hardest = hardestStage(report.stages);
   const shownMoments = useMemo(() => momentsByScore(report, "all"), [report]);
   const transcriptAvailable = report.modules.some((m) => m.key === "transcript" && m.state === "used");
+  const transcriptQuery = useAnalysisTranscript(interviewId, analysis.report_run_id, transcriptAvailable);
   const showStart = analysis.run?.status !== "queued" && analysis.run?.status !== "running";
   const isAdmin = useIsAdmin();
 
@@ -217,6 +220,21 @@ export function ReportView({
         </CardHeader>
         <CardContent>
           <DifficultyChart report={report} moments={shownMoments.slice(0, 40)} onWatch={onWatch} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("tracks.title")}</CardTitle>
+          <CardDescription>{t("tracks.subtitle")}</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <HumanSummary report={report} />
+          <Behaviorogram
+            report={report}
+            transcript={transcriptQuery.data?.segments ?? []}
+            onWatch={onWatch}
+          />
         </CardContent>
       </Card>
 

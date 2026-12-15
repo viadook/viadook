@@ -1864,6 +1864,22 @@ export type Series = {
      * Доля изменившейся картинки экрана.
      */
     screen_activity: Array<number | null>;
+    /**
+     * Tracks
+     *
+     * Посекундные дорожки наблюдаемых признаков (бихейвиорограмма): ключ → ряд по секундам.
+     */
+    tracks?: {
+        [key: string]: Array<number | null>;
+    };
+    /**
+     * Events
+     *
+     * Точечные события на шкале времени: ключ → список offset_ms.
+     */
+    events?: {
+        [key: string]: Array<number>;
+    };
 };
 
 /**

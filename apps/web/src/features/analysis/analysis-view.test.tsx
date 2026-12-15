@@ -307,9 +307,11 @@ describe("AnalysisView", () => {
     // расшифровка: по умолчанию только фразы затруднения, непонимание подсвечено
     const mark = await screen.findByTitle("непонимание");
     expect(mark).toHaveTextContent("не понимаю");
-    expect(screen.queryByText("Всё понятно")).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("radio", { name: "Вся расшифровка" }));
-    expect(screen.getByText(/Всё понятно/)).toBeInTheDocument();
+    const transcriptCard = mark.closest("[data-slot='card']") as HTMLElement;
+    expect(within(transcriptCard).queryByText("Всё понятно")).not.toBeInTheDocument();
+    await userEvent.click(within(transcriptCard).getByRole("radio", { name: "Вся расшифровка" }));
+    expect(within(transcriptCard).getByText(/Всё понятно/)).toBeInTheDocument();
+    expect(screen.getByTestId("behaviorogram")).toBeInTheDocument();
 
     expect(screen.getByText(/Лицо: пропущено — нет файла модели/)).toBeInTheDocument();
   });

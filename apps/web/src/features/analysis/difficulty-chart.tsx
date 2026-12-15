@@ -6,6 +6,7 @@ import type { InsightReport, Moment } from "@/api/generated/types.gen";
 import { formatClock } from "@/features/results/timeline";
 import { cn } from "@/lib/utils";
 import { hasIndex, seriesPaths, stageTitle } from "./model";
+import { STAGE_BAND_STYLES } from "./tracks";
 import { useSignalText } from "./use-signal-text";
 
 const WIDTH = 1000;
@@ -59,16 +60,19 @@ export function DifficultyChart({
           aria-describedby={descriptionId}
           className="absolute inset-0 size-full"
         >
-          {bands.map((stage, i) => (
-            <rect
-              key={stage.stage_id}
-              x={(stage.offset_ms / total) * WIDTH}
-              width={Math.max(((stage.end_offset_ms - stage.offset_ms) / total) * WIDTH, 0)}
-              y={0}
-              height={HEIGHT}
-              className={i % 2 === 0 ? "fill-muted/60" : "fill-transparent"}
-            />
-          ))}
+          {bands.map((stage, i) => {
+            const style = STAGE_BAND_STYLES[i % STAGE_BAND_STYLES.length];
+            const x = (stage.offset_ms / total) * WIDTH;
+            const w = Math.max(((stage.end_offset_ms - stage.offset_ms) / total) * WIDTH, 0);
+            return (
+              <g key={stage.stage_id}>
+                <rect x={x} width={w} y={0} height={HEIGHT} fill={style.bg} />
+                {i > 0 ? (
+                  <line x1={x} y1={0} x2={x} y2={HEIGHT} stroke={style.border} strokeWidth={1} />
+                ) : null}
+              </g>
+            );
+          })}
           <path d={area} className="fill-primary/15" />
           <path
             d={line}
