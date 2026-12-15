@@ -7,7 +7,9 @@ import { SourceIcon } from "@/components/source-icon";
 import { Timecode } from "@/components/timecode";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import type { MediaStateOut, ResultFileOut, VoiceSignalOut } from "@/api/generated/types.gen";
 import type { TimelineMark, TimelinePause } from "./marks";
+import { ActivityTimeline } from "./activity-timeline";
 import { MarksTimeline } from "./marks-timeline";
 import { resultUrls } from "./queries";
 import {
@@ -36,8 +38,12 @@ type Props = {
   interviewId: string;
   tracks: Track[];
   totalMs: number;
+  startedAt?: string | null;
   pauses: TimelinePause[];
   marks: TimelineMark[];
+  mediaStates?: MediaStateOut[];
+  voiceSignals?: VoiceSignalOut[];
+  files?: ResultFileOut[];
   /** Ключ дорожки, которая показана крупно (меняется и из таблицы файлов). */
   mainKey: string | null;
   onMainChange: (key: string) => void;
@@ -67,8 +73,12 @@ export function SyncPlayer({
   interviewId,
   tracks,
   totalMs,
+  startedAt = null,
   pauses,
   marks,
+  mediaStates = [],
+  voiceSignals = [],
+  files = [],
   mainKey,
   onMainChange,
   audioKeys,
@@ -480,6 +490,7 @@ export function SyncPlayer({
         </div>
 
         <MarksTimeline totalMs={totalMs} timeMs={timeMs} pauses={pauses} marks={marks} onSeek={seek} />
+        <ActivityTimeline totalMs={totalMs} timeMs={timeMs} startedAt={startedAt} mediaStates={mediaStates} voiceSignals={voiceSignals} files={files} onSeek={seek} />
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
           {!cachedAll && (
             <Button

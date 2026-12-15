@@ -30,10 +30,6 @@ class TranscribeConfig:
     max_compression: float = 2.4
     max_no_speech: float = 0.6
     split_gap_s: float = 1.0  # пауза между словами, по которой реплика режется на две
-    # подсказка сохранять естественные хезитации и междометия, которые Whisper иначе часто вычищает
-    initial_prompt: str | None = (
-        "Разговорная речь с паузами и междометиями: эээ, ммм, ам, ну, типа, как бы, вот, короче."
-    )
 
 
 def load_model(model_dir: Path, config: TranscribeConfig) -> Any | None:
@@ -73,7 +69,6 @@ def transcribe_track(
         vad_parameters={"min_silence_duration_ms": 500},
         word_timestamps=True,
         condition_on_previous_text=False,
-        initial_prompt=config.initial_prompt if config.language == "ru" else None,
     )
     total = max(1.0, len(audio) / RATE)
     result: list[TranscriptSegment] = []

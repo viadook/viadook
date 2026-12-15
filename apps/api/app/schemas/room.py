@@ -2,7 +2,7 @@
 
 import uuid
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import Field
 
@@ -127,3 +127,10 @@ class RespondentSessionOut(ApiModel):
 class SourceReportIn(ApiModel):
     source: Source
     reason: LossReason = LossReason.UNKNOWN
+
+
+class MediaStateChangeIn(ApiModel):
+    """Состояние микрофона участника, полученное из событий LiveKit."""
+
+    participant: Literal["interviewer", "respondent"]
+    muted: bool

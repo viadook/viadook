@@ -31,7 +31,7 @@ from app.models import (
     RespondentSession,
 )
 from app.models.enums import AnalysisStatus, EventType, InterviewStatus, RecordingOrigin, SegmentStatus, SyncMethod
-from app.schemas.results import PauseInterval, ResultFileOut, ResultsOut
+from app.schemas.results import MediaStateOut, PauseInterval, ResultFileOut, ResultsOut
 from app.services.access import ensure_interview_visible
 from app.storage.base import StorageBackend
 
@@ -257,6 +257,19 @@ def build_results(data: ResultsData) -> ResultsOut:
         total_size_bytes=sum(f.size_bytes or 0 for f in available),
         marks_count=len(data.marks),
         pauses=pauses(data),
+        media_states=[
+            MediaStateOut(
+                at=event.at,
+                participant=event.payload["participant"],
+                source="microphone",
+                muted=event.payload["muted"],
+            )
+            for event in data.events
+            if event.type == EventType.MEDIA_STATE_CHANGED
+            and event.payload.get("source") == "microphone"
+            and event.payload.get("participant") in {"interviewer", "respondent"}
+            and isinstance(event.payload.get("muted"), bool)
+        ],
         started_at=data.interview.started_at,
         ended_at=data.interview.ended_at,
     )

@@ -58,6 +58,7 @@
 | `POST /interviews/{id}/start` | `waiting → running` (только когда все источники live, иначе 409 `source_missing`) |
 | `POST /interviews/{id}/finish` | завершить, остановить запись |
 | `GET /interviews/{id}/state?after=<seq>` | статус, ведущий, источники (state, reason), пауза, события после `seq` |
+| `POST /interviews/{id}/media-state` | записать LiveKit Mute/Unmute микрофона участника в `interview_events`; не меняет состояние обязательных источников |
 | `GET/POST /interviews/{id}/marks` | метки (`kind`: `point` · `interval`; `stage_id?`, `label?`, `comment?`) |
 | `POST /marks/{id}/end`, `PATCH /marks/{id}` | закрыть интервал; изменить комментарий/название |
 
@@ -100,6 +101,7 @@
 | `POST /interviews/{id}/analysis` | поставить в очередь `{confirm_consent, transcript, face}` → 202. 422 `consent_required` (без отметки, что респондент согласен на анализ); 409 `interview_not_finished`, `no_tracks`, `analysis_in_progress` |
 | `GET /interviews/{id}/analysis/events` | cookie-авторизованный SSE: `event: changed` предлагает перечитать статус; начальное событие при подключении восстанавливает состояние, периодического опроса нет |
 | `GET /interviews/{id}/analysis/report` | `report.json`: индекс затруднений по этапам, моменты, ход разговора, ряды для графика; 404 `analysis_not_found` |
+| `GET /interviews/{id}/analysis/signals/voice` | секундные окна `speech.active` для обеих аудиодорожек; пустой список, если сигналов нет |
 | `GET /interviews/{id}/analysis/transcript` | расшифровка с подсветкой; 404 `transcript_not_found` |
 | `POST /interviews/{id}/analysis/{run_id}/archive` | убрать запуск из показа и архива (только администратор) |
 

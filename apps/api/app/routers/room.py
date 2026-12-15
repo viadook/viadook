@@ -4,7 +4,7 @@ import asyncio
 import logging
 import uuid
 
-from fastapi import APIRouter, BackgroundTasks, Query
+from fastapi import APIRouter, BackgroundTasks, Query, Response
 from sqlalchemy import select
 
 from app.core.errors import ConflictError, ForbiddenError, NotFoundError
@@ -12,7 +12,14 @@ from app.deps import AppSettings, CurrentPrincipal, DbSession
 from app.media import Media
 from app.models import Interview
 from app.models.enums import ACTIVE_STATUSES, Source
-from app.schemas.room import InterviewerStateOut, MarkCreate, MarkOut, MarkPatch, RoomTokenOut
+from app.schemas.room import (
+    InterviewerStateOut,
+    MarkCreate,
+    MarkOut,
+    MarkPatch,
+    MediaStateChangeIn,
+    RoomTokenOut,
+)
 from app.services import interview_state, marks, state_view
 from app.services.access import ensure_interview_visible
 from app.services.interview_state import interviewer_identity
@@ -111,6 +118,15 @@ async def finish(
 async def state(interview_id: uuid.UUID, principal: CurrentPrincipal, db: DbSession, after: int = Query(0, ge=0)):
     interview = await _get_interview(db, principal, interview_id)
     return await state_view.interviewer_state(db, interview, after=after)
+
+
+@router.post("/interviews/{interview_id}/media-state", status_code=204)
+async def media_state(
+    interview_id: uuid.UUID, body: MediaStateChangeIn, principal: CurrentPrincipal, db: DbSession
+):
+    """Записать переключение микрофона, не влияя на механику пауз интервью."""
+    await interview_state.record_media_state(db, principal, interview_id, body.participant, body.muted)
+    return Response(status_code=204)
 
 
 @router.get("/interviews/{interview_id}/marks", response_model=list[MarkOut])

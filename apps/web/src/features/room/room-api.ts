@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef } from "react";
-import { interviewsGetInterview, roomRoomToken, roomState } from "@/api/generated/sdk.gen";
+import { interviewsGetInterview, roomMediaState, roomRoomToken, roomState } from "@/api/generated/sdk.gen";
 import type { InterviewerStateOut } from "@/api/generated/types.gen";
 import { ApiError } from "@/lib/api";
 import { mergeEvents } from "./timeline";
@@ -65,4 +65,18 @@ export function useRefreshRoom(id: string) {
     void queryClient.invalidateQueries({ queryKey: roomStateKey(id) });
     void queryClient.invalidateQueries({ queryKey: roomInterviewKey(id) });
   };
+}
+
+
+/** Передаёт состояние микрофона LiveKit в журнал событий интервью. */
+export async function reportMicrophoneState(
+  interviewId: string,
+  participant: "interviewer" | "respondent",
+  muted: boolean,
+) {
+  await roomMediaState({
+    path: { interview_id: interviewId },
+    body: { participant, muted },
+    throwOnError: true,
+  });
 }
