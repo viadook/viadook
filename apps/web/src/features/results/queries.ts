@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { resultsGetResults, roomListMarks } from "@/api/generated/sdk.gen";
+import { analysisGetVoiceSignals, resultsGetResults, roomListMarks } from "@/api/generated/sdk.gen";
 
 export const resultsKey = ["results"] as const;
 
@@ -7,6 +7,15 @@ export function useResults(id: string) {
   return useQuery({
     queryKey: [...resultsKey, id],
     queryFn: async () => (await resultsGetResults({ path: { interview_id: id }, throwOnError: true })).data,
+  });
+}
+
+export function useVoiceSignals(id: string, runId: string | null) {
+  return useQuery({
+    queryKey: [...resultsKey, id, "voice-signals", runId],
+    enabled: runId !== null,
+    queryFn: async () =>
+      (await analysisGetVoiceSignals({ path: { interview_id: id }, throwOnError: true })).data,
   });
 }
 

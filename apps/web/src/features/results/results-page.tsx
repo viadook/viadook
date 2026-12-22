@@ -21,6 +21,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AnalysisView } from "@/features/analysis/analysis-view";
 import { useInterview } from "@/features/interviews/queries";
+import { useAnalysis } from "@/features/analysis/queries";
 import { StatusBadge } from "@/features/interviews/status-badge";
 import { interviewerTransport } from "@/features/recording/transports";
 import { useLocalRecording } from "@/features/recording/use-local-recording";
@@ -28,7 +29,7 @@ import { useFormatDateTime } from "@/lib/use-format-date";
 import { FilesList } from "./files-table";
 import { buildMarks, buildPauses, stageDepths, stageTitles } from "./marks";
 import { AgendaList } from "./marks-timeline";
-import { resultsKey, resultUrls, useInterviewMarks, useResults } from "./queries";
+import { resultsKey, resultUrls, useInterviewMarks, useResults, useVoiceSignals } from "./queries";
 import { SyncPlayer } from "./sync-player";
 import { buildTracks, formatBytes, formatClock, timelineDuration, trackKey } from "./timeline";
 
@@ -165,6 +166,8 @@ function ResultsBody({ interview, results }: { interview: InterviewDetail; resul
   const t = useTranslations("results");
   const upload = useDeviceUploadNotice(interview.id, results.status === "finished");
   const marksQuery = useInterviewMarks(interview.id);
+  const analysisStatus = useAnalysis(interview.id);
+  const voiceQuery = useVoiceSignals(interview.id, analysisStatus.data?.report_run_id ?? null);
   const originIso = results.started_at;
 
   const tracks = useMemo(
@@ -273,8 +276,12 @@ function ResultsBody({ interview, results }: { interview: InterviewDetail; resul
             interviewId={interview.id}
             tracks={tracks}
             totalMs={totalMs}
+            startedAt={originIso}
             pauses={timelinePauses}
             marks={timelineMarks}
+            mediaStates={results.media_states ?? []}
+            voiceSignals={voiceQuery.data ?? []}
+            files={results.files}
             mainKey={mainKey}
             onMainChange={setMainChoice}
             audioKeys={audioKeys}

@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from app.models.enums import InterviewStatus, SegmentStatus, Source, TrackKind
 from app.schemas.common import ApiModel
@@ -33,6 +33,13 @@ class PauseInterval(ApiModel):
     lost: list[dict[str, Any]]
 
 
+class MediaStateOut(ApiModel):
+    at: datetime
+    participant: Literal["interviewer", "respondent"]
+    source: Literal["microphone"]
+    muted: bool
+
+
 class ResultsOut(ApiModel):
     interview_id: uuid.UUID
     status: InterviewStatus
@@ -42,5 +49,6 @@ class ResultsOut(ApiModel):
     total_size_bytes: int
     marks_count: int
     pauses: list[PauseInterval]
+    media_states: list[MediaStateOut]
     started_at: datetime | None
     ended_at: datetime | None

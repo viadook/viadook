@@ -225,3 +225,31 @@ def test_build_in_directory_names_the_bad_line_and_unknown_tracks(tmp_path):
 def test_schema_files_are_up_to_date():
     assert schema.SIGNALS_SCHEMA_PATH.read_text(encoding="utf-8") == schema._text(schema.signals_json_schema())
     assert schema.ASSESSMENT_SCHEMA_PATH.read_text(encoding="utf-8") == schema._text(schema.assessment_json_schema())
+
+
+def test_voice_records_include_both_interview_participants():
+    import numpy as np
+
+    from viadook_processing.experimental.runner import FRAMES_PER_SECOND, _voice_records
+
+    frames = FRAMES_PER_SECOND * 2
+    respondent_mask = np.zeros(frames, dtype=bool)
+    interviewer_mask = np.zeros(frames, dtype=bool)
+    respondent_mask[:FRAMES_PER_SECOND] = True
+    interviewer_mask[FRAMES_PER_SECOND:] = True
+
+    records = _voice_records(
+        [{"id": "respondent-mic", "offset_ms": 0, "duration_ms": 2000}],
+        [{"id": "interviewer-mic", "offset_ms": 0, "duration_ms": 2000}],
+        respondent_mask,
+        interviewer_mask,
+        None,
+        None,
+        2,
+    )
+
+    by_track = {}
+    for item in records:
+        by_track.setdefault(item.track_id, []).append(item.signals["speech.active"])
+    assert by_track["respondent-mic"] == [1.0, 0.0]
+    assert by_track["interviewer-mic"] == [0.0, 1.0]

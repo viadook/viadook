@@ -1,6 +1,7 @@
 """Ручной запуск обработки и чтение её локальной проекции; права проверяются здесь."""
 
 import asyncio
+import json
 import uuid
 from collections.abc import AsyncGenerator
 
@@ -17,7 +18,7 @@ from app.core.notifications import listen
 from app.deps import Principal, get_principal
 from app.models import AnalysisRun, Interview
 from app.models.enums import AnalysisStatus, InterviewStatus
-from app.schemas.analysis import AnalysisOut, AnalysisRunOut, AnalysisStartIn
+from app.schemas.analysis import AnalysisOut, AnalysisRunOut, AnalysisStartIn, VoiceSignalOut
 from app.services import processing, results
 from app.services.access import ensure_interview_visible, require_admin
 from app.storage.base import StorageBackend
@@ -197,3 +198,36 @@ async def event_stream(request: Request, interview_id: uuid.UUID) -> AsyncGenera
             except AppError:
                 return
             yield "event: changed\ndata: {}\n\n"
+
+
+async def get_voice_signals(
+    db: AsyncSession, principal: Principal, storage: StorageBackend, interview_id: uuid.UUID
+) -> list[VoiceSignalOut]:
+    """Возвращает временные окна VAD из последнего завершённого анализа."""
+    run = await _shown_run(db, principal, interview_id)
+    item = next((f for f in run.files or [] if f["name"] == "signals-voice.jsonl"), None)
+    if item is None:
+        return []
+    raw = await asyncio.to_thread(_read, storage, item["key"])
+    if raw is None:
+        return []
+    result: list[VoiceSignalOut] = []
+    for line in raw.decode("utf-8").splitlines():
+        if not line.strip():
+            continue
+        item = json.loads(line)
+        signals = item.get("signals") or {}
+        active = signals.get("speech.active")
+        if active is None:
+            continue
+        result.append(
+            VoiceSignalOut(
+                track_id=item["track_id"],
+                offset_ms=item["offset_ms"],
+                end_offset_ms=item["end_offset_ms"],
+                speech_active=float(active),
+                rms_db=signals.get("voice.rms_db"),
+                f0_hz=signals.get("voice.f0_hz"),
+            )
+        )
+    return result

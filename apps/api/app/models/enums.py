@@ -55,6 +55,7 @@ class EventType(StrEnum):
     INTERVIEWER_LEFT = "interviewer_left"
     SOURCE_LIVE = "source_live"
     SOURCE_LOST = "source_lost"
+    MEDIA_STATE_CHANGED = "media_state_changed"
     INTERVIEW_PAUSED = "interview_paused"
     INTERVIEW_RESUMED = "interview_resumed"
     RECORDING_STARTED = "recording_started"

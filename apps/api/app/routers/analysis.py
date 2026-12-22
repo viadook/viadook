@@ -7,7 +7,7 @@ from fastapi.responses import StreamingResponse
 from viadook_contracts.analysis_report import InsightReport, Transcript
 
 from app.deps import CurrentPrincipal, DbSession
-from app.schemas.analysis import AnalysisOut, AnalysisStartIn
+from app.schemas.analysis import AnalysisOut, AnalysisStartIn, VoiceSignalOut
 from app.services import analysis as service
 from app.storage import Storage
 
@@ -27,6 +27,13 @@ async def start_analysis(interview_id: uuid.UUID, body: AnalysisStartIn, princip
 @router.get("/interviews/{interview_id}/analysis/report", response_model=InsightReport)
 async def get_analysis_report(interview_id: uuid.UUID, principal: CurrentPrincipal, db: DbSession, storage: Storage):
     return await service.get_report(db, principal, storage, interview_id)
+
+
+@router.get("/interviews/{interview_id}/analysis/signals/voice", response_model=list[VoiceSignalOut])
+async def get_voice_signals(
+    interview_id: uuid.UUID, principal: CurrentPrincipal, db: DbSession, storage: Storage
+):
+    return await service.get_voice_signals(db, principal, storage, interview_id)
 
 
 @router.get("/interviews/{interview_id}/analysis/transcript", response_model=Transcript)

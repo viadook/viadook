@@ -485,7 +485,7 @@ export type EventOut = {
 /**
  * EventType
  */
-export type EventType = 'interview_opened' | 'interview_started' | 'interview_finished' | 'respondent_joined' | 'respondent_left' | 'respondent_dropped' | 'interviewer_joined' | 'interviewer_left' | 'source_live' | 'source_lost' | 'interview_paused' | 'interview_resumed' | 'recording_started' | 'recording_stopped' | 'sync_beep' | 'mark_created' | 'mark_updated';
+export type EventType = 'interview_opened' | 'interview_started' | 'interview_finished' | 'respondent_joined' | 'respondent_left' | 'respondent_dropped' | 'interviewer_joined' | 'interviewer_left' | 'source_live' | 'source_lost' | 'interview_paused' | 'interview_resumed' | 'recording_started' | 'recording_stopped' | 'sync_beep' | 'mark_created' | 'mark_updated' | 'media_state_changed';
 
 /**
  * HTTPValidationError
@@ -1752,6 +1752,27 @@ export type ResultFileOut = {
 /**
  * ResultsOut
  */
+export type MediaStateOut = {
+    at: string;
+    participant: 'interviewer' | 'respondent';
+    source: 'microphone';
+    muted: boolean;
+};
+
+export type VoiceSignalOut = {
+    track_id: string;
+    offset_ms: number;
+    end_offset_ms: number;
+    speech_active: number;
+    rms_db?: number | null;
+    f0_hz?: number | null;
+};
+
+export type MediaStateChangeIn = {
+    participant: 'interviewer' | 'respondent';
+    muted: boolean;
+};
+
 export type ResultsOut = {
     /**
      * Interview Id
@@ -1782,6 +1803,7 @@ export type ResultsOut = {
      * Pauses
      */
     pauses: Array<PauseInterval>;
+    media_states: Array<MediaStateOut>;
     /**
      * Started At
      */
@@ -3433,6 +3455,22 @@ export type RoomFinishResponses = {
 };
 
 export type RoomFinishResponse = RoomFinishResponses[keyof RoomFinishResponses];
+
+export type RoomMediaStateData = {
+    body: MediaStateChangeIn;
+    path: { interview_id: string };
+    url: '/api/v1/interviews/{interview_id}/media-state';
+};
+export type RoomMediaStateErrors = { 422: HttpValidationError };
+export type RoomMediaStateResponses = { 204: unknown };
+
+export type AnalysisGetVoiceSignalsData = {
+    body?: never;
+    path: { interview_id: string };
+    url: '/api/v1/interviews/{interview_id}/analysis/signals/voice';
+};
+export type AnalysisGetVoiceSignalsErrors = { 422: HttpValidationError };
+export type AnalysisGetVoiceSignalsResponses = { 200: Array<VoiceSignalOut> };
 
 export type RoomStateData = {
     body?: never;

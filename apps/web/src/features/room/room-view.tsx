@@ -12,6 +12,7 @@ import type { InterviewDetail, InterviewerStateOut } from "@/api/generated/types
 import { Timecode } from "@/components/timecode";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useLivekitRoom } from "@/features/livekit/use-livekit-room";
+import { useMicrophoneStateWatch } from "@/features/livekit/use-microphone-state-watch";
 import { interviewerTransport } from "@/features/recording/transports";
 import { useLocalRecording } from "@/features/recording/use-local-recording";
 import { ApiError } from "@/lib/api";
@@ -58,6 +59,10 @@ export function RoomView({ interviewId, interview, state }: RoomViewProps) {
   const onConnectFailed = useCallback(() => void refetchToken(), [refetchToken]);
   const { room, connectionState } = useLivekitRoom({ credentials, onConnectFailed });
   const connected = connectionState === ConnectionState.Connected;
+  useMicrophoneStateWatch(
+    connected && (state.status === "running" || state.status === "paused") ? room : null,
+    interviewId,
+  );
 
   // Запись камеры и микрофона на этом компьютере: качество источника не зависит от канала
   const uploadTransport = useMemo(() => interviewerTransport(interviewId), [interviewId]);

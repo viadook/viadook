@@ -13,7 +13,6 @@
 
 import json
 import math
-import re
 from collections import defaultdict
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
@@ -81,9 +80,6 @@ class InsightConfig:
         ("fillers", 4.0),  # слов-паразитов в минуту
         ("f0", 0.8),  # полутонов
         ("rms", 2.5),  # дБ
-        ("alpha_effort", 2.0),  # дБ (инвертированный Alpha Ratio eGeMAPS, инвариантный к AGC)
-        ("speech_slow", 1.0),  # слогов/с (инвертированный темп речи, Fan 2019 / Chowdhury 2026)
-        ("pause_ratio", 0.10),  # доля внутриречевых микропауз 200–1500 мс (Khawaja 2014)
         ("brow", 0.06),
         ("head_motion", 5.0),  # градусов в секунду
         ("gaze_off", 0.15),
@@ -129,10 +125,6 @@ class Inputs:
     interviewer_mask: np.ndarray | None = None
     res_f0_st: np.ndarray | None = None  # по секундам, полутоны от 100 Гц
     res_rms_db: np.ndarray | None = None
-    res_speech_rate: np.ndarray | None = None
-    res_pause_ratio: np.ndarray | None = None
-    res_alpha_ratio: np.ndarray | None = None  # eGeMAPS Alpha Ratio (дБ), инвариантный к WebRTC AGC
-    device_tracks: dict[str, np.ndarray] = field(default_factory=dict)
     screen_activity: np.ndarray | None = None
     screen_revisits_ms: list[int] = field(default_factory=list)
     screen_bursts_ms: list[int] = field(default_factory=list)
@@ -274,20 +266,6 @@ def _build_subseries(
         aux["f0_raw"], aux["rms_raw"] = f0, rms
         subs.append(_Subseries("voice", "f0", moving_mean(f0, w, min_count=3)))
         subs.append(_Subseries("voice", "rms", moving_mean(rms, w, min_count=3)))
-        if inp.res_alpha_ratio is not None:
-            alpha = np.where(usable, _fit(inp.res_alpha_ratio, seconds), np.nan).astype(np.float32)
-            aux["alpha_raw"] = alpha
-            # Рост голосового усилия → падение Alpha Ratio (Eyben et al., 2016)
-            subs.append(_Subseries("voice", "alpha_effort", moving_mean(-alpha, w, min_count=3)))
-        if inp.res_speech_rate is not None:
-            srate = np.where(usable, _fit(inp.res_speech_rate, seconds), np.nan).astype(np.float32)
-            # Замедление темпа речи связано с когнитивной нагрузкой (Fan 2019 Precision=0.70; Chowdhury 2026)
-            subs.append(_Subseries("voice", "speech_slow", moving_mean(-srate, w, min_count=3)))
-        if inp.res_pause_ratio is not None:
-            pratio = np.where(
-                valid & (inter_filled < config.voice_max_interviewer), _fit(inp.res_pause_ratio, seconds), np.nan
-            ).astype(np.float32)
-            subs.append(_Subseries("voice", "pause_ratio", moving_mean(pratio, w, min_count=3)))
         aux["f0_event"] = moving_mean(f0, config.event_smooth_s, min_count=2)
         aux["rms_event"] = moving_mean(rms, config.event_smooth_s, min_count=2)
 
@@ -713,14 +691,10 @@ def _details(
         lo, hi = a * 1000, b * 1000
         mine = [s for s in inp.transcript if s.speaker == "respondent" and lo <= s.offset_ms < hi]
         minutes = max(1e-9, float(in_stage.sum()) / 60)
-        tokens = [w for s in mine for w in re.findall(r"[а-яёa-z]+", s.text.lower())]
-        # Root TTR (unique / sqrt(total)): предиктор №1 нагрузки в Chowdhury (2026) и Khawaja et al. (2014)
-        root_ttr = rounded(len(set(tokens)) / math.sqrt(len(tokens))) if len(tokens) >= 10 else None
         return {
             "trouble_phrases": float(sum(1 for s in mine for h in s.hits if h.kind != "positive")),
             "positive_phrases": float(sum(1 for s in mine for h in s.hits if h.kind == "positive")),
             "fillers_per_min": rounded(sum(s.fillers for s in mine) / minutes),
-            "lexical_diversity_rttr": root_ttr,
         }
     if key == "voice":
         f0, rms = aux.get("f0_raw"), aux.get("rms_raw")
@@ -728,7 +702,7 @@ def _details(
             return {}
         f0_all, rms_all = f0[np.isfinite(f0)], rms[np.isfinite(rms)]
         f0_stage, rms_stage = nan_mean(stage("f0_raw")), nan_mean(stage("rms_raw"))
-        out_voice: dict[str, float | None] = {
+        return {
             "f0_delta_st": rounded(f0_stage - float(np.median(f0_all)))
             if f0_stage is not None and f0_all.size
             else None,
@@ -736,16 +710,6 @@ def _details(
             if rms_stage is not None and rms_all.size
             else None,
         }
-        alpha = aux.get("alpha_raw")
-        if alpha is not None:
-            alpha_all = alpha[np.isfinite(alpha)]
-            alpha_stage = nan_mean(stage("alpha_raw"))
-            out_voice["alpha_delta_db"] = (
-                rounded(alpha_stage - float(np.median(alpha_all)))
-                if alpha_stage is not None and alpha_all.size
-                else None
-            )
-        return out_voice
     if key == "face":
         if "brow" not in aux:
             return {}

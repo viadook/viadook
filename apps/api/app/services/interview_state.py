@@ -137,6 +137,29 @@ async def add_event(
     return event
 
 
+async def record_media_state(
+    db: AsyncSession,
+    principal: Principal,
+    interview_id: uuid.UUID,
+    participant: str,
+    muted: bool,
+) -> None:
+    """Сохраняет Mute/Unmute как аналитическое событие, не меняя обязательные источники и паузы."""
+    interview = await lock_interview_for(db, principal, interview_id)
+    if interview.lead_user_id != principal.user_id:
+        raise ForbiddenError("Only the lead interviewer can report media state", code="not_lead")
+    if interview.status not in ACTIVE_STATUSES or interview.started_at is None:
+        return
+    actor = Actor.INTERVIEWER if participant == INTERVIEWER else Actor.RESPONDENT
+    await add_event(
+        db,
+        interview,
+        EventType.MEDIA_STATE_CHANGED,
+        actor,
+        {"participant": participant, "source": "microphone", "muted": muted, "origin": "livekit"},
+    )
+
+
 async def _sources(db: AsyncSession, interview_id: uuid.UUID) -> list[InterviewSource]:
     rows = await db.scalars(
         select(InterviewSource)
