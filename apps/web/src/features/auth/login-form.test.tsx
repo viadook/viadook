@@ -10,15 +10,23 @@ import messages from "../../../messages/ru.json";
 const replace = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
 
-function renderForm() {
+function renderForm(props: Parameters<typeof LoginForm>[0] = {}) {
   return render(
     <NextIntlClientProvider locale="ru" messages={messages}>
       <QueryClientProvider client={makeQueryClient()}>
-        <LoginForm />
+        <LoginForm {...props} />
       </QueryClientProvider>
     </NextIntlClientProvider>,
   );
 }
+
+const me = {
+  user: { id: "u1", email: "anna@example.com", display_name: "Anna" },
+  workspace: { id: "w1", name: "WS" },
+  role: "researcher",
+  csrf_token: "csrf",
+  must_change_password: false,
+};
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -77,5 +85,47 @@ describe("LoginForm", () => {
 
     expect(await screen.findAllByText(messages.validation.required)).toHaveLength(2);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("подставляет почту из ссылки и не входит, если пароля нет", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    renderForm({ initialEmail: "anna@example.com" });
+
+    expect(screen.getByLabelText("Почта")).toHaveValue("anna@example.com");
+    expect(screen.getByLabelText("Пароль")).toHaveValue("");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("по ссылке с почтой и паролем сразу входит и очищает адрес", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(JSON.stringify(me), { status: 200, headers: { "content-type": "application/json" } }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    const replaceState = vi.spyOn(window.history, "replaceState");
+    renderForm({ initialEmail: "anna@example.com", initialPassword: "password-123" });
+
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const request = fetchMock.mock.calls[0][0] as Request;
+    expect(await request.json()).toEqual({ email: "anna@example.com", password: "password-123" });
+    expect(replaceState).toHaveBeenCalledWith(null, "", "/");
+  });
+
+  it("по ссылке с неверным паролем показывает ошибку и не зацикливается", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ code: "invalid_credentials", detail: "Wrong" }), {
+        status: 401,
+        headers: { "content-type": "application/problem+json" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    renderForm({ initialEmail: "anna@example.com", initialPassword: "wrong-password" });
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(messages.errors.invalid_credentials);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(replace).not.toHaveBeenCalled();
   });
 });

@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { authLogin } from "@/api/generated/sdk.gen";
@@ -16,7 +16,12 @@ import { Input } from "@/components/ui/input";
 import { useSetMe } from "@/features/auth/queries";
 import { useApiErrorMessage } from "@/features/auth/use-api-error-message";
 
-export function LoginForm() {
+type LoginFormProps = {
+  initialEmail?: string;
+  initialPassword?: string;
+};
+
+export function LoginForm({ initialEmail = "", initialPassword = "" }: LoginFormProps = {}) {
   const t = useTranslations("auth.login");
   const tv = useTranslations("validation");
   const router = useRouter();
@@ -36,7 +41,10 @@ export function LoginForm() {
   );
   type Values = z.infer<typeof schema>;
 
-  const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { email: "", password: "" } });
+  const form = useForm<Values>({
+    resolver: zodResolver(schema),
+    defaultValues: { email: initialEmail, password: initialPassword },
+  });
 
   const login = useMutation({
     mutationFn: async (values: Values) => (await authLogin({ body: values, throwOnError: true })).data,
@@ -45,6 +53,17 @@ export function LoginForm() {
       router.replace("/");
     },
   });
+
+  const autoLogin = useRef(Boolean(initialEmail && initialPassword));
+  const initialCredentials = useRef({ email: initialEmail, password: initialPassword });
+
+  useEffect(() => {
+    if (!autoLogin.current) return;
+    autoLogin.current = false;
+    // Пароль не должен оставаться в адресной строке и истории после входа по ссылке.
+    window.history.replaceState(null, "", window.location.pathname);
+    login.mutate(initialCredentials.current);
+  }, [login]);
 
   return (
     <Card className="w-full max-w-sm border-0 bg-transparent py-0 shadow-none">
